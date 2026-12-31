@@ -41,3 +41,48 @@ func test_the_intro_card_leaves_the_first_notes_alone() -> void:
 		check(shown >= 2.4, "%s: the card can be read for %.2f s" % [chart.id, shown])
 		road.free()
 		sim.free()
+
+
+# --- the announcer
+
+func test_nothing_pushes_a_swap_warning_aside() -> void:
+	var hud := Hud.new()
+	hud.announce("EMERGENCY SWAP", Color.RED, 54.0, 1.0, Hud.Weight.SWAP)
+	hud.announce("FINISHER X2", Color.WHITE)
+	check_equal(hud._announcement.text, "EMERGENCY SWAP", "the warning stays")
+	check_equal(hud._aside.text, "FINISHER X2", "the news is still shown, but small")
+	hud.announce("SWAP", Color.WHITE, 72.0, 0.55, Hud.Weight.SWAP)
+	check_equal(hud._announcement.text, "SWAP", "the next step of the swap replaces it")
+	hud.free()
+
+
+func test_an_order_makes_room_for_a_swap_warning() -> void:
+	var hud := Hud.new()
+	hud.announce("WINDOW OPEN", Color.WHITE)
+	hud.announce("PARRY EVERYTHING", Color.WHITE, 34.0, 1.6, Hud.Weight.ORDER)
+	check_equal(hud._announcement.text, "PARRY EVERYTHING", "an order replaces news")
+	check(hud._aside.is_empty(), "and old news is simply gone")
+	hud.announce("EMERGENCY SWAP", Color.RED, 54.0, 1.0, Hud.Weight.SWAP)
+	check_equal(hud._announcement.text, "EMERGENCY SWAP", "a warning replaces an order")
+	check_equal(hud._aside.text, "PARRY EVERYTHING", "but the order can still be read")
+	hud._aside = hud._older(hud._aside, 5.0)
+	check(hud._aside.is_empty(), "until its time is up")
+	hud.free()
+
+
+## Janus, bar 38: a Finisher lands on the beat an emergency swap is announced.
+func test_the_siren_is_always_named() -> void:
+	Session.song_path = Session.SONGS[3]
+	var seen := { "frames": 0, "wrong": 0, "aside": false }
+	var look := func(battle: Battle) -> void:
+		if battle.clock.song_beat > 149.2 and battle.clock.song_beat < 151.8:
+			seen.frames += 1
+			seen.wrong += int(battle.hud._announcement.get("text", "") != "EMERGENCY SWAP")
+			seen.aside = seen.aside or battle.hud._aside.get("text", "").begins_with("FINISHER")
+	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.6, look, func(beat: float) -> bool: return beat > 145.0 and beat < 153.0)
+	check(battle.clock.song_beat > 152.0, "the song got that far")
+	check(seen.frames > 20, "the warning was watched for %d frames" % seen.frames)
+	check_equal(seen.wrong, 0, "and it was on screen in every one")
+	check(seen.aside, "with the Finisher above it")
+	battle.free()
+	Session.song_path = Session.SONGS[1]

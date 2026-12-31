@@ -303,7 +303,7 @@ func _on_breaker_fired(player: int) -> void:
 	_fx.sparks(_boss.core_position(), Palette.hot(Palette.STRIKER, 2.2), 70, 1300.0)
 	for size: float in [180.0, 300.0, 440.0]:
 		_fx.ring(_boss.core_position(), Palette.hot(Palette.STRIKER.lightened(0.3), 2.0), 40.0, size, 0.6, 14.0)
-	_hud.announce("STAGGERED: PARRY EVERYTHING", Palette.WARDEN.lightened(0.3), 34.0, 1.6)
+	_hud.announce("STAGGERED: PARRY EVERYTHING", Palette.WARDEN.lightened(0.3), 34.0, 1.6, Hud.Weight.ORDER)
 	Sfx.play("breaker")
 	Sfx.play("stagger")
 	shake(1.0)
@@ -369,7 +369,7 @@ func _on_resonance_broken(player: int) -> void:
 # --- the boss
 
 func _on_core_exposed() -> void:
-	_hud.announce("CORE EXPOSED", Palette.WINDOW, 48.0, 1.4)
+	_hud.announce("CORE EXPOSED", Palette.WINDOW, 48.0, 1.4, Hud.Weight.ORDER)
 	Sfx.play("core")
 	shake(0.5)
 
@@ -378,7 +378,7 @@ func _on_boss_killed() -> void:
 	_white = 0.12
 	_glitch = 0.5
 	shake(1.4)
-	_hud.announce("TWIN STRIKE", Palette.WINDOW, 70.0, 1.6)
+	_hud.announce("TWIN STRIKE", Palette.WINDOW, 70.0, 1.6, Hud.Weight.SWAP)
 	get_tree().create_timer(Boss.COLLAPSE_AT).timeout.connect(func() -> void:
 		Sfx.play("boss_die")
 		_white = 0.45
@@ -389,7 +389,7 @@ func _on_boss_killed() -> void:
 
 
 func boss_survived() -> void:
-	_hud.announce("IT'S STILL RUNNING", Palette.DANGER, 52.0, 2.6)
+	_hud.announce("IT'S STILL RUNNING", Palette.DANGER, 52.0, 2.6, Hud.Weight.SWAP)
 	Sfx.play("roar")
 	shake(0.8)
 
@@ -409,16 +409,16 @@ func _on_swap_warned(swap: RoleSwap) -> void:
 		RoleSwap.Kind.EMERGENCY:
 			_siren_on = true
 			_glitch = 1.0
-			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * swap.warn)
+			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * swap.warn, Hud.Weight.SWAP)
 			Sfx.play("siren")
 			for player in 2:
 				_rumble(player, 0.7, 0.7, 0.5)
 		RoleSwap.Kind.TACTICAL:
-			_hud.announce("TACTICAL SWAP", Palette.SAFE, 44.0, 0.9)
+			_hud.announce("TACTICAL SWAP", Palette.SAFE, 44.0, 0.9, Hud.Weight.SWAP)
 			Sfx.play("warning", 1.12)
 		_:
 			if swap.warn > 4.0:
-				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, minf(1.6, (swap.warn - 4.0) * _clock.sec_per_beat))
+				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, minf(1.6, (swap.warn - 4.0) * _clock.sec_per_beat), Hud.Weight.SWAP)
 			Sfx.play("warning")
 
 
@@ -432,7 +432,7 @@ func _on_swap_counted(swap: RoleSwap, beats_left: int) -> void:
 
 func _on_swapped(swap: RoleSwap) -> void:
 	_siren_on = false
-	_hud.announce("SWAP", Color.WHITE, 72.0, 0.55)
+	_hud.announce("SWAP", Color.WHITE, 72.0, 0.55, Hud.Weight.SWAP)
 	Sfx.play("swap")
 	_split = 1.0
 	if swap.kind == RoleSwap.Kind.EMERGENCY:

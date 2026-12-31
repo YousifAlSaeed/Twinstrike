@@ -3,8 +3,13 @@ extends Node2D
 ## Everything both players share a view of: boss health at the top, Integrity and Pressure at the
 ## bottom, each player's combo on the outer edge, and the announcer in the middle.
 
+## How much an announcement matters. A lighter one never takes the place of a heavier one.
+enum Weight { NEWS, ORDER, SWAP }
+
 const MID := 960.0
 const ANNOUNCER_Y := 606.0
+const ASIDE_Y := 552.0           ## the small line above the announcer, for what had to make room
+const ASIDE_SIZE := 26.0
 const BOSS_BAR := Rect2(400, 10, 1120, 14)
 const INTEGRITY_BAR := Rect2(770, 886, 380, 16)
 const MARGIN_X: Array[float] = [98.0, 1822.0]
@@ -22,6 +27,7 @@ var _combo_pop: Array[float] = [0.0, 0.0]
 var _link_call: float = 0.0
 var _link_caller: int = -1
 var _announcement: Dictionary = {}
+var _aside: Dictionary = {}
 
 
 func setup(sim: BattleSim, clock: BeatManager, input: Array[PlayerInput], accent: Color) -> void:
@@ -43,9 +49,16 @@ func _on_link_called(player: int, beat: float) -> void:
 	_link_caller = player
 
 
-## Big text in the middle of the screen. A new announcement replaces the old one.
-func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0.8) -> void:
-	_announcement = { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0 }
+## Big text in the middle of the screen. A new announcement replaces the old one, unless the old one matters
+## more: then the new one is shown small, above it. An order that is pushed aside moves up there too.
+func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0.8, weight: Weight = Weight.NEWS) -> void:
+	var said := { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0, "weight": weight }
+	if not _announcement.is_empty() and weight < _announcement.weight:
+		_aside = said
+		return
+	if not _announcement.is_empty() and _announcement.weight == Weight.ORDER and weight > Weight.ORDER:
+		_aside = _announcement
+	_announcement = said
 
 
 func is_quiet() -> bool:
@@ -64,11 +77,18 @@ func _process(delta: float) -> void:
 	_link_call = maxf(0.0, _link_call - delta / (_clock.sec_per_beat * 6.0))
 	for p in 2:
 		_combo_pop[p] = maxf(0.0, _combo_pop[p] - delta * 4.0)
-	if not _announcement.is_empty():
-		_announcement.age += delta
-		if _announcement.age >= _announcement.life:
-			_announcement = {}
+	_announcement = _older(_announcement, delta)
+	_aside = _older(_aside, delta)
 	queue_redraw()
+
+
+## The same announcement a moment later, or nothing once its time is up.
+func _older(said: Dictionary, delta: float) -> Dictionary:
+	if not said.is_empty():
+		said.age += delta
+		if said.age >= said.life:
+			return {}
+	return said
 
 
 func _draw() -> void:
@@ -79,7 +99,10 @@ func _draw() -> void:
 	_draw_link_row()
 	for player in 2:
 		_draw_player_margin(player)
-	_draw_announcement()
+	if not _announcement.is_empty():
+		_draw_announcement(_announcement, ANNOUNCER_Y, _announcement.size)
+	if not _aside.is_empty():
+		_draw_announcement(_aside, ASIDE_Y, minf(ASIDE_SIZE, _aside.size))
 
 
 func _bar(area: Rect2, value: float, shown: float, color: Color, lag_color: Color) -> void:
@@ -166,12 +189,9 @@ func _draw_player_margin(player: int) -> void:
 	VectorFont.draw(self, "SCORE", Vector2(at.x, 728), 12.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 
 
-func _draw_announcement() -> void:
-	if _announcement.is_empty():
-		return
-	var t: float = _announcement.age / _announcement.life
-	var pop := 1.0 + 0.6 * maxf(0.0, 1.0 - _announcement.age * 9.0)
+func _draw_announcement(said: Dictionary, y: float, size: float) -> void:
+	var t: float = said.age / said.life
+	var pop := 1.0 + 0.6 * maxf(0.0, 1.0 - said.age * 9.0)
 	var alpha := clampf((1.0 - t) * 4.0, 0.0, 1.0)
-	var size: float = _announcement.size * pop
-	VectorFont.draw(self, _announcement.text, Vector2(MID, ANNOUNCER_Y), size, Palette.fade(Palette.hot(_announcement.color, 1.6), alpha),
+	VectorFont.draw(self, said.text, Vector2(MID, y), size * pop, Palette.fade(Palette.hot(said.color, 1.6), alpha),
 			HORIZONTAL_ALIGNMENT_CENTER, 0.13, 6.0)

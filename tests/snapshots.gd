@@ -2,7 +2,8 @@ extends Node
 ## Plays the level with two bots, as fast as it can, and saves a picture at every beat you ask for:
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
-##   try=keys,fill                 ideas for the shared board that nobody has decided on yet, see board_ideas.gd
+##   letters=1                     with BUTTON LETTERS on, for board=shared
+##   try=bars                      ideas for the shared board that nobody has decided on yet, see board_ideas.gd
 ##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
 ##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
 ##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)
@@ -59,6 +60,7 @@ func _ready() -> void:
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
 			"board": Settings.one_board = parts[1] == "shared"
+			"letters": Settings.board_letters = parts[1] == "1"
 			"try":
 				BoardIdeas.ideas = parts[1].split(",")
 				SharedBoard.trial = load("res://tests/board_ideas.gd")

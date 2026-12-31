@@ -22,6 +22,11 @@ func test_it_is_off_until_somebody_wants_it() -> void:
 	OptionsList.adjust(&"one_board", 1)
 	check(not Settings.one_board, "and off")
 	check("one_board" in Settings.SAVED, "and it is remembered")
+	check(not Settings.board_letters, "there are no letters on it")
+	OptionsList.adjust(&"board_letters", 1)
+	check(Settings.board_letters, "until somebody wants them")
+	OptionsList.adjust(&"board_letters", 1)
+	check("board_letters" in Settings.SAVED, "and that is remembered too")
 
 
 ## The same bots play the same song on both. Not a single hit may be different.
@@ -36,24 +41,40 @@ func test_the_fight_is_the_same() -> void:
 	check_equal(ends[0], ends[1], "the same fight")
 
 
-## Two notes on one beat and in one lane have to be seen as two, and each has to land on its own half of the button.
-func test_two_notes_fit_in_one_lane() -> void:
+## There is one line for both roles. A note that is higher or lower than the partner's feels early or late.
+func test_both_roles_have_the_same_moment() -> void:
 	var battle := await _play(1, true, 0.0, 0.05)
 	var board: SharedBoard = battle.highways[0]
-	var ends := []
-	for role in 2:
-		board._lift = board._toward(role) * SharedBoard.HALF
-		var at := board.point(1.5, Highway.HIT_Y)
-		board._lift = 0.0
-		var shape := NoteArt.base_shape(role)
-		var ys := Array(shape).map(func(p: Vector2) -> float: return at.y + p.y * SharedBoard.SIZE)
-		ends.append([ys.min(), ys.max()])
-		var who := battle.sim.roles.player_for(role, battle.sim.beat)
-		check(battle.highways[who].receptor(1).distance_to(at) < 0.5, "%s: the note lands on its button" % Role.title(role))
-	check(ends[Role.STRIKER][1] <= ends[Role.WARDEN][0] + 1.0, "the Striker's note ends where the Warden's begins (%s)" % [ends])
+	var alone := [0, 0]
+	var together := 0
+	for note in battle.chart.notes:
+		if note.kind not in [ChartNote.Kind.STRIKE, ChartNote.Kind.BLOCK]:
+			continue
+		var ends := _ends_on_the_line(board, note)
+		if board._shares(note):
+			together += 1
+			var partner: ChartNote = battle.chart.notes.filter(func(n: ChartNote) -> bool: return n.role != note.role and n.lane == note.lane and is_equal_approx(n.beat, note.beat))[0]
+			if partner.kind in [ChartNote.Kind.STRIKE, ChartNote.Kind.BLOCK]:
+				var others := _ends_on_the_line(board, partner)
+				check(absf((minf(ends[0], others[0]) + maxf(ends[1], others[1])) * 0.5 - board.receptor(note.lane).y) < 1.0, "two notes have the line between them")
+				check(minf(ends[1], others[1]) <= maxf(ends[0], others[0]) + 1.0, "and they don't cover each other")
+		else:
+			alone[note.role] += 1
+			check(absf((ends[0] + ends[1]) * 0.5 - board.receptor(note.lane).y) < 1.0, "the middle of a note is on the line on its beat (%s)" % Role.title(note.role))
+	check(alone.min() > 20 and together > 20, "there was something to look at (%s, %d)" % [alone, together])
 	for lane in 4:
-		check(absf(board.receptor(lane).x - board.point(lane + 0.5, Highway.TOP_Y).x) < 90.0, "a lane goes straight down")
+		check_equal(battle.highways[0].receptor(lane), battle.highways[1].receptor(lane), "both players have the same target")
+		check(absf(board.receptor(lane).x - board.point(lane + 0.5, Highway.TOP_Y).x) < 90.0, "a lane goes nearly straight down")
 	battle.free()
+
+
+## The highest and the lowest pixel of a note on its beat.
+func _ends_on_the_line(board: SharedBoard, note: ChartNote) -> Array:
+	board._lift = board._lift_of(note)
+	var at := board.point(note.lane + 0.5, Highway.HIT_Y)
+	board._lift = 0.0
+	var ys := Array(NoteArt.base_shape(note.role)).map(func(p: Vector2) -> float: return at.y + p.y * board._note_size(note, Highway.HIT_Y).y)
+	return [ys.min(), ys.max()]
 
 
 ## Only one person looks at the board when the partner is a CPU or at another computer.
@@ -76,6 +97,7 @@ func test_everything_can_be_drawn() -> void:
 	for level in Session.SONGS.size():
 		var seen := { "frames": 0 }
 		Settings.one_board = true
+		Settings.board_letters = level % 2 == 1
 		Session.song_path = Session.SONGS[level]
 		var battle := await SceneDriver.play(self, 0.02, 0.05, 1.0, func(b: Battle) -> void:
 			seen.frames += int(b.highways[0] is SharedBoard))
@@ -83,3 +105,4 @@ func test_everything_can_be_drawn() -> void:
 		battle.free()
 	Settings.one_board = false
 	Session.song_path = Session.SONGS[1]
+	Settings.board_letters = false

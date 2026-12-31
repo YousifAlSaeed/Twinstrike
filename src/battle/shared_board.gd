@@ -6,22 +6,26 @@ extends Highway
 ## of these, one per player, because everything else asks a player's highway where things are. Player 1's draws the
 ## board, and both draw their own name plate, hints and opening card beside it.
 ##
-## Striker notes ride a little higher and Warden notes a little lower. Two notes on the same beat in the same lane
-## fit together that way, and so do the two halves of every button.
+## There is one line for everybody: whoever a note is for, it is on the beat when its middle is on the line. Only two
+## notes in the same lane on the same beat make room for each other. The Striker's moves up and the Warden's down, so
+## they join into one six-sided note, with the line between them.
 
 const CENTER := 960.0
-const LANE := 108.0
-const SIZE := 0.96                  ## of the notes, which are drawn for a lane 112 wide
+const LANE := 134.0
+const SIZE := 0.96                  ## of the notes, which are drawn for a lane 112 wide...
+const STRETCH := Vector2(1.24, 1.1) ## ...so they have to grow with this one. Round ones only as much as they get taller
 const FAR_Y := 170.0                ## where TOP_Y is on the screen...
-const NEAR_Y := 752.0               ## ...and HIT_Y
-const HALF := 17.0                  ## how far a note is moved up or down
+const NEAR_Y := 716.0               ## ...and HIT_Y
+const HALF := 17.0                  ## how far a note is moved up or down if it has to share
 const LIFTS := {                    ## bigger notes need more room beside their partner
 	ChartNote.Kind.HEAVY: 25.0, ChartNote.Kind.PARRY: 25.0, ChartNote.Kind.FINISHER: 29.0,
 	ChartNote.Kind.RESONANCE: 0.0, ChartNote.Kind.TWIN_FINISHER: 0.0,
 }
+const TARGET: PackedVector2Array = [Vector2(-47, 20), Vector2(-47, -20), Vector2(0, -39), Vector2(47, -20), Vector2(47, 20), Vector2(0, 39)]   ## as big as two notes together
 const PARTNER_DIM := 0.3            ## the notes of a partner who isn't at this computer
-const SIDES: Array[float] = [400.0, 1520.0]     ## the middle of what is written beside the board
+const SIDES: Array[float] = [430.0, 1490.0]     ## the middle of what is written beside the board
 const PLATE_Y := 752.0
+const LETTERS_Y := 790.0
 
 static var trial: Script = null     ## another look to try out. Only the snapshot tool sets this
 
@@ -29,6 +33,10 @@ var boards: Array[Highway] = []     ## both of them, by player
 
 var _lift: float = 0.0              ## of the note that is being drawn
 var _dim: float = 1.0
+var _is_shared: Dictionary = {}     ## by the id of a note: is there one for the partner at the very same spot?
+var _hit: Array = [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]      ## by role and lane, from 1 down to 0
+var _missed: Array = [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+var _was_shared: Array = [[false, false, false, false], [false, false, false, false]]   ## that note
 var _squeeze_lane: float = -1.0     ## the middle of a lane that two holds have to share right now...
 var _squeeze_side: float = 0.0      ## ...and who gets which half
 
@@ -46,8 +54,8 @@ static func arrange(battle: Battle) -> void:
 	battle.boss.has_muzzles = false
 	battle.boss.stands_at = Vector2(CENTER, 176)
 	battle.boss.scale = Vector2(0.52, 0.52)
-	battle.operatives.spots = [Vector2(520, 610), Vector2(1400, 610)]
-	battle.operatives.ring_at = Vector2(CENTER, 908)
+	battle.operatives.spots = [Vector2(480, 590), Vector2(1440, 590)]
+	battle.operatives.ring_at = Vector2(CENTER, 914)
 	battle.hud.integrity_bar = Rect2(770, 1040, 380, 14)
 	battle.hud.announcer_y = 150.0
 	battle.hud.link_at = Vector2(1400, 940)
@@ -66,6 +74,24 @@ func _arranged(_battle: Battle) -> void:
 	pass
 
 
+func setup(for_player: int, sim: BattleSim, clock: BeatManager, input: PlayerInput) -> void:
+	super(for_player, sim, clock, input)
+	sim.judge.note_hit.connect(func(note: ChartNote) -> void: _remember(_hit, note, 1.0))
+	sim.judge.hold_ticked.connect(func(note: ChartNote) -> void: _remember(_hit, note, 0.6))
+	sim.judge.note_missed.connect(func(note: ChartNote) -> void: _remember(_missed, note, 1.0))
+	sim.judge.hold_dropped.connect(func(note: ChartNote) -> void: _remember(_missed, note, 1.0))
+
+
+func _remember(what: Array, note: ChartNote, strength: float) -> void:
+	what[note.role][note.lane] = maxf(what[note.role][note.lane], strength)
+	_was_shared[note.role][note.lane] = _shares(note)
+
+
+## The targets light up themselves, in the colour of the role. Rings around them would cover the partner's notes.
+func wants_rings() -> bool:
+	return false
+
+
 # --- geometry
 
 func center_x() -> float:
@@ -76,12 +102,35 @@ func point(lane: float, y: float) -> Vector2:
 	if _squeeze_lane >= 0.0:
 		lane = _squeeze_lane + _squeeze_side * 0.2 + (lane - _squeeze_lane) * 0.6
 	var size := _scale_at(y)
-	return Vector2(CENTER + (lane - 2.0) * LANE / SIZE * size, remap(y, TOP_Y, HIT_Y, FAR_Y, NEAR_Y) + _lift * size)
+	return Vector2(CENTER + (lane - 2.0) * LANE / SIZE * size, remap(y, TOP_Y, HIT_Y, FAR_Y, NEAR_Y) + _lift * STRETCH.y * size)
 
 
 func receptor(lane: int) -> Vector2:
-	return point(lane + 0.5, HIT_Y) + Vector2(0, _toward(_role) * HALF * SIZE)
+	return point(lane + 0.5, HIT_Y)
 
+
+func _note_size(note: ChartNote, y: float) -> Vector2:
+	var is_round := note.kind in [ChartNote.Kind.RESONANCE, ChartNote.Kind.FINISHER]
+	return (Vector2.ONE * STRETCH.y if is_round else STRETCH) * _scale_at(y)
+
+
+## Is there a note for the partner in the same lane on the same beat? It stays that way when one of them is gone.
+func _shares(note: ChartNote) -> bool:
+	if not _is_shared.has(note.id):
+		var is_same := func(other: ChartNote) -> bool:
+			return other.role != note.role and other.lane == note.lane and absf(other.beat - note.beat) < 0.01
+		_is_shared[note.id] = note.kind not in [ChartNote.Kind.RESONANCE, ChartNote.Kind.TWIN_FINISHER] \
+				and (_sim.chart.notes.any(is_same) or _sim.spawner.live.any(is_same))
+	return _is_shared[note.id]
+
+
+## How far a note is moved so that it fits with the partner's. Alone, its middle is on the line: the points of the
+## shapes would pull it a little to one side.
+func _lift_of(note: ChartNote) -> float:
+	if _shares(note):
+		return _toward(note.role) * LIFTS.get(note.kind, HALF)
+	var is_pointed := note.kind not in [ChartNote.Kind.RESONANCE, ChartNote.Kind.FINISHER, ChartNote.Kind.TWIN_FINISHER, ChartNote.Kind.PARRY]
+	return -3.0 * _toward(note.role) if is_pointed else 0.0
 
 func judgement_at() -> Vector2:
 	return Vector2(center_x(), PLATE_Y - 62.0)
@@ -124,6 +173,10 @@ func _dim_for(who: int) -> float:
 
 func _process(delta: float) -> void:
 	super(delta)
+	for role in 2:
+		for lane in 4:
+			_hit[role][lane] = maxf(0.0, _hit[role][lane] - delta * 4.0)
+			_missed[role][lane] = maxf(0.0, _missed[role][lane] - delta * 2.2)
 	if _sim != null and player == 0:  # it is the board of both
 		position.x = sin(_time * 90.0) * maxf(_hurt, boards[1]._hurt) * 4.0 * Settings.flash_scale()
 
@@ -139,8 +192,12 @@ func _draw() -> void:
 		_draw_beat_lines()
 		_draw_gates()
 		_draw_jams()
-		_draw_receptors()
+		_draw_targets()
 		_draw_notes()
+		_draw_misses()
+		for board: SharedBoard in boards:
+			if Settings.board_letters or board._wrong > 0.0:
+				_draw_letters(board)
 	_draw_intro_card()
 	_draw_banner()
 	if _next_swap_soon() != null:
@@ -181,8 +238,10 @@ func _draw_bed() -> void:
 	var collapse := maxf(boards[0]._collapse, boards[1]._collapse)
 	if collapse > 0.0:
 		_strip(0, 4, BED_END, TOP_Y, Color(Palette.DANGER, 0.4 * collapse * Settings.flash_scale()), Color(Palette.DANGER, 0.0))
-	if _swap_flash > 0.0:
-		_strip(0, 4, BED_END, TOP_Y, Color(Color.WHITE, _swap_flash * _swap_flash * 0.3 * Settings.flash_scale()), Color(Color.WHITE, 0.0))
+	if _swap_flash > 0.0:  # Player 1's half and Player 2's half, in the colour that is theirs from now on
+		for side in 2:
+			var glow := Palette.role(_sim.roles.role_at(side, _beat))
+			_strip(2 * side, 2 * side + 2, BED_END, TOP_Y, Color(glow, _swap_flash * _swap_flash * 0.5 * Settings.flash_scale()), Color(glow, 0.0))
 
 
 ## No note changes in a swap, only who plays it. So the gate says who gets which colour.
@@ -192,22 +251,21 @@ func _draw_gates() -> void:
 			continue
 		var y := beat_y(swap.beat)
 		var fade := _distance_fade(y)
-		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
-		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
-		_strip(0, 4, y + 26.0, y, Color(Color.WHITE, 0.0), Color(Color.WHITE, 0.25 * fade))
-		_strip(0, 4, y, y - 70.0, Color(Color.WHITE, 0.2 * fade), Color(Color.WHITE, 0.0))
-		for end: Array in [[-0.12, 0.0], [4.0, 4.12]]:  # not behind the words
-			draw_line(point(end[0], y), point(end[1], y), Palette.fade(glow, fade), 9.0)
+		var size := _scale_at(y)
+		var tall := 48.0 * size
+		var words := fade * clampf((swap.beat - _beat) * 2.5 - 0.6, 0.0, 1.0)   # gone before they get to the targets
 		for side in 2:
 			var role := _sim.roles.role_at(side, swap.beat)
 			var color := Palette.role(role)
-			var text := Role.title(role)
-			var plate := Vector2(2.0 * LANE / SIZE - 6.0, 44.0) * _scale_at(y)
-			var middle := point(1 + 2 * side, y)
-			draw_rect(Rect2(middle - plate * 0.5, plate), Color(Palette.INK, 0.95 * fade))
-			draw_rect(Rect2(middle - plate * 0.5, plate), Palette.fade(Palette.hot(color, 1.5), fade), false, 3.0)
-			text = "%s %s" % [boards[side]._input.scheme.short_name(side), text]
-			VectorFont.draw(self, text, middle, VectorFont.fitting(text, 24.0, plate.x / _scale_at(y) - 20.0) * _scale_at(y), Palette.fade(Palette.hot(color, 1.6), fade))
+			var from := point(2 * side, y) - Vector2(0, tall)   # on top of the line, which is where the swap is
+			var area := Rect2(from, Vector2(point(2 * side + 2, y).x - from.x, tall))
+			draw_rect(area, Color(Palette.INK.lerp(color, 0.15), 0.95 * words))
+			draw_rect(area, Palette.fade(Palette.hot(color, 1.5), words), false, 3.0)
+			var text := "%s %s" % [boards[side]._input.scheme.short_name(side), Role.title(role)]
+			VectorFont.draw(self, text, area.get_center(), VectorFont.fitting(text, 28.0, 2.0 * LANE - 40.0) * size, Palette.fade(Palette.hot(color, 1.6), words))
+		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
+		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
+		draw_line(point(-0.12, y), point(4.12, y), Palette.fade(glow, fade), 7.0)
 
 
 ## A lane is only jammed for one role, so the static takes only that role's half: see _draw_ribbon().
@@ -228,32 +286,79 @@ func _squeeze(lane: int, role: int) -> void:
 	_squeeze_side = _toward(role)
 
 
-func _draw_receptors() -> void:
-	for who in 2:
-		var board: SharedBoard = boards[who]
-		_dim = _dim_for(who)
-		board._draw_half_buttons(self)
-	_dim = 1.0
-
-
-## One player's half of the four buttons, onto the board. They flip in a swap, because they change hands.
-func _draw_half_buttons(board: SharedBoard) -> void:
-	var color := Palette.role(_role)
-	var shape := NoteArt.base_shape(_role)
-	var turn := absf(1.0 - _swap_flash * 2.0) if _swap_flash > 0.0 else 1.0
+## One line, and one target in every lane. They belong to nobody, so nothing about them changes in a swap. A press and
+## a hit fill them with the colour of the role: the upper half is the Striker's, and the lower half the Warden's.
+func _draw_targets() -> void:
+	draw_line(point(-0.12, HIT_Y), point(4.12, HIT_Y), Palette.hot(Palette.TEXT, 0.75 + 0.5 * _clock.pulse(3.0)), 4.0)
 	for lane in 4:
-		var at := receptor(lane)
-		var held := _is_held(lane)
-		var line := Palette.STATIC if _sim.link.is_jammed(_role, lane) else color
-		board.draw_set_transform(at, 0.0, Vector2(1.0, maxf(turn, 0.05)) * SIZE * 1.06)
-		board.draw_colored_polygon(shape, Color(Palette.INK.lerp(color, 0.45 if held else 0.08), 0.92))
-		if _lane_flash[lane] > 0.0:
-			board.draw_colored_polygon(shape, Palette.fade(Palette.hot(_lane_flash_color[lane], 1.5), _lane_flash[lane] * 0.8 * Settings.flash_scale()))
-		NoteArt.outline(board, shape, Palette.fade(Palette.hot(line, 1.7 if held else 0.95 + 0.35 * _clock.pulse(4.0)), board._dim), 5.0)
-		board.draw_set_transform(Vector2.ZERO)
-		var label := _input.scheme.button_label(_role, lane)
-		var bright := Palette.TEXT if _wrong <= 0.0 else Palette.hot(Palette.WINDOW, 1.0 + _wrong)
-		VectorFont.draw(board, label, at + Vector2(0, 1), VectorFont.fitting(label, 20.0, LABEL_ROOM) * (1.0 + 0.3 * _wrong), bright)
+		_on_target(lane)
+		draw_colored_polygon(TARGET, Color(Palette.INK, 0.88))
+		draw_line(Vector2(-47, 0), Vector2(47, 0), Color(Palette.TEXT, 0.5), 3.0)
+		for role in 2:
+			var who := _sim.roles.player_for(role, _beat)
+			var color := Palette.role(role)
+			var held: bool = boards[who]._is_held(lane)
+			var hit: float = _hit[role][lane]
+			var half := _half_target(role)
+			if held:
+				draw_colored_polygon(half, Color(color, 0.5 * _dim_for(who)))
+			if hit > 0.0:
+				var share := TARGET if not _was_shared[role][lane] else half
+				draw_colored_polygon(share, Palette.fade(Palette.hot(color.lightened(0.3), 1.6), hit * _dim_for(who) * Settings.flash_scale()))
+		NoteArt.outline(self, TARGET, Palette.hot(Palette.TEXT, 0.8 + 0.3 * _clock.pulse(4.0)), 4.0)
+		draw_set_transform(Vector2.ZERO)
+		for role in 2:  # and light runs up the lane
+			var light: float = _hit[role][lane] * 0.45 * _dim_for(_sim.roles.player_for(role, _beat)) * Settings.flash_scale()
+			if light > 0.0:
+				var color := Palette.role(role)
+				_strip(lane + 0.08, lane + 0.92, HIT_Y - 50.0, HIT_Y - 230.0, Color(color, light), Color(color, 0.0))
+
+
+func _on_target(lane: int) -> void:
+	draw_set_transform(receptor(lane), 0.0, STRETCH * SIZE * 1.05)
+
+
+func _half_target(role: int) -> PackedVector2Array:
+	var up := _toward(role)
+	return PackedVector2Array([Vector2(-47, 0), Vector2(47, 0), Vector2(47, 20 * up), Vector2(0, 39 * up), Vector2(-47, 20 * up)])
+
+
+func _draw_misses() -> void:
+	for role in 2:
+		for lane in 4:
+			var left: float = _missed[role][lane]
+			if left <= 0.0:
+				continue
+			var alpha := minf(1.0, left * 2.0) * _dim_for(_sim.roles.player_for(role, _beat))
+			var is_half: bool = _was_shared[role][lane]
+			_on_target(lane)
+			draw_colored_polygon(_half_target(role) if is_half else TARGET, Color(Palette.DANGER.darkened(0.4), 0.85 * alpha))
+			draw_set_transform(Vector2.ZERO)
+			var at := receptor(lane) + Vector2(0, _toward(role) * HALF * STRETCH.y * SIZE if is_half else 0.0)
+			var arm := Vector2(15, 12) if is_half else Vector2(24, 20)
+			var red := Palette.fade(Palette.hot(Palette.DANGER, 1.8), alpha)
+			draw_line(at - arm, at + arm, red, 7.0)
+			draw_line(at + Vector2(-arm.x, arm.y), at + Vector2(arm.x, -arm.y), red, 7.0)
+
+
+## For whoever wants them. Player 1's are always on the left in a lane and Player 2's on the right, so in a swap only
+## their colour and their shape change. For somebody who is alone here they take the whole lane.
+func _draw_letters(board: SharedBoard) -> void:
+	if not board._input.scheme.is_here():
+		return
+	var is_alone := not boards[1 - board.player]._input.scheme.is_here()
+	var half := Vector2(60.0 if is_alone else 29.5, 23.0)
+	var color := Palette.role(board._role)
+	var up := _toward(board._role)
+	for lane in 4:
+		var at := Vector2(point(lane + 0.5, HIT_Y).x + (0.0 if is_alone else -31.5 if board.player == 0 else 31.5), LETTERS_Y)
+		var held := board._is_held(lane)
+		var cap := PackedVector2Array([at + Vector2(-half.x, -half.y * up), at + Vector2(-half.x, (half.y - 9.0) * up), at + Vector2(0, (half.y + 3.0) * up),
+				at + Vector2(half.x, (half.y - 9.0) * up), at + Vector2(half.x, -half.y * up)])
+		draw_colored_polygon(cap, Palette.INK.lerp(color, 0.75 if held else 0.28))
+		NoteArt.outline(self, cap, Palette.hot(color, 1.7 if held else 1.1), 3.0)
+		var label := board._input.scheme.button_label(board._role, lane)
+		VectorFont.draw(self, label, at - Vector2(0, 2.0 * up), VectorFont.fitting(label, 27.0, 2.0 * half.x - 9.0) * (1.0 + 0.2 * board._wrong), Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.15, 4.0)
 
 
 # --- notes
@@ -265,10 +370,16 @@ func _draw_notes() -> void:
 		if note.state == ChartNote.State.DONE or not _sim.roles.is_revealed(note.beat) or note.beat >= top_beat() + 0.2:
 			continue
 		_dim = _dim_for(note.player if note.player >= 0 else _sim.roles.player_for(note.role, note.beat))
-		_lift = _toward(note.role) * LIFTS.get(note.kind, HALF)
+		_lift = _lift_of(note)
 		_draw_note(note)
 	_lift = 0.0
 	_dim = 1.0
+
+
+## The cross on the line says that a note was missed. It doesn't also have to fall across what is below.
+func _draw_note(note: ChartNote) -> void:
+	if note.state != ChartNote.State.MISSED or note.is_hold():
+		super(note)
 
 
 func _draw_note_face(note: ChartNote, alpha: float) -> void:
@@ -313,8 +424,10 @@ func _draw_intro_card() -> void:
 	_draw_buttons_of(_role, 638.0, _card_alpha(), Palette.TEXT)
 
 
-## The buttons this player is about to need, under their name. On the board they would hide the partner's.
+## The buttons this player is about to need, under their name.
 func _draw_next_buttons(swap: RoleSwap) -> void:
+	if not Settings.board_letters:
+		return
 	var next_role := _sim.roles.role_at(player, swap.beat)
 	if not _input.scheme.keeps_hands():
 		_draw_buttons_of(next_role, PLATE_Y + 118.0, 1.0, Palette.hot(Palette.role(next_role), 1.0 + 0.8 * _clock.pulse()))

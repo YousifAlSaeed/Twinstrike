@@ -112,6 +112,11 @@ func _note_size(_note: ChartNote, y: float) -> Vector2:
 
 # --- reactions, called by Feedback
 
+## The colour of the word for a hit.
+func word_color(judgement: int) -> Color:
+	return Palette.JUDGEMENTS[judgement]
+
+
 ## Is it Feedback that draws the rings around the buttons? SharedBoard can do that itself.
 func wants_rings() -> bool:
 	return true

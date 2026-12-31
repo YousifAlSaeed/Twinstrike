@@ -4,13 +4,18 @@ SHARED can be played: OPTIONS, GAME, BOARD. It is off by default, and a try-out:
 
 ## How SHARED works
 
-![Two holds in one lane, a gold Window, a swap gate, and notes that save the partner](images/one-board/5_playable.jpg)
+![One line, targets without letters, and a gold Window](images/one-board/6_one_line.jpg)
+
+The [first version](images/one-board/5_playable.jpg) had letters on the buttons, and orange notes were higher than blue ones.
 
 It only changes the picture. The rules, the songs and the buttons are the same, and bots get exactly the same score on both (`tests/test_board.gd`). Online, each player picks the board for their own screen.
 
-- **One lane, two notes.** Striker notes ride a little higher and Warden notes a little lower, so a clash is one six-sided note. The buttons are cut in two the same way. If a drill and a beam are in one lane, each gets half of its width.
+- **One line for both** ([before and after](images/one-board/ideas_1_timing.jpg)). On its beat, the middle of every note is on the line, whoever it is for. Striker notes used to ride higher and Warden notes lower all the time, and the 33 pixels between them looked like a tenth of a second (113 ms in Iron Cantor). The rules never had a difference, but one player seemed to press early and the other late.
+- **One lane, two notes.** Only two notes in the same lane on the same beat move apart: the Striker's up, the Warden's down. Together they are one six-sided note with the line in its middle. If a drill and a beam are in one lane, each gets half of its width.
+- **The targets belong to nobody.** They are white and never change. A hit fills one with the colour of the role, and a miss puts a red cross on it. For two notes together, the upper half is the Striker's.
+- **No letters.** OPTIONS, GAME, BUTTON LETTERS brings them back, below the lanes: Player 1's always on the left, Player 2's on the right. Without them, the buttons are still on the card before the song, and they appear for a moment after a press of the other role's buttons (that can only happen with CLASSIC and CUSTOM).
 - **Whose is it?** Orange and pointing up is the Striker's, blue and pointing down the Warden's. The edges of the board, the name plates and the gate say who that is. If the partner is a CPU or at another computer, their notes are dim.
-- **A swap** changes no note. The buttons flip over, and beforehand the next buttons are shown under each name, unless they are the same ones.
+- **A swap** changes no note and no target. The gate says who gets which colour, and then each half of the board lights up in the new colour of the player on that side. With letters on, the next buttons are shown under each name beforehand, unless they are the same ones.
 - **Gold** fills the board of both, but only Striker notes get a gold rim.
 - **Resonance Holds** have an orange roof for the Striker and a blue keel for the Warden.
 - **Cover notes** are in the colour of whoever has to hit them, with a thin rim in the partner's.
@@ -33,17 +38,14 @@ Every clash is on exactly the same beat. There is not one near miss, and no note
 
 So plain notes on top of each other don't work, but it is enough to solve one case: two notes at the very same spot. Striker notes point up and Warden notes point down, so together they make one six-sided note. No song has to be written again.
 
-## Ideas for making it easier to read
+## Ideas that wait for a decision
 
-Only pictures, nothing is decided. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=keys,fill,frame`.
+Only pictures. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=bars,colors`.
 
-| | What is wrong now | Idea A | Idea B |
-|---|---|---|---|
-| [Buttons](images/one-board/ideas_1_buttons.jpg) | A note covers the letter it needs. A hit is yellow for both players, and a miss is only a word far away | `keys`: letters on key caps below, Player 1's always left, Player 2's always right | `notes`: letters on the notes |
-| [Switching](images/one-board/ideas_2_switching.jpg) | The letters trade places, the words of the gate run into them, and the flash is white | `fill`: the key caps fill up with the next colour | `gate`: one big bar, and words afterwards |
-| [Colours](images/one-board/ideas_3_colors.jpg) | The gold floor is close to orange | `frame`: the floor stays dark, gold is around it | - |
+- **How you see a swap**, [picture](images/one-board/ideas_2_switching.jpg). `bars`: a bar in your colour below your half of the board, which fills up with the next colour before a swap. `trade`: the same bars, but they move over to the partner.
+- **One meaning for every colour**, [picture](images/one-board/ideas_3_colors.jpg) and [the whole list](images/one-board/ideas_4_color_list.jpg). `colors`: gold is only around the board, so it doesn't lie under orange notes. The words for hits go from white to grey, because PERFECT looked like the gold of a Window and GREAT like the green of Integrity. The star of the Striker gets an orange body.
 
-All of them also have a wider board, targets that never flip, hits in the colour of the role, and a red cross for a miss. Hollow Warden notes were tried too. They look like empty targets, so they are gone.
+Tried and thrown out: hollow Warden notes. They look like empty targets.
 
 ## The concepts
 

@@ -14,7 +14,7 @@ var notice: String = ""          ## one line under the title of the pause menu, 
 var _title: String = ""
 var _lines: Array[String] = []
 var _color: Color = Color.WHITE
-var _can_resume: bool = false
+var _on_escape: StringName = &"quit"     ## what Esc does
 var _age: float = 0.0
 
 @onready var _list: MenuList = $List
@@ -31,6 +31,20 @@ func show_pause() -> void:
 	_open("PAUSED", [], Palette.TEXT, true, MenuList.LONG_LOCK)
 
 
+## Online: this player wants to carry on, the other one hasn't said so yet.
+func show_waiting() -> void:
+	notice = "YOUR PARTNER IS READY" if Online.is_partner_ready() else "WAITING FOR YOUR PARTNER TO CARRY ON"
+	_list.open([[&"ready", "READY"], [&"retry", "START AGAIN"], [&"quit", "LEAVE"]])
+	_on_escape = &"ready"  # nothing more to do
+
+
+## Online: the fight can't go on.
+func show_stopped(title: String, message: String) -> void:
+	notice = message
+	_open(title, [], Palette.DANGER, false, MenuList.LONG_LOCK)
+	_list.open([[&"quit", "LEAVE"]], MenuList.LONG_LOCK)
+
+
 ## `progress` is how far into the song they got, from 0 to 1. `part` is the name of the part they got to.
 func show_severed(progress: float, advice: String, part: String = "") -> void:
 	_open("LINK SEVERED", ["YOU GOT %d%% OF THE WAY" % floori(progress * 100.0), advice], Palette.DANGER, false, 0.7, part)
@@ -40,7 +54,7 @@ func _open(title: String, lines: Array[String], color: Color, can_resume: bool, 
 	_title = title
 	_lines = lines
 	_color = color
-	_can_resume = can_resume
+	_on_escape = &"resume" if can_resume else &"quit"
 	_age = 0.0
 	var rows := [[&"retry", "TRY AGAIN"], [&"quit", "LEAVE"]]
 	if can_resume:
@@ -56,7 +70,7 @@ func _process(delta: float) -> void:
 		return
 	_age += delta
 	if not _list.is_locked() and Input.is_action_just_pressed("ui_cancel"):
-		_on_chosen(&"resume" if _can_resume else &"quit")
+		_on_chosen(_on_escape)
 	queue_redraw()
 
 

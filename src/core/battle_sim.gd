@@ -15,6 +15,7 @@ var time: float = 0.0
 var beat: float = 0.0
 var bots: Array[BotPlayer] = []
 var press_delays: Array[float] = [0.0, 0.0]   ## seconds each player's presses need to get here
+var known_until: float = INF                  ## online: the partner's presses are only known up to here, so nothing later is settled
 
 var roles := RoleManager.new()
 var spawner := NoteSpawner.new()
@@ -75,6 +76,7 @@ func _slowest() -> float:
 
 ## Misses, holds and Windows up to this moment.
 func _settle(until: float) -> void:
+	until = minf(until, known_until)
 	if until > _settled:
 		_settled = until
 		judge.update(until)
@@ -109,6 +111,29 @@ func press_link(player: int, at: float) -> void:
 		link.on_tactical_swap(swap)
 		score.tactical_swaps += 1
 		tactical_swap_agreed.emit(swap)
+
+
+## Becomes an exact copy of another fight on the same chart, without announcing anything. See SharedFight.
+func copy_from(other: BattleSim) -> void:
+	spawner.copy_from(other.spawner, maxf(beat, other.beat))
+	time = other.time
+	beat = other.beat
+	known_until = other.known_until
+	_settled = other._settled
+	roles.copy_from(other.roles)
+	judge.copy_from(other.judge)
+	link.copy_from(other.link, chart.notes)
+	score.copy_from(other.score)
+
+
+## A number that is the same for two fights exactly when they stand the same.
+func fingerprint() -> int:
+	var parts := [beat, link.boss_hp, link.overkill, link.integrity, link.pressure, link.charge, link.window_tier, link.window_end,
+			link.stagger_until, link.resonance_until, link.is_boss_dead, link.is_severed, roles.swaps.size(), score.link_combo, score.best_link_combo,
+			score.twins_struck, score.parries_clean, score.finishers_cleared, score.resonance_credit, score.swap_points]
+	for p in score.players:
+		parts.append_array([p.score, p.combo, p.best_combo, p.counts, p.points, p.error_sum])
+	return hash(parts)
 
 
 func is_over() -> bool:

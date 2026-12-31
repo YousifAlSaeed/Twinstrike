@@ -1,9 +1,9 @@
 class_name Title
 extends Node2D
 ## The title screen and the pages behind it: the lobby (which level, who plays on what, a live test of
-## every button), options, and a guide to the notes.
+## every button), options, a guide to the notes, and the way to a partner on another computer.
 
-enum Page { MAIN, LOBBY, GUIDE, OPTIONS }
+enum Page { MAIN, LOBBY, GUIDE, OPTIONS, ONLINE, JOIN, WAIT }
 
 const CARD := Vector2(500, 424)
 const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
@@ -41,6 +41,11 @@ const GUIDE_BOTH := [
 const HELP := {
 	&"duo": "TWO PEOPLE ON ONE COMPUTER: GAMEPADS, OR HALF THE KEYBOARD EACH",
 	&"solo": "NOBODY AROUND? THE COMPUTER TAKES THE OTHER SIDE",
+	&"online": "WITH SOMEONE AT ANOTHER COMPUTER. YOU BOTH NEED TAILSCALE",
+	&"host": "YOUR COMPUTER WAITS, YOUR PARTNER JOINS. YOU PICK THE LEVEL",
+	&"join": "YOUR PARTNER HOSTS. YOU NEED THEIR ADDRESS OR COMPUTER NAME",
+	&"copy": "THEN PASTE IT INTO A MESSAGE TO YOUR PARTNER",
+	&"waiting": "TRY YOUR BUTTONS. THE HOST PICKS THE LEVEL AND STARTS",
 	&"guide": "THE RULES AND EVERY NOTE ON ONE PAGE",
 	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. TAKES HALF A MINUTE",
 	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
@@ -69,6 +74,9 @@ var _device: int = KEYBOARD          ## what was used last
 var _levels: Array[Dictionary] = []  ## see Chart.peek()
 var _best: Dictionary = {}          ## the record of the chosen level, empty if there is none
 var _level: int = 0
+var _address: String = ""            ## what is typed on the join page
+var _has_tailscale: bool = false
+var _copied_for: float = 0.0        ## seconds that COPIED is still shown
 
 @onready var _menu: MenuList = $Menu
 @onready var _inputs: Array[PlayerInput] = [$Input1, $Input2]
@@ -82,7 +90,13 @@ func _ready() -> void:
 	for path: String in Session.SONGS:
 		_levels.append(Chart.peek(path))
 	_level = maxi(0, Session.SONGS.find(Session.song_path))
-	_open(Page.LOBBY if Session.opens_lobby else Page.MAIN)
+	Online.changed.connect(_on_online_changed)
+	if Online.is_linked():
+		_take_hosts_level()
+	elif not Online.notice.is_empty():
+		_open_online()
+	if _page == Page.MAIN:
+		_open(Page.LOBBY if Session.opens_lobby or Online.is_linked() else Page.MAIN)
 	Session.opens_lobby = false
 	_music.finished.connect(_music.play)
 	_play_music()
@@ -103,6 +117,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 			_menu.open([
 				[&"duo", "TWO PLAYERS"],
 				[&"solo", "PLAY WITH CPU"],
+				[&"online", "PLAY ONLINE"],
 				[&"guide", "HOW TO PLAY"],
 				[&"calibrate", "CALIBRATE"],
 				[&"options", "OPTIONS"],
@@ -110,6 +125,15 @@ func _open(page: Page, start_at: int = 0) -> void:
 			], 0.15, start_at)
 		Page.LOBBY:
 			_best = Records.best(_levels[_level].id, Session.is_solo())
+			if Online.is_linked() and not Online.is_host:
+				_menu.position = Vector2(960, 506)
+				_menu.open([
+					[&"waiting", "WAITING FOR THE HOST"],
+					[&"player_2", "YOU PLAY ON", func() -> String: return Session.schemes[1].title()],
+					[&"back", "LEAVE"],
+				], 0.15, start_at)
+				_menu.hold_row = &"waiting"  # people try their buttons here
+				return
 			var rows := [
 				[&"start", "HOLD TO START"],
 				[&"level", "LEVEL", func() -> String: return _levels[_level].boss],
@@ -120,16 +144,27 @@ func _open(page: Page, start_at: int = 0) -> void:
 				rows.append([&"player_%d" % (me + 1), "YOU PLAY ON", func() -> String: return Session.schemes[me].title()])
 				rows.append([&"side", "YOU START AS", func() -> String: return Role.title(_first_role(me))])
 				rows.append([&"skill", "CPU PARTNER", func() -> String: return BotPlayer.SKILLS[Settings.cpu_skill].title])
+			elif Online.is_linked():
+				rows.append([&"player_1", "YOU PLAY ON", func() -> String: return Session.schemes[0].title()])
 			else:
 				for player in 2:
 					rows.append([&"player_%d" % (player + 1), "PLAYER %d" % (player + 1), func() -> String: return Session.schemes[player].title()])
-			rows.append([&"back", "BACK"])
+			rows.append([&"back", "LEAVE" if Online.is_linked() else "BACK"])
 			_menu.position = Vector2(960, 506)
 			_menu.open(rows, 0.15, start_at)
 			_menu.hold_row = &"start"
 		Page.GUIDE:
 			_menu.position = Vector2(960, 1018)
 			_menu.open([[&"back", "BACK"]])
+		Page.ONLINE:
+			_menu.position = Vector2(960, 560)
+			_menu.open([[&"host", "HOST A GAME"], [&"join", "JOIN A GAME"], [&"back", "BACK"]], 0.15, start_at)
+		Page.JOIN:
+			_menu.position = Vector2(960, 640)
+			_menu.open([[&"call", "JOIN"], [&"paste", "PASTE"], [&"back", "BACK"]], 0.15, start_at)
+		Page.WAIT:
+			_menu.position = Vector2(960, 720)
+			_menu.open([[&"copy", "COPY THE ADDRESS"], [&"back", "CANCEL"]] if Online.is_host else [[&"back", "CANCEL"]])
 		Page.OPTIONS:
 			_menu.position = Vector2(960, 290)
 			_menu.open([
@@ -149,6 +184,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_copied_for = maxf(0.0, _copied_for - delta)
 	for i in 2:
 		if _inputs[i].scheme != Session.schemes[i]:
 			_inputs[i].release_all()
@@ -176,6 +212,8 @@ func _input(event: InputEvent) -> void:
 			_menu.lock(0.3)  # that press meant "I'm in", nothing else
 	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
 		_device = KEYBOARD
+	if _page == Page.JOIN and event is InputEventKey and event.is_pressed():
+		_type(event as InputEventKey)
 
 
 ## B goes back, except in the lobby: there it is one of the buttons people are trying out.
@@ -200,7 +238,24 @@ func _on_chosen(id: StringName) -> void:
 		&"start":
 			Settings.last_song = Session.song_path
 			Settings.commit()
-			Session.go_to(Session.BATTLE)
+			if Online.is_linked():
+				Online.call_fight(Session.start_phase)
+			else:
+				Session.go_to(Session.BATTLE)
+		&"online": _open_online()
+		&"host": Online.host()
+		&"join":
+			_address = Online.clean(Settings.last_host)
+			_open(Page.JOIN)
+		&"paste": _address = Online.clean(DisplayServer.clipboard_get())
+		&"call":
+			if not _address.is_empty():
+				Settings.last_host = _address
+				Settings.commit()
+				Online.join(_address)
+		&"copy":
+			DisplayServer.clipboard_set(Online.address)
+			_copied_for = 2.0
 		&"guide": _open(Page.GUIDE)
 		&"calibrate": Session.go_to(Session.CALIBRATE)
 		&"options": _open(Page.OPTIONS)
@@ -213,9 +268,15 @@ func _on_chosen(id: StringName) -> void:
 
 func _go_back() -> void:
 	match _page:
+		Page.LOBBY when Online.is_linked(): Online.leave()  # and _on_online_changed() opens the page before
 		Page.LOBBY: _open(Page.MAIN, 1 if Session.is_solo() else 0)
-		Page.GUIDE: _open(Page.MAIN, 2)
-		Page.OPTIONS: _open(Page.MAIN, 4)
+		Page.ONLINE:
+			Online.notice = ""
+			_open(Page.MAIN, 2)
+		Page.JOIN: _open(Page.ONLINE, 1)
+		Page.WAIT: Online.leave()
+		Page.GUIDE: _open(Page.MAIN, 3)
+		Page.OPTIONS: _open(Page.MAIN, 5)
 
 
 func _on_adjusted(id: StringName, direction: int) -> void:
@@ -239,6 +300,49 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 		&"hints": Settings.show_hints = not Settings.show_hints
 		&"fullscreen": Settings.fullscreen = not Settings.fullscreen
 	Settings.commit()
+	if Online.is_linked():
+		Online.share_lobby()
+
+
+# --- online
+
+func _open_online() -> void:
+	_has_tailscale = not Online.tailscale_address().is_empty()
+	Session.start_duo()  # whoever was the partner before is not here any more
+	_open(Page.ONLINE, 0 if Online.is_host or Settings.last_host.is_empty() else 1)
+
+
+func _on_online_changed() -> void:
+	match Online.state:
+		Online.State.HOSTING, Online.State.JOINING:
+			_open(Page.WAIT)
+		Online.State.LINKED:
+			if _page != Page.LOBBY:
+				Session.start_online(Online.me(), _device)
+				_take_hosts_level()
+				_open(Page.LOBBY)
+				Sfx.play("ui_ok")
+			else:
+				_take_hosts_level()
+		Online.State.OFF:
+			if _page == Page.WAIT or _page == Page.LOBBY or _page == Page.JOIN:
+				_open_online()
+
+
+func _take_hosts_level() -> void:
+	if not Online.is_host:
+		_choose_level(Online.song)
+		Session.start_phase = Online.part
+
+
+## The keyboard writes into the address. A gamepad can only pick the one that was used last time.
+func _type(key: InputEventKey) -> void:
+	if key.keycode == KEY_BACKSPACE:
+		_address = "" if key.ctrl_pressed else _address.left(-1)
+	elif key.keycode == KEY_V and key.is_command_or_control_pressed():
+		_address = Online.clean(DisplayServer.clipboard_get())
+	elif key.unicode > 32:
+		_address = Online.clean(_address + String.chr(key.unicode))
 
 
 func _choose_level(index: int) -> void:
@@ -272,6 +376,9 @@ func _draw() -> void:
 				_draw_card(player)
 			_draw_help(924.0)
 			VectorFont.draw(self, "GOT A GAMEPAD? PRESS ANY BUTTON TO JOIN", Vector2(960, 1010), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		Page.ONLINE: _draw_online()
+		Page.JOIN: _draw_join()
+		Page.WAIT: _draw_wait()
 		Page.GUIDE:
 			_draw_guide()
 		Page.OPTIONS:
@@ -337,7 +444,10 @@ func _draw_card(player: int) -> void:
 	if scheme.is_cpu():
 		_draw_cpu_card(middle, area.position.y, player)
 		return
-	VectorFont.draw(self, "YOU" if Session.is_solo() else "PLAYER %d" % (player + 1), Vector2(middle, area.position.y + 48), 34.0, Palette.TEXT)
+	if not scheme.is_here():
+		_draw_partner_card(middle, area.position.y, player)
+		return
+	VectorFont.draw(self, "YOU" if Session.is_alone() else "PLAYER %d" % (player + 1), Vector2(middle, area.position.y + 48), 34.0, Palette.TEXT)
 	VectorFont.draw(self, scheme.title(), Vector2(middle, area.position.y + 94), 18.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	for role in 2:
 		var y := area.position.y + (184.0 if role == Role.STRIKER else 290.0)
@@ -364,6 +474,69 @@ func _draw_cpu_card(middle: float, top: float, player: int) -> void:
 	var lines := ["STARTS AS THE %s" % Role.title(_first_role(player)), "AND SWAPS ROLES WHEN YOU DO.", "WANT TO SWAP EARLY? PRESS LINK,", "IT ALWAYS AGREES"]
 	for i in lines.size():
 		VectorFont.draw(self, lines[i], Vector2(middle, top + 284 + i * 36), 16.0, Palette.TEXT if i == 0 else Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+
+
+## A partner at another computer. Their buttons are their own business.
+func _draw_partner_card(middle: float, top: float, player: int) -> void:
+	VectorFont.draw(self, "YOUR PARTNER", Vector2(middle, top + 48), 34.0, Palette.TEXT)
+	VectorFont.draw(self, "HOST" if player == 0 else "JOINED YOU", Vector2(middle, top + 98), 26.0, Palette.hot(Palette.RESONANCE, 1.3))
+	for lane in 4:
+		var beat := floori(_beat) % int(_levels[_level].beats_per_bar)
+		UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, top + 206), _first_role(player), "", lane == beat and _pulse() > 0.35)
+	var lines := ["STARTS AS THE %s" % Role.title(_first_role(player)), "CONNECTED. MESSAGES TAKE %d MS" % roundi(Online.lag_ms())]
+	if Online.no_fail and not _levels[_level].is_lesson:
+		lines.append("NO-FAIL IS ON")
+	for i in lines.size():
+		VectorFont.draw(self, lines[i], Vector2(middle, top + 290 + i * 40), 16.0, Palette.TEXT if i == 0 else Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+
+
+func _line(text: String, y: float, size: float, color: Color = Palette.TEXT) -> void:
+	VectorFont.draw(self, text, Vector2(960, y), size, color, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+
+
+func _draw_notice(y: float) -> void:
+	_line(Online.notice, y, 20.0, Palette.hot(Palette.DANGER, 1.3))
+
+
+func _draw_online() -> void:
+	_draw_logo(Vector2(960, 140), 100.0)
+	_line("PLAY WITH SOMEONE AT ANOTHER COMPUTER", 290.0, 28.0)
+	_line("YOU BOTH NEED TAILSCALE, SIGNED IN TO THE SAME NETWORK", 344.0, 18.0, Palette.DIM.lightened(0.25))
+	if _has_tailscale:
+		_line("TAILSCALE IS ON", 384.0, 18.0, Palette.hot(Palette.SAFE, 1.1))
+	else:
+		_line("TAILSCALE IS OFF ON THIS COMPUTER", 384.0, 18.0, Palette.hot(Palette.WINDOW, 1.1))
+	_draw_notice(470.0)
+	_draw_help(980.0)
+
+
+func _draw_join() -> void:
+	_draw_logo(Vector2(960, 140), 100.0)
+	_line("TYPE YOUR PARTNER'S ADDRESS OR COMPUTER NAME", 290.0, 28.0)
+	_line("THEY SEE THE ADDRESS WHEN THEY HOST. IT STARTS WITH 100", 344.0, 18.0, Palette.DIM.lightened(0.25))
+	var box := Rect2(460, 420, 1000, 110)
+	UiArt.panel(self, box, Palette.WARDEN)
+	var size := 46.0 * minf(1.0, 900.0 / maxf(1.0, VectorFont.width(_address, 46.0)))
+	_line(_address, 475.0, size, Palette.hot(Palette.TEXT, 1.2))
+	if fposmod(_time, 1.0) < 0.6:
+		var x := 960.0 + VectorFont.width(_address, size) * 0.5 + 14.0
+		draw_line(Vector2(x, 448), Vector2(x, 502), Palette.hot(Palette.WARDEN, 1.4), 4.0)
+	_line("ENTER JOINS. CTRL+V PASTES", 980.0, 17.0, Palette.DIM.lightened(0.2))
+
+
+func _draw_wait() -> void:
+	_draw_logo(Vector2(960, 140), 100.0)
+	if Online.is_host:
+		_line("WAITING FOR YOUR PARTNER", 290.0, 34.0, Palette.hot(Palette.TEXT, 1.0 + 0.4 * _pulse()))
+		_line("THEY CHOOSE JOIN A GAME AND TYPE THIS:", 360.0, 20.0, Palette.DIM.lightened(0.25))
+		UiArt.panel(self, Rect2(460, 420, 1000, 130), Palette.WINDOW)
+		_line(Online.address, 485.0, 62.0, Palette.hot(Palette.WINDOW, 1.3))
+		_line("COPIED" if _copied_for > 0.0 else "THE NAME OF THIS COMPUTER IN TAILSCALE WORKS TOO", 600.0, 18.0, Palette.DIM.lightened(0.25))
+	else:
+		_line("CALLING", 330.0, 34.0, Palette.hot(Palette.TEXT, 1.0 + 0.4 * _pulse()))
+		_line(Online.address, 440.0, 46.0 * minf(1.0, 1500.0 / maxf(1.0, VectorFont.width(Online.address, 46.0))), Palette.hot(Palette.WARDEN, 1.3))
+	_draw_notice(650.0)
+	_draw_help(980.0)
 
 
 func _draw_guide() -> void:

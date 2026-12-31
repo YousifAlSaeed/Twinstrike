@@ -198,7 +198,37 @@ The boss cannot die before the finale. Once its health drops under the last 12% 
 
 Best results with the CPU are kept apart from the ones two people earned.
 
-## 2.10 Interdependent patterns
+## 2.10 Playing online
+
+Two computers, one player at each. The rules, the levels and the score are exactly the same as on one sofa. Best results count as earned by two people.
+
+**Neither computer is the judge.** If one of them decided, the other player's hits would only count after a trip there and back, or would sometimes be taken away again. Instead both computers keep the same list of presses, each with the moment in the song at which it was made. Both work out the fight from that list in the same order and in the same small steps of 1/120 s, so they arrive at the same result, down to the last point. Every 2 seconds they compare a fingerprint of the whole fight. If the two ever differed, the fight would stop and say so.
+
+| What | Rule |
+|---|---|
+| Your own presses | Count and show at once |
+| Your partner's presses | Judged by when they were made in the song, and shown when they arrive |
+| Your partner's missed notes | Shown as missed once it is certain, so a little later than your own |
+| Losing, the boss's end and the results | Decided from the list, when both players' presses are known. That is behind the song by about as long as a message takes |
+| Two presses at the same instant | Player 1's goes first, on both computers |
+
+**One song.** The computers find out how far apart their clocks are, agree on a moment, and both start the song then. Each takes its own sound delay into account, so both players *hear* it together. After a pause, whoever stopped earlier in the song starts first. If one song falls more than 40 ms behind because its computer stuttered, the other one plays 2% slower until they are within 15 ms again.
+
+**Who decides what.** The host is Player 1, picks the level and the part, and starts the fight. The host's no-fail setting counts for both. Either player can pause, and it takes both to carry on. Either can ask for another try, practice or the lobby.
+
+**When the line is bad:**
+
+| Nothing heard from the partner for | What happens |
+|---|---|
+| less than 1 s | Nothing. Every packet repeats all presses that aren't confirmed yet |
+| 1 s | Both games pause |
+| 10 s | The fight stops: CONNECTION LOST. It gives no results |
+
+If the partner goes away after the end, the results stay: they were already certain.
+
+**Who gets in.** The host only listens on its own Tailscale address, so nobody outside that private network can reach the game. It takes one partner and tells everybody else that it is full. Before anything else both send a fingerprint of their rules and one of their levels, and the game says which of the two differs. Every message has a fixed layout and limits. Anything that doesn't fit ends the connection.
+
+## 2.11 Interdependent patterns
 
 `S` is the Striker and `W` is the Warden. Each column is one beat. All of these are in Iron Cantor, the first level, at the bars shown.
 
@@ -246,7 +276,7 @@ P2        GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE
 
 **8. Twin Strike** (bar 65). After one last Resonance Hold the whole band drops out, and four heartbeats count you in. Both players press together on the downbeat. If both land it on an exposed core, the machine dies.
 
-## 2.11 The levels
+## 2.12 The levels
 
 The lesson comes first: **Metronome**, "Count Me In", 105 BPM. It shows one thing at a time and always says what it is: single notes, a Parry and its Window, two Parries in a row, long notes, a Heavy with full Charge. Then it swaps the roles once and starts over, so both players get to do everything with their own hands. The boss is part of the teaching. Its arm reaches one side or the other exactly on the beat, and the lamps on its case count the bar.
 

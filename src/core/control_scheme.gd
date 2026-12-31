@@ -7,7 +7,7 @@ extends RefCounted
 ## home row and the Warden is the row above, so swapping roles means moving your hand up a row.
 ## Two people share the keyboard, half each. Someone playing alone can use both hands instead.
 
-enum Type { KEYBOARD_LEFT, KEYBOARD_RIGHT, KEYBOARD_BOTH, GAMEPAD, CPU }
+enum Type { KEYBOARD_LEFT, KEYBOARD_RIGHT, KEYBOARD_BOTH, GAMEPAD, CPU, ONLINE }   ## ONLINE: a person at another computer
 
 const KEYS := {
 	Type.KEYBOARD_LEFT: [[KEY_A, KEY_S, KEY_D, KEY_F], [KEY_Q, KEY_W, KEY_E, KEY_R]],
@@ -49,6 +49,11 @@ func is_cpu() -> bool:
 	return type == Type.CPU
 
 
+## A person at this computer.
+func is_here() -> bool:
+	return type != Type.CPU and type != Type.ONLINE
+
+
 func is_keyboard() -> bool:
 	return KEYS.has(type)
 
@@ -57,7 +62,7 @@ func is_keyboard() -> bool:
 func conflicts_with(other: ControlScheme) -> bool:
 	if type == Type.KEYBOARD_BOTH or other.type == Type.KEYBOARD_BOTH:
 		return is_keyboard() and other.is_keyboard()
-	return type == other.type and device == other.device and not is_cpu()
+	return type == other.type and device == other.device and is_here()
 
 
 func title() -> String:
@@ -66,23 +71,24 @@ func title() -> String:
 		Type.KEYBOARD_RIGHT: return "KEYBOARD, RIGHT SIDE"
 		Type.KEYBOARD_BOTH: return "KEYBOARD, TWO HANDS"
 		Type.GAMEPAD: return "GAMEPAD %d" % (device + 1)
+		Type.ONLINE: return "ONLINE"
 	return "CPU"
 
 
 ## What to call this player on screen.
 func player_name(player: int) -> String:
-	return "CPU" if is_cpu() else "PLAYER %d" % (player + 1)
+	return title() if is_cpu() else "PARTNER" if type == Type.ONLINE else "PLAYER %d" % (player + 1)
 
 
 func short_name(player: int) -> String:
-	return "CPU" if is_cpu() else "P%d" % (player + 1)
+	return title() if is_cpu() else "PARTNER" if type == Type.ONLINE else "P%d" % (player + 1)
 
 
 func button_label(role: int, lane: int) -> String:
 	match type:
 		Type.GAMEPAD:
 			return PAD_LABELS[_pad_family()][role][lane]
-		Type.CPU:
+		Type.CPU, Type.ONLINE:
 			return ""
 	return _key_label(KEYS[type][role][lane])
 

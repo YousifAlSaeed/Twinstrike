@@ -23,6 +23,14 @@ var done: bool = false
 var last_count: int = 99      ## last number shown by the 4-3-2-1 countdown
 
 
+func copy() -> RoleSwap:
+	var twin := create(beat, kind, warn)
+	twin.warned = warned
+	twin.done = done
+	twin.last_count = last_count
+	return twin
+
+
 static func create(at_beat: float, of_kind: Kind, warn_beats: float) -> RoleSwap:
 	var swap := RoleSwap.new()
 	swap.beat = at_beat

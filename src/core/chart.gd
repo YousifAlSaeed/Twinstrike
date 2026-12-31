@@ -25,6 +25,7 @@ const WARDEN_KINDS := {
 	"T": ChartNote.Kind.TWIN_FINISHER,
 }
 const THROW_DELAY := 0.5  ## beats between catching a Redirect and throwing it back
+const HALLS := ["cathedral", "fairground", "storm"]   ## in the order backdrop.gdshader counts them
 const SAME_BEAT := 0.01
 
 var id: String
@@ -34,6 +35,7 @@ var bpm: float = 120.0
 var beats_per_bar: int = 4
 var total_beats: float = 0.0
 var boss_hp: float = 1000.0
+var hall: int = 0                         ## which room the fight is in: a number from HALLS
 var stems: Dictionary = {}                ## "backing", "striker", "warden" -> audio path
 var notes: Array[ChartNote] = []          ## both roles, sorted by beat
 var swaps: Array[RoleSwap] = []
@@ -69,6 +71,7 @@ static func peek(path: String) -> Dictionary:
 		"bpm": float(data.get("bpm", 120)), "seconds": beats * 60.0 / float(data.get("bpm", 120)),
 		"difficulty": int(data.get("difficulty", 1)), "about": data.get("about", ""),
 		"music": data.get("stems", {}).get("backing", ""),
+		"hall": maxi(0, HALLS.find(data.get("hall", HALLS[0]))), "beats_per_bar": int(data.get("beats_per_bar", 4)),
 	}
 
 
@@ -92,6 +95,7 @@ func _read(data: Dictionary) -> void:
 	beats_per_bar = int(data.get("beats_per_bar", 4))
 	total_beats = float(data.get("bars", 1)) * beats_per_bar
 	boss_hp = data.get("boss_hp", 1000.0)
+	hall = maxi(0, HALLS.find(data.get("hall", HALLS[0])))
 	stems = data.get("stems", {})
 
 	for entry: Dictionary in data.get("phases", []):
@@ -167,6 +171,7 @@ func _add(kind: ChartNote.Kind, role: int, lane: int, beat: float) -> ChartNote:
 	note.lane = lane
 	note.beat = beat
 	note.time = beat * sec_per_beat
+	note.place = "bar %d beat %s" % [floori(beat / beats_per_bar) + 1, String.num(fmod(beat, beats_per_bar) + 1.0, 2)]
 	notes.append(note)
 	return note
 

@@ -10,7 +10,7 @@ var _sim: BattleSim
 var _clock: BeatManager
 var _highways: Array[Highway]
 var _inputs: Array[PlayerInput]
-var _boss: IronCantor
+var _boss: Boss
 var _operatives: Operatives
 var _fx: FxLayer
 var _hud: Hud
@@ -236,7 +236,7 @@ func _on_hold_ticked(note: ChartNote) -> void:
 		_rumble(note.player, 0.4, 0.0, 0.08)
 	elif note.kind == ChartNote.Kind.BRACE:
 		var guard := _operatives.weapon_position(note.player)
-		_fx.beam(_boss.core_position(), guard, Palette.hot(IronCantor.ACCENT, 1.8), 22.0, 0.24)
+		_fx.beam(_boss.core_position(), guard, Palette.hot(_boss.accent, 1.8), 22.0, 0.24)
 		_fx.sparks(guard, Palette.hot(Palette.WARDEN, 1.8), 8, 520.0)
 	elif note.role == Role.STRIKER and note.linked.state == ChartNote.State.HOLDING:
 		_fx.lightning(_highways[0].receptor(note.lane if note.player == 0 else note.linked.lane),
@@ -373,7 +373,7 @@ func _on_boss_killed() -> void:
 	_glitch = 0.5
 	shake(1.4)
 	_hud.announce("TWIN STRIKE", Palette.WINDOW, 70.0, 1.6)
-	get_tree().create_timer(IronCantor.COLLAPSE_AT).timeout.connect(func() -> void:
+	get_tree().create_timer(Boss.COLLAPSE_AT).timeout.connect(func() -> void:
 		Sfx.play("boss_die")
 		_white = 0.45
 		shake(2.0)

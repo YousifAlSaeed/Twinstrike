@@ -5,7 +5,6 @@
 [ext_resource type="Script" path="res://src/core/battle_sim.gd" id="battle_sim"]
 [ext_resource type="Script" path="res://src/core/player_input.gd" id="player_input"]
 [ext_resource type="Script" path="res://src/battle/feedback.gd" id="feedback"]
-[ext_resource type="Script" path="res://src/battle/iron_cantor.gd" id="iron_cantor"]
 [ext_resource type="Script" path="res://src/battle/operatives.gd" id="operatives"]
 [ext_resource type="Script" path="res://src/battle/highway.gd" id="highway"]
 [ext_resource type="Script" path="res://src/battle/fx_layer.gd" id="fx_layer"]
@@ -57,10 +56,6 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Stage" type="Node2D" parent="."]
-
-[node name="Boss" type="Node2D" parent="Stage"]
-position = Vector2(960, 330)
-script = ExtResource("iron_cantor")
 
 [node name="Operatives" type="Node2D" parent="Stage"]
 script = ExtResource("operatives")

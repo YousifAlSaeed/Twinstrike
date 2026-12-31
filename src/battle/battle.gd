@@ -21,6 +21,7 @@ const ADVICE := {                    ## what to tell a team that lost, by what h
 
 var state: State = State.PLAYING
 var chart: Chart
+var boss: Boss
 
 @onready var clock: BeatManager = $BeatManager
 @onready var sim: BattleSim = $BattleSim
@@ -29,7 +30,6 @@ var chart: Chart
 @onready var inputs: Array[PlayerInput] = [$Input1, $Input2]
 @onready var backdrop: ColorRect = $Backdrop
 @onready var stage: Node2D = $Stage
-@onready var boss: IronCantor = $Stage/Boss
 @onready var operatives: Operatives = $Stage/Operatives
 @onready var highways: Array[Highway] = [$Stage/Highway1, $Stage/Highway2]
 @onready var fx: FxLayer = $Stage/Fx
@@ -57,9 +57,13 @@ func _ready() -> void:
 			var skill: Dictionary = BotPlayer.SKILLS[Settings.cpu_skill]
 			sim.add_bot(player, skill.jitter, skill.miss, randi())
 	Session.scheme_changed.connect(_on_scheme_changed)
+	boss = Boss.create(chart)
+	stage.add_child(boss)
+	stage.move_child(boss, 0)  # behind everything else on the stage
 	boss.setup(sim, clock)
 	operatives.setup(sim, clock)
-	hud.setup(sim, clock, inputs)
+	hud.setup(sim, clock, inputs, boss.accent)
+	(backdrop.material as ShaderMaterial).set_shader_parameter("hall", chart.hall)
 	feedback.setup(self)
 
 	sim.judge.note_hit.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 1.0)

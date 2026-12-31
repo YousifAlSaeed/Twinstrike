@@ -10,6 +10,7 @@ const INTEGRITY_BAR := Rect2(770, 886, 380, 16)
 const MARGIN_X: Array[float] = [98.0, 1822.0]
 
 var _sim: BattleSim
+var _accent := Color.WHITE       ## the boss's own colour, for its health bar
 var _clock: BeatManager
 var _input: Array[PlayerInput]
 var _time: float = 0.0
@@ -23,7 +24,8 @@ var _link_caller: int = -1
 var _announcement: Dictionary = {}
 
 
-func setup(sim: BattleSim, clock: BeatManager, input: Array[PlayerInput]) -> void:
+func setup(sim: BattleSim, clock: BeatManager, input: Array[PlayerInput], accent: Color) -> void:
+	_accent = accent
 	_sim = sim
 	_clock = clock
 	_input = input
@@ -87,7 +89,7 @@ func _draw_boss_bar() -> void:
 	var link := _sim.link
 	var value := link.boss_hp / link.boss_hp_max
 	var exposed := link.is_core_exposed()
-	var color := Palette.hot(IronCantor.ACCENT, 1.25 + 0.8 * _boss_flash)
+	var color := Palette.hot(_accent, 1.25 + 0.8 * _boss_flash)
 	if exposed:
 		color = Palette.hot(Palette.WINDOW, 1.3 + 0.8 * absf(sin(_time * 7.0)))
 	_bar(BOSS_BAR, value, _shown_boss_hp, color, Color(1, 1, 1, 0.85))

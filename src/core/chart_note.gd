@@ -22,6 +22,7 @@ var kind: Kind = Kind.STRIKE
 var lane: int = 0                ## 0 to 3
 var beat: float = 0.0
 var time: float = 0.0            ## the same moment in seconds
+var place: String = ""           ## the same moment in words, for messages
 var length: float = 0.0          ## in beats: how long a hold lasts, or how long a Parry's Window stays open
 var linked: ChartNote = null     ## CATCH and THROW point at each other. So do the two halves of a shared note.
 var twin: bool = false           ## the other role has a note on this exact beat
@@ -58,5 +59,4 @@ func landed() -> bool:
 
 
 func _to_string() -> String:
-	return "%s %s lane %d at bar %d beat %s" % [
-		Role.title(role), Kind.keys()[kind], lane + 1, int(beat / 4.0) + 1, String.num(fmod(beat, 4.0) + 1.0, 2)]
+	return "%s %s lane %d at %s" % [Role.title(role), Kind.keys()[kind], lane + 1, place]

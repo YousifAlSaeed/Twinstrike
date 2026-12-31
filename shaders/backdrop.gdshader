@@ -3,6 +3,7 @@ shader_type canvas_item;
 // Everything moves with the song beat, so the room itself keeps time.
 // Colours here are in linear light: 0.01 is already a visible dark grey.
 
+uniform int hall : hint_range(0, 2) = 0;                    // 0 cathedral, 1 fairground, 2 storm (Chart.HALLS)
 uniform float beat = 0.0;
 uniform float pulse = 0.0;                                  // 1 on the beat, fading to 0
 uniform float energy : hint_range(0.0, 1.0) = 0.3;          // rises through the song

@@ -14,12 +14,15 @@ var chart: Chart
 var time: float = 0.0
 var beat: float = 0.0
 var bots: Array[BotPlayer] = []
+var press_delays: Array[float] = [0.0, 0.0]   ## seconds each player's presses need to get here
 
 var roles := RoleManager.new()
 var spawner := NoteSpawner.new()
 var judge := Judge.new()
 var link := LinkSystem.new()
 var score := ScoreKeeper.new()
+
+var _settled: float = -INF
 
 
 func _init() -> void:
@@ -59,21 +62,46 @@ func step(now: float) -> void:
 	roles.update(beat)
 	for bot in bots:
 		bot.update(now)
-	judge.update(now)
-	link.update(beat)
+	_settle(now - _slowest())
+
+
+## A press takes this long at most. Nothing is settled sooner, or a note would count as missed while
+## a press that hits it is still on its way.
+func _slowest() -> float:
+	return maxf(0.0, maxf(press_delays[0], press_delays[1]))
+
+
+## Misses, holds and Windows up to this moment.
+func _settle(until: float) -> void:
+	if until > _settled:
+		_settled = until
+		judge.update(until)
+		link.update(until / chart.sec_per_beat)
 
 
 func press(player: int, role: int, lane: int, at: float) -> void:
+	_settle_before(player, at)
 	button_pressed.emit(player, role, lane)
 	judge.press(player, role, lane, at)
 
 
 func release(player: int, role: int, lane: int, at: float) -> void:
+	_settle_before(player, at)
 	button_released.emit(player, role, lane)
 	judge.release(player, role, lane, at)
 
 
+## Whatever was due before a press comes first, whatever the frame rate. The partner's presses may
+## need longer to get here, so their notes stay open for that much longer.
+func _settle_before(player: int, at: float) -> void:
+	if not bots.any(func(bot: BotPlayer) -> bool: return bot.player == player):
+		_settle(at + press_delays[player] - _slowest())
+
+
 func press_link(player: int, at: float) -> void:
+	if judge.is_last_hit_due(player, at):  # any button lands the last hit
+		press(player, roles.role_at(player, at / chart.sec_per_beat), 0, at)
+		return
 	var swap := roles.press_link(player, at / chart.sec_per_beat)
 	if swap != null:
 		link.on_tactical_swap(swap)

@@ -12,10 +12,11 @@ signal swapped(swap: RoleSwap)
 signal link_called(player: int, beat: float)       ## one player asked for a tactical swap
 signal link_refused(player: int, reason: String)
 
-const TACTICAL_LEAD := 2.0        ## a tactical swap lands on the first bar line at least this many beats away
+const TACTICAL_LEAD := 2.0        ## a tactical swap lands on the first bar line at least this many beats away...
+const TACTICAL_LEAD_TIME := 0.9   ## ...and at least this many seconds, so fast songs leave time to read it
+const SWAP_REST_TIME := 0.45      ## after a swap no note comes sooner than one beat, or this many seconds
 const TACTICAL_COOLDOWN := 16.0
 const TACTICAL_CLEARANCE := 6.0   ## not allowed this close to a charted swap
-const STRONG_BEAT_EVERY := 2.0    ## beats 1 and 3
 const EPSILON := 0.001
 
 var swaps: Array[RoleSwap] = []
@@ -93,17 +94,24 @@ func update(now_beat: float) -> void:
 			swapped.emit(swap)
 
 
+## How many beats after a swap stay free, so hands can move.
+func rest_after_swap() -> float:
+	return maxf(1.0, SWAP_REST_TIME / _sec_per_beat)
+
+
 ## A player pressed Link. If both do it on the same strong beat, the roles swap at the next bar line.
 ## Returns the new swap, or null.
 func press_link(player: int, at_beat: float) -> RoleSwap:
-	var strong := roundf(at_beat / STRONG_BEAT_EVERY) * STRONG_BEAT_EVERY
+	var every := 2.0 if _beats_per_bar % 2 == 0 else float(_beats_per_bar)  # beats 1 and 3, or beat 1 of a waltz
+	var strong := roundf(at_beat / every) * every
 	if absf(at_beat - strong) * _sec_per_beat > Judgement.WINDOWS[Judgement.GOOD]:
 		link_refused.emit(player, "OFF THE BEAT")
 		return null
 	if strong < tactical_ready_at:
 		link_refused.emit(player, "RECHARGING")
 		return null
-	var landing := ceilf((strong + TACTICAL_LEAD - EPSILON) / _beats_per_bar) * _beats_per_bar
+	var lead := maxf(TACTICAL_LEAD, TACTICAL_LEAD_TIME / _sec_per_beat)
+	var landing := ceilf((strong + lead - EPSILON) / _beats_per_bar) * _beats_per_bar
 	if strong < _first_note_beat or landing > _last_note_beat - _beats_per_bar or _blocking_swap(landing) != null:
 		link_refused.emit(player, "LINK LOCKED")
 		return null

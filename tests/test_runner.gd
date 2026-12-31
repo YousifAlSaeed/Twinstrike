@@ -12,6 +12,7 @@ const SUITES := {
 	"input": "res://tests/test_input.gd",
 	"menus": "res://tests/test_menus.gd",
 	"calibration": "res://tests/test_calibration.gd",
+	"fuzz": "res://tests/test_fuzz.gd",
 	"playthrough": "res://tests/test_playthrough.gd",
 	"scenes": "res://tests/test_scenes.gd",
 	"fullsong": "res://tests/test_fullsong.gd",

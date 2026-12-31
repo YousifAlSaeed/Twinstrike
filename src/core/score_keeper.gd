@@ -21,7 +21,7 @@ const OUT_OF_SYNC := 0.8                             ## worth of a Resonance Hol
 
 const MASTERY_WEAK := 0.65
 const MASTERY_STRONG := 0.35
-const MIN_ROLE_SHARE := 0.25                         ## play less of a role than this and its accuracy is capped
+const MIN_ROLE_SHARE := 0.2                          ## play less of a role than this and its accuracy is capped
 const AVOIDED_ROLE_CAP := 0.7
 
 const RANKS := [[0.95, "S"], [0.86, "A"], [0.75, "B"], [0.60, "C"], [0.0, "D"]]
@@ -54,17 +54,20 @@ var swap_points: float = 0.0
 var swap_possible: float = 0.0
 var tactical_swaps: int = 0
 
+var _chart: Chart
 var _link: LinkSystem
 var _roles: RoleManager
 
 
 func setup(chart: Chart, judge: Judge, roles: RoleManager, link: LinkSystem) -> void:
+	_chart = chart
 	_roles = roles
 	_link = link
 	judge.note_hit.connect(_on_note_hit)
 	judge.note_missed.connect(_on_note_missed)
 	judge.hold_finished.connect(func(note: ChartNote) -> void: _count(note, Judgement.PERFECT))
 	judge.hold_dropped.connect(func(note: ChartNote) -> void: _count(note, Judgement.MISS))
+	link.notes_excused.connect(_on_notes_excused)
 	link.window_cleared.connect(func(_tier: int, _player: int) -> void: finishers_cleared += 1)
 	link.twin_struck.connect(func(_beat: float) -> void: twins_struck += 1)
 	link.resonance_started.connect(func(in_sync: bool) -> void: resonance_credit += 1.0 if in_sync else OUT_OF_SYNC)
@@ -78,6 +81,27 @@ func setup(chart: Chart, judge: Judge, roles: RoleManager, link: LinkSystem) -> 
 			ChartNote.Kind.PARRY: parries += 1
 			ChartNote.Kind.FINISHER: finishers += 1
 			ChartNote.Kind.RESONANCE: resonances += 1 if note.role == Role.STRIKER else 0
+
+
+## Notes that a tactical swap took away don't count for or against anybody. Neither does a Finisher
+## whose only Parry was among them.
+func _on_notes_excused(notes: Array[ChartNote]) -> void:
+	var twin_beats := {}
+	for note in notes:
+		if note.twin:
+			twin_beats[roundi(note.beat * 100.0)] = true
+		match note.kind:
+			ChartNote.Kind.PARRY: parries -= 1
+			ChartNote.Kind.FINISHER: finishers -= 1
+			ChartNote.Kind.RESONANCE: resonances -= 1 if note.role == Role.STRIKER else 0
+	twins -= twin_beats.size()
+	for finisher in _chart.notes:
+		if finisher.kind != ChartNote.Kind.FINISHER or finisher in notes:
+			continue
+		var openers := _chart.notes.filter(func(n: ChartNote) -> bool:
+			return n.kind == ChartNote.Kind.PARRY and n.beat < finisher.beat and n.beat + n.length > finisher.beat)
+		if openers.any(func(n: ChartNote) -> bool: return n in notes) and openers.all(func(n: ChartNote) -> bool: return n in notes):
+			finishers -= 1
 
 
 static func combo_multiplier(combo: int) -> float:

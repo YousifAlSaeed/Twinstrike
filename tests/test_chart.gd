@@ -33,7 +33,7 @@ func test_swaps_leave_time_to_move_hands() -> void:
 	for chart in _charts():
 		for swap in chart.swaps:
 			for note in chart.notes:
-				check(note.beat < swap.beat - 0.01 or note.beat >= swap.beat + REST_AFTER_SWAP - 0.01,
+				check(note.beat < swap.beat - 0.01 or note.beat >= swap.beat + maxf(REST_AFTER_SWAP, RoleManager.SWAP_REST_TIME / chart.sec_per_beat) - 0.01,
 						"%s comes too soon after a swap" % note)
 				check(not (note.beat < swap.beat and note.end_beat() > swap.beat), "%s is held across a swap" % note)
 			for other in chart.swaps:
@@ -69,6 +69,16 @@ func test_hands_can_play_it() -> void:
 						check(later.beat - note.end_beat() >= MIN_LANE_GAP, "%s and %s share a lane and are too close" % [note, later])
 					if note.is_hold() and role == Role.STRIKER:
 						check(later.beat >= note.end_beat() + 0.5, "%s: the thumb is still busy with %s" % [later, note])
+
+
+## A Redirect fills a tenth of the Charge. If it lands on a Heavy's own beat, whoever is faster decides
+## whether that Heavy is a Breaker.
+func test_no_throw_on_a_heavy() -> void:
+	for chart in _charts():
+		for throw in chart.notes:
+			if throw.kind == ChartNote.Kind.THROW:
+				check(not chart.notes.any(func(n: ChartNote) -> bool: return n.kind == ChartNote.Kind.HEAVY and absf(n.beat - throw.beat) < 0.01),
+						"%s lands together with a Heavy" % throw)
 
 
 func test_every_finisher_can_be_opened() -> void:

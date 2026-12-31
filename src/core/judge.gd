@@ -75,6 +75,20 @@ func release(player: int, role: int, lane: int, time: float) -> void:
 			return
 
 
+func miss(note: ChartNote) -> void:
+	note.state = ChartNote.State.MISSED
+	note.player = _roles.player_for(note.role, note.beat)
+	note.judgement = Judgement.MISS
+	note.judged_at = _time
+	note_missed.emit(note)
+
+
+func is_last_hit_due(player: int, time: float) -> bool:
+	return _spawner.live.any(func(note: ChartNote) -> bool:
+		return note.kind == ChartNote.Kind.TWIN_FINISHER and note.state == ChartNote.State.PENDING \
+				and absf(time - note.time) <= reach(note) and _roles.player_for(note.role, note.beat) == player)
+
+
 ## Takes a note out of play without blaming anyone.
 func void_note(note: ChartNote) -> void:
 	if not note.is_settled():
@@ -93,11 +107,7 @@ func update(time: float) -> void:
 				if time >= note.time:
 					void_note(note)
 			elif time > note.time + reach(note):
-				note.state = ChartNote.State.MISSED
-				note.player = _roles.player_for(note.role, note.beat)
-				note.judgement = Judgement.MISS
-				note.judged_at = time
-				note_missed.emit(note)
+				miss(note)
 		elif note.state == ChartNote.State.HOLDING:
 			while note.state == ChartNote.State.HOLDING and note.next_tick <= beat and note.next_tick <= note.end_beat():
 				note.next_tick += TICK
@@ -107,6 +117,9 @@ func update(time: float) -> void:
 
 
 func _finish_hold(note: ChartNote) -> void:
+	while note.next_tick <= note.end_beat():
+		note.next_tick += TICK
+		hold_ticked.emit(note)
 	note.state = ChartNote.State.DONE
 	hold_finished.emit(note)
 
@@ -116,6 +129,8 @@ func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
 	for note in _spawner.live:
 		if note.state != ChartNote.State.PENDING or note.jammed:
 			continue
+		if note.kind == ChartNote.Kind.THROW and note.linked.state != ChartNote.State.DONE:
+			continue  # nothing to throw yet
 		# Any button lands the last hit of the fight.
 		if note.kind != ChartNote.Kind.TWIN_FINISHER and (note.role != role or note.lane != lane):
 			continue

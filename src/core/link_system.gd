@@ -29,6 +29,7 @@ signal lane_jammed(role: int, lane: int, until: float)
 signal drill_knocked(note: ChartNote)             ## the Warden dropped a beam and it hit the Striker
 signal twin_struck(beat: float)
 signal severed
+signal notes_excused(notes: Array[ChartNote])       ## a tactical swap took these away. Nobody could have played them
 
 # --- damage to the boss
 const STRIKE_DAMAGE := 10.0
@@ -102,17 +103,23 @@ var jam_until: Array[Array] = [[-1.0, -1.0, -1.0, -1.0], [-1.0, -1.0, -1.0, -1.0
 var is_severed: bool = false
 var is_boss_dead: bool = false
 
+var _notes: Array[ChartNote] = []
 var _judge: Judge
 var _spawner: NoteSpawner
 var _roles: RoleManager
 var _beams: Array[Dictionary] = []   ## beams nobody is holding back: { next, end, note }
+var _shaken_at: float = -1.0         ## beat of the last charted swap
 var _core_announced: bool = false
 var _last_heavy: float = -1.0        ## beat of the last Heavy in the song
+var _tier_beat: float = -1.0         ## beat of the last Parry that changed the Window...
+var _tier_before: int = 0            ## ...the tier before it did...
+var _tier_until: float = -1.0        ## ...and the beat it keeps the Window open until
 
 
 func setup(chart: Chart, judge: Judge, spawner: NoteSpawner, roles: RoleManager) -> void:
 	boss_hp_max = chart.boss_hp
 	boss_hp = chart.boss_hp
+	_notes = chart.notes
 	_judge = judge
 	_spawner = spawner
 	_roles = roles
@@ -176,9 +183,17 @@ func is_in_window(note: ChartNote) -> bool:
 	return window_tier > 0 and note.beat >= window_start - 0.01 and note.beat < window_end
 
 
+## The tier a hit on this note gets. A note on the same beat as the Parry that opened or raised the
+## Window gets the Window as it was, or the result would depend on who was a few milliseconds faster.
+func tier_for(note: ChartNote) -> int:
+	if absf(note.beat - _tier_beat) < Chart.SAME_BEAT and window_tier > 0:
+		return _tier_before
+	return window_tier if is_in_window(note) else 0
+
+
 func score_multiplier(note: ChartNote) -> float:
-	var multiplier := TIER_MULTIPLIER[window_tier] if note.role == Role.STRIKER and is_in_window(note) else 1.0
-	return multiplier * (RESONANCE_SCORE if is_resonating() else 1.0)
+	var multiplier := TIER_MULTIPLIER[tier_for(note)] if note.role == Role.STRIKER else 1.0
+	return multiplier * (RESONANCE_SCORE if note.beat < resonance_until - Chart.SAME_BEAT else 1.0)
 
 
 func is_jammed(role: int, lane: int) -> bool:
@@ -201,18 +216,23 @@ func update(now_beat: float) -> void:
 	for beam in _beams:
 		while beam.next <= beat and beam.next <= beam.end:
 			beam.next += Judge.TICK
-			_hurt_team(BEAM_TICK, beam.note)
+			_hurt_team(BEAM_TICK * beam.share, beam.note)
 	_beams = _beams.filter(func(beam: Dictionary) -> bool: return beam.next <= beam.end)
 
 
 ## A tactical swap wipes the danger away, and clears the first beat after it so hands can move.
 func on_tactical_swap(swap: RoleSwap) -> void:
 	_set_pressure(0)
-	for note: ChartNote in _spawner.live.duplicate():
-		if note.beat >= swap.beat - 0.01 and note.beat < swap.beat + 1.0:
-			_judge.void_note(note)
-			if note.linked != null and not note.is_shared():
-				_judge.void_note(note.linked)
+	var excused: Array[ChartNote] = []
+	for note in _notes:  # not just the ones in play: the last of them may not be on screen yet
+		if note.beat >= swap.beat - 0.01 and note.beat < swap.beat + _roles.rest_after_swap() - 0.01:
+			for part: ChartNote in [note, note.linked]:
+				if part != null and not part.is_settled() and not part in excused:
+					excused.append(part)
+	for note in excused:
+		note.jammed = false  # an attack that never comes can't hurt
+		_judge.void_note(note)
+	notes_excused.emit(excused)
 
 
 # --- hits
@@ -221,13 +241,13 @@ func _on_note_hit(note: ChartNote) -> void:
 	var quality := Judgement.DAMAGE[note.judgement]
 	match note.kind:
 		ChartNote.Kind.STRIKE:
-			_damage_boss(STRIKE_DAMAGE * quality * _window_multiplier(note), note)
+			_damage_boss(STRIKE_DAMAGE * quality * TIER_MULTIPLIER[tier_for(note)], note)
 			_add_charge(CHARGE_STRIKE)
 		ChartNote.Kind.HEAVY:
 			if charge >= CHARGE_MAX:
 				_fire_breaker(note)
-			elif is_in_window(note):
-				_damage_boss(HEAVY_DAMAGE * quality * _window_multiplier(note), note)
+			elif tier_for(note) > 0:
+				_damage_boss(HEAVY_DAMAGE * quality * TIER_MULTIPLIER[tier_for(note)], note)
 				_add_charge(CHARGE_HEAVY)
 			else:
 				_damage_boss(HEAVY_ARMOURED * quality, note)
@@ -254,6 +274,10 @@ func _on_note_hit(note: ChartNote) -> void:
 
 func _open_window(note: ChartNote) -> void:
 	var length := note.length if note.length > 0.0 else PROMOTED_WINDOW
+	_tier_until = note.beat + length if not _is_finisher_beat(note.beat) else -1.0
+	if absf(note.beat - _tier_beat) >= Chart.SAME_BEAT:
+		_tier_beat = note.beat
+		_tier_before = window_tier if is_in_window(note) else 0
 	if _is_finisher_beat(note.beat):
 		pass  # the Finisher takes the Window as it is
 	elif window_tier > 0:
@@ -319,8 +343,8 @@ func _check_twin(note: ChartNote) -> void:
 # --- misses
 
 func _on_note_missed(note: ChartNote) -> void:
-	if note.role == Role.STRIKER and is_in_window(note):
-		_collapse(note.player)
+	if note.role == Role.STRIKER and tier_for(note) > 0:
+		_collapse(note.player, note.beat)
 	match note.kind:
 		ChartNote.Kind.BLOCK, ChartNote.Kind.PARRY, ChartNote.Kind.THROW:
 			_hurt_team(HURT[note.kind], note)
@@ -330,7 +354,7 @@ func _on_note_missed(note: ChartNote) -> void:
 		ChartNote.Kind.COVER:
 			if note.role == Role.WARDEN:
 				_hurt_team(HURT[note.kind], note)
-			_jam(Role.other(note.role), note.lane)
+			_jam(Role.other(note.role), note.lane, note.beat)
 		ChartNote.Kind.BRACE:
 			_drop_beam(note)
 		ChartNote.Kind.RESONANCE:
@@ -339,8 +363,12 @@ func _on_note_missed(note: ChartNote) -> void:
 
 ## An attack in a jammed lane can't be blocked, so it only does part of its damage.
 func _on_note_voided(note: ChartNote) -> void:
-	if note.jammed and note.role == Role.WARDEN and HURT.has(note.kind):
-		_hurt_team(HURT[note.kind] * JAMMED_ATTACK, note)
+	if not note.jammed or note.role != Role.WARDEN:
+		return
+	if note.kind == ChartNote.Kind.BRACE:
+		_drop_beam(note, JAMMED_ATTACK)
+	elif HURT.has(note.kind) and not (note.kind == ChartNote.Kind.THROW and note.linked.state == ChartNote.State.VOID):
+		_hurt_team(HURT[note.kind] * JAMMED_ATTACK, note)  # a Redirect is one attack, not two
 
 
 # --- holds
@@ -363,7 +391,7 @@ func _on_hold_dropped(note: ChartNote) -> void:
 	match note.kind:
 		ChartNote.Kind.DRILL:
 			if is_in_window(note):
-				_collapse(note.player)
+				_collapse(note.player, beat)
 		ChartNote.Kind.BRACE:
 			_drop_beam(note)
 		ChartNote.Kind.RESONANCE:
@@ -371,8 +399,8 @@ func _on_hold_dropped(note: ChartNote) -> void:
 
 
 ## Nobody is holding the beam back any more. It burns the team until it ends, and knocks a Drill loose.
-func _drop_beam(brace: ChartNote) -> void:
-	_beams.append({ "next": maxf(brace.next_tick, brace.beat + Judge.TICK), "end": brace.end_beat(), "note": brace })
+func _drop_beam(brace: ChartNote, share: float = 1.0) -> void:
+	_beams.append({ "share": share, "next": maxf(brace.next_tick, brace.beat + Judge.TICK), "end": brace.end_beat(), "note": brace })
 	for note: ChartNote in _spawner.live.duplicate():
 		if note.kind == ChartNote.Kind.DRILL and note.state == ChartNote.State.HOLDING:
 			_judge.void_note(note)
@@ -380,8 +408,11 @@ func _drop_beam(brace: ChartNote) -> void:
 
 
 func _break_resonance(note: ChartNote) -> void:
-	_judge.void_note(note.linked)
 	resonance_broken.emit(note.player)
+	if note.judgement == Judgement.MISS and note.linked.state == ChartNote.State.PENDING:
+		_judge.miss(note.linked)  # neither of them caught it
+	else:
+		_judge.void_note(note.linked)
 
 
 # --- shared state
@@ -390,6 +421,7 @@ func _on_swapped(swap: RoleSwap) -> void:
 	if swap.kind == RoleSwap.Kind.TACTICAL:
 		return
 	# Jams belong to a lane of a role, so a charted swap shakes them loose.
+	_shaken_at = swap.beat
 	for role in 2:
 		for lane in 4:
 			jam_until[role][lane] = -1.0
@@ -398,18 +430,28 @@ func _on_swapped(swap: RoleSwap) -> void:
 			note.jammed = false
 
 
-func _collapse(player: int) -> void:
+func _collapse(player: int, because_of: float) -> void:
 	window_tier = 0
 	_set_pressure(pressure + 1)
 	window_collapsed.emit(player)
 	_hurt_team(COLLAPSE_HURT, null)
+	# In a fast song the next Parry can land before the game knows the note before it was missed.
+	# That Parry opens a new Window, as it would have if it had come a moment later.
+	if _tier_beat > because_of + Chart.SAME_BEAT and _tier_until > _tier_beat:
+		window_tier = 1
+		window_start = _tier_beat
+		window_end = _tier_until
+		_tier_before = 0
+		window_opened.emit(window_tier)
 
 
-func _jam(role: int, lane: int) -> void:
-	var until := beat + JAM_BEATS
+func _jam(role: int, lane: int, from: float) -> void:
+	if from < _shaken_at:
+		return  # the swap came first, the news of this miss a moment later
+	var until := from + JAM_BEATS
 	jam_until[role][lane] = until
 	for note in _spawner.live:
-		var covered := note.role == role and note.lane == lane and note.beat > beat and note.beat <= until
+		var covered := note.role == role and note.lane == lane and note.beat > from + Chart.SAME_BEAT and note.beat <= until + Chart.SAME_BEAT
 		if covered and note.state == ChartNote.State.PENDING and not note.is_shared():
 			note.jammed = true
 			if note.linked != null:  # half a Redirect is no use
@@ -422,7 +464,9 @@ func _window_multiplier(note: ChartNote) -> float:
 
 
 func _damage_boss(amount: float, note: ChartNote) -> void:
-	if is_resonating():
+	if is_boss_dead:
+		return
+	if (note.next_tick - Judge.TICK if note.is_hold() else note.beat) < resonance_until - Chart.SAME_BEAT:
 		amount *= RESONANCE_DAMAGE
 	# The boss can't die before the last note, so everybody gets the ending.
 	overkill += maxf(0.0, amount - (boss_hp - 1.0))

@@ -149,14 +149,14 @@ func _read_token(token: String, beat: float, role: int, bar: int) -> void:
 	if lane < 0 or lane > 3 or not kinds.has(letter):
 		errors.append("bar %d, %s: can't read '%s'" % [bar, Role.title(role), token])
 		return
+	var throw_lane := rest.substr(1).to_int() - 1
+	if kinds[letter] == ChartNote.Kind.CATCH and (not rest.begins_with(">") or throw_lane < 0 or throw_lane > 3):
+		errors.append("bar %d: a Redirect needs a lane to throw to, like '2r>3', not '%s'" % [bar, token])
+		return
 	var note := _add(kinds[letter], role, lane, beat)
 	if rest.begins_with(":"):
 		note.length = rest.substr(1).to_float()
 	if note.kind == ChartNote.Kind.CATCH:
-		var throw_lane := rest.substr(1).to_int() - 1
-		if not rest.begins_with(">") or throw_lane < 0 or throw_lane > 3:
-			errors.append("bar %d: a Redirect needs a lane to throw to, like '2r>3', not '%s'" % [bar, token])
-			return
 		var throw := _add(ChartNote.Kind.THROW, role, throw_lane, beat + THROW_DELAY)
 		note.linked = throw
 		throw.linked = note
@@ -190,6 +190,7 @@ func _link_partners() -> void:
 					a.linked = b
 					b.linked = a
 			j += 1
-	for note in notes:
+	for note: ChartNote in notes.duplicate():
 		if note.is_shared() and note.linked == null:
 			errors.append("%s has no matching note on the other role's track" % note)
+			notes.erase(note)

@@ -104,3 +104,29 @@ func test_tactical_swap_clears_pressure_and_the_next_beat() -> void:
 	check_equal(cleared.size(), 2, "both notes on the landing beat are cleared")
 	for note: ChartNote in cleared:
 		check_near(note.beat, 12.0, "only the landing beat")
+
+
+func test_link_in_a_waltz() -> void:
+	var rows := []
+	for bar in range(1, 25):
+		rows.append([bar, "1s . .", "1b . ."])
+	for beat: float in [6.0, 7.0, 8.0]:
+		var sim := make_sim(rows, [], { "beats_per_bar": 3, "bpm": 150 })
+		run_to(sim, beat)
+		for player in 2:
+			sim.press_link(player, beat * sim.chart.sec_per_beat)
+		check_equal(sim.score.tactical_swaps, 1 if beat == 6.0 else 0, "only the first beat of a bar is strong (beat %d)" % (int(beat) % 3 + 1))
+		if beat == 6.0:
+			check_near(sim.roles.swaps[0].beat, 9.0, "it lands on the next bar line")
+
+
+func test_fast_songs_leave_time_after_a_tactical_swap() -> void:
+	var sim := make_sim([[1, "1s . . .", "1b . . ."], [2, "1s . . .", "1b . . ."], [3, "1s 1s 2s . 3s . . .", "1b . . ."], [4, "1s 1s 2s . 3s . . .", "1b . . ."], [12, "1s . . .", "1b . . ."]], [], { "bpm": 180 })
+	run_to(sim, 6.0)
+	for player in 2:
+		sim.press_link(player, 6.0 * sim.chart.sec_per_beat)
+	check_near(sim.roles.swaps[0].beat, 12.0, "two beats would be over too soon at 180 BPM")
+	run_to(sim, 11.0)
+	var left := sim.chart.notes.filter(func(n: ChartNote) -> bool: return n.beat >= 12.0 and n.beat < 16.0 and n.state == ChartNote.State.PENDING)
+	check(left.all(func(n: ChartNote) -> bool: return (n.beat - 12.0) * sim.chart.sec_per_beat >= 0.44), "nothing comes within 0.45 seconds: %s" % [left])
+

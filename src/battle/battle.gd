@@ -53,6 +53,7 @@ func _ready() -> void:
 		inputs[player].button_pressed.connect(_on_button_pressed)
 		inputs[player].button_released.connect(_on_button_released)
 		inputs[player].link_pressed.connect(_on_link_pressed)
+		sim.press_delays[player] = 0.0 if inputs[player].scheme.is_cpu() else Settings.press_delay_ms(player) / 1000.0
 		if inputs[player].scheme.is_cpu():
 			var skill: Dictionary = BotPlayer.SKILLS[Settings.cpu_skill]
 			sim.add_bot(player, skill.jitter, skill.miss, randi())

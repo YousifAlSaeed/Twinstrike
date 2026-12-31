@@ -83,7 +83,7 @@ The boss's armour is closed by default. A Window is the crack.
 3. **Stoke.** Each further Parry while the Window is open raises it one tier: **×2 → ×3 → ×4**, and can extend it. So both players work at once: one keeps it alive, the other makes it worth more.
 4. **Cash out.** The Finisher hits for 60 × tier, closes the Window as *cleared*, restores 4 Integrity and removes one Pressure.
    A Finisher takes the Window as it stands on its beat, so a Parry on that same beat doesn't change it.
-5. **Or collapse.** If the Striker misses anything inside it, the Window slams shut. The team loses 4 Integrity and gains one **Pressure**.
+5. **Or collapse.** If the Striker misses anything inside it, the Window slams shut. The team gains one **Pressure** and loses 4 Integrity, which that Pressure already makes 5.2.
 
 **Pressure** (0 to 3) is how a Striker mistake lands on the Warden. Each stack makes every incoming hit 30% stronger. A Perfect Parry (which also restores 1 Integrity) or a Finisher removes one. A Resonance Hold or a tactical swap removes all of them. One player's mistake becomes the other player's emergency, and the other player's skill cleans it up.
 
@@ -113,7 +113,7 @@ A swap always looks the same: a bright **gate** comes down both highways with th
 | **Scheduled** | 8 beats, with a count of 4-3-2-1 that you can hear and see | End of a phase |
 | **Emergency** | 2 beats. Siren, red glitch, and the notes above the gate are *hidden* until the warning starts | A boss attack, in the middle of a pattern |
 | **Mastery** | 4 beats, shrinking to 3, several in a row | The final phase of a major boss |
-| **Tactical** | Players choose it | Both players press **Link** on the same strong beat (beat 1 or 3 of a bar) |
+| **Tactical** | Players choose it | Both players press **Link** on the same strong beat (beat 1 or 3 of a bar, or beat 1 in a waltz) |
 
 **Fairness rules** (checked by the automated tests for every chart):
 
@@ -125,7 +125,7 @@ A swap always looks the same: a bright **gate** comes down both highways with th
 
 **Tactical swaps** take effect on the next bar line that is at least 2 beats away. They clear all Pressure, and the Link then needs 16 beats to recharge. The first 4 beats afterwards count toward swap stability, like any other swap. They are refused within 6 beats of a charted swap, which rules out most of the final phase. This is a real decision: you spend your composure to wipe the danger away.
 
-**Why nobody can hide in one role.** Your personal grade, called Mastery, is 65% your *weaker* role and 35% your stronger one. If you played fewer than a quarter of your notes in a role, that role's accuracy is capped at 70%. Using tactical swaps to dodge a role costs you the good ranks.
+**Why nobody can hide in one role.** Your personal grade, called Mastery, is 65% your *weaker* role and 35% your stronger one. If you played fewer than a fifth of your notes in a role, that role's accuracy is capped at 70%. Using tactical swaps to dodge a role costs you the good ranks.
 
 **Example, bars 33 to 35 of the first level**
 

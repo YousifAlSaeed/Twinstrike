@@ -1,0 +1,21 @@
+TWINSTRIKE
+A co-op rhythm game for two.
+
+HOW TO START
+1. Unpack the zip: right-click it and choose "Extract All".
+2. Double-click TwinStrike.exe.
+
+WINDOWS SAYS IT PROTECTED YOUR PC?
+Windows says that about every small program it doesn't know yet.
+If you got this from https://github.com/YousifAlSaeed/Twinstrike,
+click "More info" and then "Run anyway".
+
+FIRST TIME?
+Choose CALIBRATE once, then play the lesson, METRONOME.
+Nobody around? Choose PLAY WITH CPU.
+
+PLAYING ONLINE
+You both need Tailscale, and the same version of the game.
+How it works: https://github.com/YousifAlSaeed/Twinstrike#play-with-someone-far-away
+
+Esc pauses. F11 switches full screen.

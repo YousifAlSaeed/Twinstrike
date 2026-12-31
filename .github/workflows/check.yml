@@ -1,0 +1,124 @@
+# Runs with every pull request and every change of main: all tests, and a zip for Windows that is started once.
+# If main passes, the zip is released right away. next_version.sh picks the number.
+# To pick the number yourself: Actions > Check and release > Run workflow, and type it.
+name: Check and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Number of the new version, like 1.0.0. Leave it empty to let the size of the change decide
+
+permissions:
+  contents: read
+
+concurrency:   # a newer push makes the older check of a pull request pointless. Releases wait for each other
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rules and screens, two real games]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot
+      # The two-game tests play in real time and need the computer for themselves, so they run one by one.
+      - name: Run
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          suites=$(grep -oP '^\t"\K\w+(?=": "res://tests/)' tests/test_runner.gd | grep -v twogameslong)
+          if [ "$PART" = "two real games" ]; then
+            failed=0
+            for suite in $(grep ^twogames <<< "$suites"); do
+              GODOT=godot bash tools/run_tests.sh "$suite" || failed=1
+            done
+            exit $failed
+          fi
+          GODOT=godot bash tools/run_tests.sh $(grep -v ^twogames <<< "$suites")
+
+  zip:
+    name: Windows zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the last release and everything since
+      - name: Pick the version
+        id: next
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          bash .github/next_version.sh "$WANTED" > next.txt
+          cat next.txt
+          cat next.txt >> "$GITHUB_OUTPUT"
+          version=$(sed -n 's/^version=//p' next.txt)
+          why=$(sed -n 's/^why=//p' next.txt)
+          rm next.txt
+          echo "### ${version:-No release}: $why" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$version" ] || sed -i "s/^config\/version=.*/config\/version=\"$version\"/" project.godot
+      - uses: ./.github/actions/godot
+        with:
+          export: "true"
+      - name: Make the program
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe 2>&1 | tee /tmp/export.log
+          if grep -qE "^(SCRIPT )?ERROR" /tmp/export.log; then exit 1; fi
+          [ "$(stat -c %s build/TwinStrike.exe)" -gt 90000000 ]   # Godot alone is smaller than that
+          sed 's/$/\r/' .github/READ-ME-FIRST.txt > "build/READ ME FIRST.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TwinStrike-windows
+          path: build/
+          retention-days: 14
+
+  start:
+    name: Start it on Windows
+    needs: zip
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TwinStrike-windows
+          path: game
+      - shell: bash
+        run: |
+          timeout 120 ./game/TwinStrike.exe --headless --quit-after 600 --log-file "$PWD/log.txt"
+          cat log.txt
+          grep -q "Godot Engine" log.txt
+          if grep -q ERROR log.txt; then exit 1; fi
+
+  release:
+    name: Release
+    needs: [tests, zip, start]   # all of them have to pass
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.zip.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TwinStrike-windows
+          path: game
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.zip.outputs.version }}
+        run: |
+          (cd game && zip -q ../TwinStrike-windows.zip *)
+          gh release create "v$VERSION" TwinStrike-windows.zip --target "$GITHUB_SHA" --title "TwinStrike $VERSION" --generate-notes

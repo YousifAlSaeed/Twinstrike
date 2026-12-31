@@ -37,6 +37,17 @@ var jammed: bool = false
 var next_tick: float = 0.0       ## beat of the next hold tick
 
 
+## What happened to the same note in another copy of this chart.
+func copy_from(other: ChartNote) -> void:
+	state = other.state
+	player = other.player
+	judgement = other.judgement
+	error = other.error
+	judged_at = other.judged_at
+	jammed = other.jammed
+	next_tick = other.next_tick
+
+
 func is_hold() -> bool:
 	return kind == Kind.DRILL or kind == Kind.BRACE or kind == Kind.RESONANCE
 

@@ -85,6 +85,10 @@ func miss(note: ChartNote) -> void:
 	note_missed.emit(note)
 
 
+func copy_from(other: Judge) -> void:
+	_time = other._time
+
+
 func is_last_hit_due(player: int, time: float) -> bool:
 	return _spawner.live.any(func(note: ChartNote) -> bool:
 		return note.kind == ChartNote.Kind.TWIN_FINISHER and note.state == ChartNote.State.PENDING \

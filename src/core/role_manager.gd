@@ -43,6 +43,13 @@ func setup(chart: Chart) -> void:
 			_holds.append(Vector2(note.beat, note.end_beat()))
 
 
+func copy_from(other: RoleManager) -> void:
+	beat = other.beat
+	tactical_ready_at = other.tactical_ready_at
+	_called_beat.assign(other._called_beat)
+	swaps.assign(other.swaps.map(func(swap: RoleSwap) -> RoleSwap: return swap.copy()))
+
+
 # --- questions anyone can ask
 
 func role_at(player: int, at_beat: float) -> int:

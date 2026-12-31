@@ -28,6 +28,7 @@ driver/output_latency=12
 
 Settings="*res://src/autoload/settings.gd"
 Sfx="*res://src/autoload/sfx.gd"
+Online="*res://src/autoload/online.gd"
 Session="*res://src/autoload/session.gd"
 
 [debug]

@@ -85,6 +85,7 @@ const RESONANCE_SCORE := 2.0
 const SYNC_LIMIT := 0.05          ## seconds between two presses that count as in sync
 
 var no_fail: bool = false
+var can_sever: bool = true        ## online: only the fight that knows every press may decide that it is lost
 var last_hit_share: float = TWIN_FINISHER_SHARE
 
 var beat: float = 0.0
@@ -134,6 +135,38 @@ func setup(chart: Chart, judge: Judge, spawner: NoteSpawner, roles: RoleManager)
 	judge.hold_finished.connect(_on_hold_finished)
 	judge.hold_dropped.connect(_on_hold_dropped)
 	roles.swapped.connect(_on_swapped)
+
+
+## Beams remember their note, so they need the same note in this fight's own chart.
+func copy_from(other: LinkSystem, notes: Array[ChartNote]) -> void:
+	beat = other.beat
+	boss_hp = other.boss_hp
+	boss_hp_max = other.boss_hp_max
+	overkill = other.overkill
+	integrity = other.integrity
+	pressure = other.pressure
+	charge = other.charge
+	window_tier = other.window_tier
+	window_start = other.window_start
+	window_end = other.window_end
+	stagger_from = other.stagger_from
+	stagger_until = other.stagger_until
+	resonance_until = other.resonance_until
+	is_severed = other.is_severed
+	is_boss_dead = other.is_boss_dead
+	_shaken_at = other._shaken_at
+	_core_announced = other._core_announced
+	_last_heavy = other._last_heavy
+	_tier_beat = other._tier_beat
+	_tier_before = other._tier_before
+	_tier_until = other._tier_until
+	for role in 2:
+		jam_until[role].assign(other.jam_until[role])
+	_beams.clear()
+	for beam in other._beams:
+		var twin := beam.duplicate()
+		twin.note = notes[other._notes.find(beam.note)]
+		_beams.append(twin)
 
 
 # --- questions the highways, the HUD and the Judge ask
@@ -495,7 +528,7 @@ func _hurt_team(amount: float, note: ChartNote) -> void:
 	integrity = maxf(integrity - amount, 1.0 if no_fail else 0.0)
 	team_hurt.emit(amount, note)
 	integrity_changed.emit(integrity)
-	if integrity <= 0.0:
+	if integrity <= 0.0 and can_sever:
 		is_severed = true
 		severed.emit()
 

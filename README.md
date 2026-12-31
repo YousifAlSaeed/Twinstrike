@@ -29,6 +29,8 @@ You need [Godot 4.8](https://godotengine.org/download) or newer, the standard ve
 
 It is made for two people on one computer. If nobody is around, choose **PLAY WITH CPU** on the title screen: the computer takes the other side, plays both roles and swaps with you. Pick how good it is: Rookie, Solid or Ace.
 
+If your partner is somewhere else, you can play over the internet. See [Play with someone far away](#play-with-someone-far-away).
+
 ## Controls
 
 You use a different set of buttons for each role, so a swap means moving your hands.
@@ -55,6 +57,32 @@ You use a different set of buttons for each role, so a swap means moving your ha
 **Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. If your hits still read as early or late, the results screen says by how much and can fix it for you.
 
 ![A role swap coming down the lanes](docs/images/swap.jpg)
+
+## Play with someone far away
+
+You each use your own computer. They find each other through [Tailscale](https://tailscale.com), a free program that makes your computers act as if they were in the same room.
+
+**Once, before the first time:**
+
+1. Both install Tailscale and sign in.
+2. Get into the same Tailscale network: one of you invites the other on Tailscale's admin page. Or the one who will host shares only their computer there.
+3. Both need the same copy of TwinStrike. The game checks this and says so if they differ.
+
+**Every time:**
+
+1. Both turn Tailscale on.
+2. One of you chooses **PLAY ONLINE > HOST A GAME**. The screen shows an address that starts with `100`. Send it to your partner.
+3. The other chooses **PLAY ONLINE > JOIN A GAME**, types or pastes that address, and presses Enter. The computer's name in Tailscale works too. The game remembers it for next time.
+4. The host picks the level and holds **START**.
+
+Good to know:
+
+- The first time you host, Windows may ask whether the game may use the network. Allow it, or your partner can't get in.
+- The host is Player 1. The host's **NO-FAIL** setting counts for both.
+- Either of you can pause. The song goes on when you have both chosen **CARRY ON**.
+- If the connection is gone for a second, the fight pauses by itself. After ten seconds it stops.
+- Your own hits always feel instant. Your partner's show up as late as the connection is slow. Every press counts for the moment it was made, so a slow connection costs nobody a hit.
+- Both should run **CALIBRATE** once.
 
 ## Give it to a friend
 

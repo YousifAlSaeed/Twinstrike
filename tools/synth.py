@@ -349,6 +349,73 @@ def sub_drop(length_samples):
     return fade(drive(sine(28 + 75 * np.exp(-t / 0.22), n) * np.exp(-t / 0.55), 1.6), 0.002, 0.1)
 
 
+# --- the fairground
+
+@lru_cache(None)
+def calliope(midi, length_samples):
+    """A steam whistle organ: nearly a sine, full of breath, and never quite in tune."""
+    n = int(length_samples)
+    t = axis(n)
+    out = []
+    for side in (-1, 1):
+        drift = 1.0 + 0.005 * np.sin(2 * np.pi * (6.1 + 0.5 * side) * t + midi) + 0.003 * side - 0.025 * np.exp(-t / 0.025)
+        tone = sum(level * sine(hz(midi) * h * drift, n, rng.uniform()) for h, level in ((1, 1.0), (2, 0.42), (3, 0.24), (5, 0.07)))
+        breath = bandpass(noise(n), hz(midi) * 0.8, min(hz(midi) * 3.0, 9000)) * (0.10 + 0.6 * np.exp(-t / 0.025))
+        out.append(tone * 0.6 + breath)
+    return fade(np.array(out) * 0.4, 0.012, 0.05)
+
+
+@lru_cache(None)
+def music_box(midi, length=0.9):
+    """A plucked steel tooth: one clear tone and a few high ones that die at once."""
+    n = seconds(length * 1.6)
+    t = axis(n)
+    out = highpass(noise(n), 4000) * np.exp(-t / 0.002) * 0.2
+    for ratio, level, decay in ((1, 1.0, length * 0.45), (2, 0.25, length * 0.25), (5.4, 0.3, 0.05), (8.9, 0.14, 0.02)):
+        if hz(midi) * ratio < 16000:
+            out += level * sine(hz(midi) * ratio, n) * np.exp(-t / decay)
+    return fade(out * 0.5, 0.0005, 0.1)
+
+
+@lru_cache(None)
+def tuba(midi, length_samples):
+    """The "oom"."""
+    n = int(length_samples)
+    t = axis(n)
+    raw = saw(hz(midi) * (1.0 - 0.03 * np.exp(-t / 0.02)), n) + 0.6 * saw(hz(midi) * 1.004, n, 0.3)
+    body = lowpass(raw * 0.4, 620) + 0.5 * sine(hz(midi), n)
+    return fade(drive(body * np.exp(-t / (n / SR * 0.6)), 1.6), 0.010, 0.05)
+
+
+@lru_cache(None)
+def accordion(midi, length_samples):
+    """The "pah": two reeds a hair apart, so the note trembles."""
+    n = int(length_samples)
+    out = []
+    for side in (-1, 1):
+        raw = saw(hz(midi) * (1.0 + 0.0035 * side), n, rng.uniform()) + 0.8 * saw(hz(midi) * 0.9955, n, rng.uniform()) + 0.4 * saw(hz(midi + 12), n, rng.uniform())
+        out.append(bandpass(raw, 250, 3400))
+    return fade(np.array(out) * 0.25, 0.008, 0.04)
+
+
+@lru_cache(None)
+def tambourine(length=0.07):
+    n = seconds(length * 5)
+    t = axis(n)
+    jingles = sum(sine(f, n, rng.uniform()) for f in (5210, 6890, 8340, 9770, 11200)) * 0.09
+    second = 0.6 * np.exp(-((t - 0.03) / 0.007) ** 2)
+    return fade((highpass(noise(n), 6000) * 0.5 + jingles) * (np.exp(-t / length) + second), 0.001, 0.02)
+
+
+@lru_cache(None)
+def ratchet(bright=1.0):
+    """One tooth of a winding mechanism."""
+    n = seconds(0.06)
+    t = axis(n)
+    click = bandpass(noise(n), 1400 * bright, 5200 * bright) * np.exp(-t / 0.006)
+    return fade(click + 0.5 * sine(2100 * bright, n) * np.exp(-t / 0.008), 0.0003, 0.01)
+
+
 # ---------------------------------------------------------------- files
 
 def save_wav(path, audio):

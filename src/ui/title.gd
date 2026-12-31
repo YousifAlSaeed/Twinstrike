@@ -46,7 +46,6 @@ const HELP := {
 	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
 	&"quit": "SEE YOU NEXT TIME",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
-	&"level": "LEFT AND RIGHT TO CHOOSE",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"side": "THE STRIKER STARTS ON THE LEFT, THE WARDEN ON THE RIGHT. YOU WILL SWAP ANYWAY",
@@ -89,6 +88,7 @@ func _ready() -> void:
 
 ## The chosen level's own music, heard through a wall.
 func _play_music() -> void:
+	_backdrop.set_shader_parameter("hall", _levels[_level].hall)
 	_music.stream = load(_levels[_level].music)
 	_music.play()
 
@@ -265,7 +265,10 @@ func _draw() -> void:
 
 func _draw_help(y: float) -> void:
 	var id := _menu.selected_id()
-	var text: String = BotPlayer.SKILLS[Settings.cpu_skill].about if id == &"skill" else HELP.get(id, "")
+	var text: String = HELP.get(id, "")
+	match id:
+		&"skill": text = BotPlayer.SKILLS[Settings.cpu_skill].about
+		&"level": text = _levels[_level].about
 	VectorFont.draw(self, text, Vector2(960, y), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
@@ -335,7 +338,7 @@ func _draw_cpu_card(middle: float, top: float, player: int) -> void:
 	for i in BotPlayer.SKILLS.size():
 		draw_rect(Rect2(middle - 66.0 + i * 46.0, top + 122, 38, 7), Palette.hot(Palette.RESONANCE, 1.2) if i <= Settings.cpu_skill else Color(Palette.STEEL, 0.9))
 	for lane in 4:
-		var beat := floori(_beat) % 4
+		var beat := floori(_beat) % int(_levels[_level].beats_per_bar)
 		UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, top + 206), player, "", lane == beat and _pulse() > 0.35)
 	var lines := ["STARTS AS THE %s" % Role.title(player), "AND SWAPS ROLES WHEN YOU DO.", "WANT TO SWAP EARLY? PRESS LINK,", "IT ALWAYS AGREES"]
 	for i in lines.size():

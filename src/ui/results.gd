@@ -27,6 +27,7 @@ var _is_best: bool = false
 
 func _ready() -> void:
 	_result = Session.result
+	_backdrop.set_shader_parameter("hall", Chart.peek(Session.song_path).hall)
 	_is_best = Records.submit(_result.id, not _result.cpu.is_empty(), _result)
 	_menu.position = Vector2(960, 922 - (30 if _can_fix_timing() else 0))
 	_menu.open(_rows(), 0.8)

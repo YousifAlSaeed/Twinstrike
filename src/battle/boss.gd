@@ -8,6 +8,7 @@ extends Node2D
 
 const SCRIPTS := {                            ## by the "id" of the chart
 	"iron_cantor": "res://src/battle/iron_cantor.gd",
+	"merry_ruin": "res://src/battle/merry_ruin.gd",
 }
 const STANDS_AT := Vector2(960, 330)
 const HEAD_AT := Vector2(0, -44)

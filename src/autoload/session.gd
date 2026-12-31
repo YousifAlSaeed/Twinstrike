@@ -13,6 +13,7 @@ const FADE := 0.22
 ## Every level, in the order they are offered.
 const SONGS := [
 	"res://songs/iron_cantor.json",
+	"res://songs/merry_ruin.json",
 ]
 
 var schemes: Array[ControlScheme] = [

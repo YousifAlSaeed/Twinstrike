@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Runs every test suite at the same time, each in its own headless Godot.
 #   GODOT=/path/to/godot tools/run_tests.sh [suite ...]
-# Suites: chart roles judge link input menus calibration fuzz playthrough scenes fullsong keys pads
+# Suites: chart roles judge link input menus calibration fuzz playthrough playthrough2 scenes fullsong keys pads
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-godot}"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input menus calibration fuzz playthrough scenes fullsong keys pads)
+[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input menus calibration fuzz playthrough playthrough2 scenes fullsong keys pads)
 
 logs=$(mktemp -d)
 pids=()

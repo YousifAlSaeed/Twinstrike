@@ -14,6 +14,7 @@ const SUITES := {
 	"calibration": "res://tests/test_calibration.gd",
 	"fuzz": "res://tests/test_fuzz.gd",
 	"playthrough": "res://tests/test_playthrough.gd",
+	"playthrough2": "res://tests/test_playthrough_2.gd",
 	"scenes": "res://tests/test_scenes.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
 	"keys": "res://tests/test_keys.gd",

@@ -4,6 +4,8 @@ extends RefCounted
 
 const FRAME := 1.0 / 60.0
 
+static var prepare: Callable      ## called with the battle before it enters the tree
+
 
 ## Plays up to `part` of the song (0 to 1). `on_frame` is called after every frame with the battle.
 ## If `wants_frame` is given and says no for a beat, that moment is played but not drawn, which is much faster.
@@ -12,6 +14,8 @@ static func play(parent: Node, jitter: float, miss_chance: float, part: float,
 	Session.last_request = ""
 	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
 	battle.pause_on_focus_loss = false
+	if prepare.is_valid():
+		prepare.call(battle)
 	parent.add_child(battle)
 	for i in 2:
 		if battle.sim.bots.size() <= i:  # a keyboard side: a bot plays it too, but the key labels stay

@@ -7,8 +7,12 @@ extends Node
 ##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),buttons,warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
+##   board=shared                  an idea for ONE board instead of two: shared, wide, clash or meet (docs/ONE_BOARD.md)
+##   mine=1                        with board=: how it could look online for this player, with the partner's notes dimmed
+##   real=1                        draw at 60 frames per second, so that big words are gone as soon as in the real game
 ##   part=2                        start at this part of the song, as in practice, counted from 0
 
+const OneBoard := preload("res://tests/one_board.gd")
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
 var _out: String = "user://snapshots"
@@ -42,6 +46,9 @@ func _ready() -> void:
 			"labels": keep_keys = true
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
+			"board": SceneDriver.prepare = OneBoard.prepare.bind(OneBoard.Kind[parts[1].to_upper()])
+			"mine": OneBoard.mine = parts[1].to_int() - 1
+			"real": Engine.max_fps = 60 if parts[1] == "1" else 0
 			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]

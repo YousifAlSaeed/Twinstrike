@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 	_white = maxf(0.0, _white - delta * 3.0)
 	var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * SHAKE_REACH
 	_stage.position = jolt * LANE_SHARE  # with everything on it, so sparks stay lined up with the buttons
-	_boss.position = Boss.STANDS_AT + jolt * (1.0 - LANE_SHARE)
+	_boss.position = _boss.stands_at + jolt * (1.0 - LANE_SHARE)
 
 	var link := _sim.link
 	var low := clampf((0.35 - link.integrity / LinkSystem.INTEGRITY_MAX) * 2.4, 0.0, 0.8)
@@ -201,7 +201,7 @@ func _warden_hit(note: ChartNote, perfect: bool) -> void:
 			Sfx.play("block", 1.2)
 		ChartNote.Kind.THROW:
 			_fx.beam(guard, _boss.core_position(), Palette.hot(Palette.WARDEN, 2.0), 24.0, 0.3)
-			_fx.word("+CHARGE", Operatives.RING_AT + Vector2(0, 116), Palette.hot(Palette.STRIKER, 1.4), 18.0, 0.6, 10.0, &"charge")
+			_fx.word("+CHARGE", _operatives.ring_at + Vector2(0, 116), Palette.hot(Palette.STRIKER, 1.4), 18.0, 0.6, 10.0, &"charge")
 			Sfx.play("redirect")
 		ChartNote.Kind.COVER:
 			_covered(note)
@@ -231,7 +231,7 @@ func _on_note_missed(note: ChartNote) -> void:
 ## Written below the buttons, never on the lanes, where it would hide the next note.
 ## EARLY goes on the left of the word and LATE on the right.
 func _judgement_word(road: Highway, text: String, color: Color, error: float) -> void:
-	var at := Vector2(road.center_x(), Highway.JUDGEMENT_Y)
+	var at := road.judgement_at()
 	_fx.word(text, at, Palette.hot(color, 1.2), 26.0, 0.5, 0.0, StringName("judgement%d" % road.player))
 	var side := signf(error)
 	_fx.word("" if error == 0.0 else ("LATE" if side > 0.0 else "EARLY"), at + Vector2(130.0 * side, 0.0), Palette.DIM.lightened(0.2), 16.0, 0.5, 0.0,
@@ -309,7 +309,7 @@ func _on_charge_filled() -> void:
 		return
 	_hud.announce("BREAKER READY", Palette.STRIKER.lightened(0.4), 38.0, 0.9)
 	Sfx.play("charge_full")
-	_fx.ring(Operatives.RING_AT, Palette.hot(Palette.STRIKER, 2.0), 60.0, 170.0, 0.5, 10.0)
+	_fx.ring(_operatives.ring_at, Palette.hot(Palette.STRIKER, 2.0), 60.0, 170.0, 0.5, 10.0)
 
 
 func _on_breaker_fired(player: int) -> void:
@@ -353,8 +353,8 @@ func _on_drill_knocked(note: ChartNote) -> void:
 func _on_twin_struck(_beat: float) -> void:
 	for player in 2:
 		var road := _highways[player]
-		var from := road.point(4.0 if player == 0 else 0.0, Highway.HIT_Y)
-		var to := Operatives.RING_AT + Vector2(-90.0 if player == 0 else 90.0, 10.0)
+		var from := road.twin_from()
+		var to := _operatives.ring_at + Vector2(-90.0 if player == 0 else 90.0, 10.0)
 		_fx.lightning(from, to, Palette.hot(Color.WHITE.lerp(Palette.role(_sim.roles.role_now(player)), 0.45), 1.6), 3.0, 0.16)
 	Sfx.play("twin", randf_range(0.95, 1.08))
 

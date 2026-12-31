@@ -26,6 +26,9 @@ var accent := Color.WHITE                     ## its voice, its core, its beams 
 var cracks: Array = []                        ## lines that light up one after the other as it loses health
 var cable_end := Vector2(230, 40)             ## where the cables from the highways plug in, on the right side
 
+var stands_at := STANDS_AT
+var has_muzzles: bool = true                  ## where the two highways begin
+
 var _sim: BattleSim
 var _clock: BeatManager
 var _time: float = 0.0
@@ -64,11 +67,11 @@ func setup(sim: BattleSim, clock: BeatManager) -> void:
 
 
 func core_position() -> Vector2:
-	return global_position + CORE_AT + _offset
+	return global_position + (CORE_AT + _offset) * scale
 
 
 func head_position() -> Vector2:
-	return global_position + HEAD_AT + _offset
+	return global_position + (HEAD_AT + _offset) * scale
 
 
 func muzzle_position(player: int) -> Vector2:
@@ -173,7 +176,8 @@ func _draw_body() -> void:
 func _draw() -> void:
 	if _sim == null:
 		return
-	_draw_muzzles()
+	if has_muzzles:
+		_draw_muzzles()
 	if _dead_for >= COLLAPSE_AT:
 		_draw_shards()
 		return

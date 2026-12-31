@@ -71,6 +71,24 @@ func receptor(lane: int) -> Vector2:
 	return point(lane + 0.5, HIT_Y)
 
 
+## Where this player's words go: how good the last hit was, who they are, and hints.
+func judgement_at() -> Vector2:
+	return Vector2(center_x(), JUDGEMENT_Y)
+
+
+func banner_at() -> Vector2:
+	return Vector2(center_x(), BANNER_Y)
+
+
+func hint_at() -> Vector2:
+	return Vector2(center_x(), HINT_Y)
+
+
+## Where the lightning of a Twin Strike starts: at the edge next to the partner.
+func twin_from() -> Vector2:
+	return point(4.0 if player == 0 else 0.0, HIT_Y)
+
+
 func beat_y(beat: float) -> float:
 	return HIT_Y - (beat - _beat) * Settings.note_speed
 
@@ -467,7 +485,7 @@ func _draw_banner() -> void:
 		var next_role := _sim.roles.role_at(player, soon.beat)
 		title = "%s IN %d" % [Role.title(next_role), maxi(1, ceili(soon.beat - _beat - 0.01))]
 		color = Palette.role(next_role)
-	var at := Vector2(center_x(), BANNER_Y)
+	var at := banner_at()
 	draw_set_transform(at, 0.0, Vector2(1.0, maxf(turn, 0.05)))
 	var who := _input.scheme.short_name(player)
 	var who_width := VectorFont.width(who, 24.0)
@@ -479,21 +497,21 @@ func _draw_banner() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 	if _wrong > 0.0:
-		_draw_plate_text("USE THESE BUTTONS", HINT_Y, Palette.WINDOW, minf(1.0, _wrong * 2.0))
+		_draw_plate_text("USE THESE BUTTONS", Palette.WINDOW, minf(1.0, _wrong * 2.0))
 		return
 	if not Settings.show_hints and not _sim.chart.is_lesson:
 		return
 	for hint in _sim.chart.hints:
 		if _beat >= hint.beat and _beat < hint.until and _role in hint.roles:
 			var alpha := minf(1.0, minf((_beat - hint.beat) * 4.0, (hint.until - _beat) * 2.0))
-			_draw_plate_text(hint.text, HINT_Y, Palette.TEXT, alpha)
+			_draw_plate_text(hint.text, Palette.TEXT, alpha)
 			return
 
 
-func _draw_plate_text(text: String, y: float, color: Color, alpha: float) -> void:
+func _draw_plate_text(text: String, color: Color, alpha: float) -> void:
 	var size := 19.0
 	var plate := Vector2(VectorFont.width(text, size) + 36.0, 40.0)
-	var at := Vector2(center_x(), y)
+	var at := hint_at()
 	draw_rect(Rect2(at - plate * 0.5, plate), Color(Palette.INK, 0.9 * alpha))
 	draw_rect(Rect2(at - plate * 0.5, plate), Color(Palette.role(_role), 0.8 * alpha), false, 2.0)
 	VectorFont.draw(self, text, at, size, Palette.fade(color, alpha), HORIZONTAL_ALIGNMENT_CENTER, 0.13)

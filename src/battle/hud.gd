@@ -14,6 +14,12 @@ const BOSS_BAR := Rect2(400, 10, 1120, 14)
 const INTEGRITY_BAR := Rect2(770, 886, 380, 16)
 const MARGIN_X: Array[float] = [98.0, 1822.0]
 
+# Where things are. Only the pictures of other boards (tests/one_board.gd) move them.
+var announcer_y := ANNOUNCER_Y
+var integrity_bar := INTEGRITY_BAR
+var link_at := Vector2(MID, 934)
+var margins: Array[Vector2] = [Vector2(MARGIN_X[0], 560), Vector2(MARGIN_X[1], 560)]
+
 var _sim: BattleSim
 var _accent := Color.WHITE       ## the boss's own colour, for its health bar
 var _clock: BeatManager
@@ -114,9 +120,9 @@ func _draw() -> void:
 	for player in 2:
 		_draw_player_margin(player)
 	if not _announcement.is_empty():
-		_draw_announcement(_announcement, ANNOUNCER_Y, _announcement.size)
+		_draw_announcement(_announcement, announcer_y, _announcement.size)
 	if not _aside.is_empty():
-		_draw_announcement(_aside, ASIDE_Y, minf(ASIDE_SIZE, _aside.size))
+		_draw_announcement(_aside, announcer_y + ASIDE_Y - ANNOUNCER_Y, minf(ASIDE_SIZE, _aside.size))
 
 
 func _bar(area: Rect2, value: float, shown: float, color: Color, lag_color: Color) -> void:
@@ -152,48 +158,48 @@ func _draw_integrity() -> void:
 	var low := value < 0.3
 	var color := Palette.SAFE.lerp(Palette.DANGER, clampf((0.55 - value) * 3.0, 0.0, 1.0))
 	color = Palette.hot(color, 1.1 + (0.9 * Settings.steady(absf(sin(_time * 8.0)), 0.6) if low else 0.0))
-	_bar(INTEGRITY_BAR, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6 * Settings.flash_scale()), Palette.DANGER)
-	VectorFont.draw(self, "INTEGRITY", Vector2(INTEGRITY_BAR.position.x, 868), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_LEFT, 0.14)
+	_bar(integrity_bar, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6 * Settings.flash_scale()), Palette.DANGER)
+	VectorFont.draw(self, "INTEGRITY", Vector2(integrity_bar.position.x, integrity_bar.position.y - 18.0), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_LEFT, 0.14)
 	for i in LinkSystem.PRESSURE_MAX:
-		var at := Vector2(INTEGRITY_BAR.end.x - 14.0 - i * 32.0, 868)
+		var at := Vector2(integrity_bar.end.x - 14.0 - i * 32.0, integrity_bar.position.y - 18.0)
 		var on := i < link.pressure
 		var fill := Palette.hot(Palette.DANGER, 1.4 + 0.6 * _clock.pulse()) if on else Color(Palette.STEEL, 0.8)
 		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -10), at + Vector2(12, 9), at + Vector2(-12, 9)]), fill)
 	if link.pressure > 0:
-		VectorFont.draw(self, "PRESSURE", Vector2(INTEGRITY_BAR.end.x - 104.0, 868), 13.0, Palette.hot(Palette.DANGER, 1.2), HORIZONTAL_ALIGNMENT_RIGHT, 0.14)
+		VectorFont.draw(self, "PRESSURE", Vector2(integrity_bar.end.x - 104.0, integrity_bar.position.y - 18.0), 13.0, Palette.hot(Palette.DANGER, 1.2), HORIZONTAL_ALIGNMENT_RIGHT, 0.14)
 
 
 ## Link combo, and the prompt for a swap the players trigger themselves.
 func _draw_link_row() -> void:
 	var combo := _sim.score.link_combo
 	if combo >= 10:
-		VectorFont.draw(self, "LINK %d" % combo, Vector2(MID, 934), 24.0, Palette.TEXT)
+		VectorFont.draw(self, "LINK %d" % combo, link_at, 24.0, Palette.TEXT)
 	if _sim.link.is_resonating():
 		var left := (_sim.link.resonance_until - _clock.song_beat) / LinkSystem.RESONANCE_BEATS
 		var color := Palette.hot(Palette.RESONANCE, 1.3 + 0.5 * _clock.pulse())
-		VectorFont.draw(self, "RESONANCE X2", Vector2(MID, 972), 19.0, color, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-		draw_rect(Rect2(MID - 110.0 * left, 990, 220.0 * left, 5), color)
+		VectorFont.draw(self, "RESONANCE X2", link_at + Vector2(0, 38), 19.0, color, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		draw_rect(Rect2(link_at.x - 110.0 * left, link_at.y + 56.0, 220.0 * left, 5), color)
 	if _link_call > 0.0:
 		var partner := 1 - _link_caller
 		var pulse := 1.0 + 0.8 * _clock.pulse()
-		VectorFont.draw(self, "%s WANTS TO SWAP" % _input[_link_caller].scheme.short_name(_link_caller), Vector2(MID, 1018), 20.0, Palette.hot(Palette.TEXT, pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		VectorFont.draw(self, "%s WANTS TO SWAP" % _input[_link_caller].scheme.short_name(_link_caller), link_at + Vector2(0, 84), 20.0, Palette.hot(Palette.TEXT, pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		var partners_key := "   P%d: %s" % [partner + 1, _input[partner].scheme.link_label()] if _input[partner].scheme.is_here() else ""
-		VectorFont.draw(self, "BOTH PRESS LINK ON %s%s" % [_sim.roles.strong_beats(), partners_key], Vector2(MID, 1048), 14.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		VectorFont.draw(self, "BOTH PRESS LINK ON %s%s" % [_sim.roles.strong_beats(), partners_key], link_at + Vector2(0, 114), 14.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	elif _sim.link.pressure > 0 and _sim.roles.tactical_available():
 		var keys := [_input[0].scheme.link_label(), _input[1].scheme.link_label()].filter(func(key: String) -> bool: return not key.is_empty())
 		if keys.size() == 1 and _input.all(func(input: PlayerInput) -> bool: return not input.scheme.is_cpu()):
 			keys.insert(0 if _input[0].scheme.link_label().is_empty() else 1, "PARTNER")
 		if keys.size() == 1:  # alone: the CPU follows
-			VectorFont.draw(self, "SWAP TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-			VectorFont.draw(self, "%s ON %s" % [keys[0], _sim.roles.strong_beats()], Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "SWAP TO CLEAR PRESSURE", link_at + Vector2(0, 86), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "%s ON %s" % [keys[0], _sim.roles.strong_beats()], link_at + Vector2(0, 112), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		elif keys.size() == 2:
-			VectorFont.draw(self, "SWAP TOGETHER TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-			VectorFont.draw(self, "%s + %s" % keys, Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "SWAP TOGETHER TO CLEAR PRESSURE", link_at + Vector2(0, 86), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "%s + %s" % keys, link_at + Vector2(0, 112), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
 func _draw_player_margin(player: int) -> void:
 	var score := _sim.score.players[player]
-	var at := Vector2(MARGIN_X[player], 560.0)
+	var at := margins[player]
 	var color := Palette.role(_sim.roles.role_at(player, _clock.song_beat))
 	if score.combo >= 5:
 		var pop := 1.0 + 0.3 * _combo_pop[player]
@@ -202,8 +208,8 @@ func _draw_player_margin(player: int) -> void:
 		var multiplier := ScoreKeeper.combo_multiplier(score.combo)
 		if multiplier > 1.0:
 			VectorFont.draw(self, "X%s" % String.num(multiplier, 1), at + Vector2(0, 82), 22.0, Palette.TEXT)
-	VectorFont.draw(self, str(score.score), Vector2(at.x, 700), 20.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
-	VectorFont.draw(self, "SCORE", Vector2(at.x, 728), 12.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+	VectorFont.draw(self, str(score.score), at + Vector2(0, 140), 20.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
+	VectorFont.draw(self, "SCORE", at + Vector2(0, 168), 12.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 
 
 func _draw_announcement(said: Dictionary, y: float, size: float) -> void:

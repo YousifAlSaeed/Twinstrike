@@ -10,6 +10,9 @@ const RING_AT := Vector2(960, 742)
 const RING_RADIUS := 82.0
 const WEAPON_FLIGHT := 0.32      ## seconds for the weapons to change hands
 
+var spots: Array[Vector2] = SPOTS.duplicate()
+var ring_at := RING_AT
+
 var _sim: BattleSim
 var _clock: BeatManager
 var _time: float = 0.0
@@ -35,7 +38,7 @@ func setup(sim: BattleSim, clock: BeatManager) -> void:
 
 func weapon_position(player: int) -> Vector2:
 	var toward := 1.0 if player == 0 else -1.0
-	return SPOTS[player] + Vector2(toward * 46.0, -96.0)
+	return spots[player] + Vector2(toward * 46.0, -96.0)
 
 
 func _on_team_hurt(_amount: float, note: ChartNote) -> void:
@@ -78,8 +81,8 @@ func _draw_cable() -> void:
 		width = 9.0
 		slack = 16.0
 	for player in 2:
-		var from := SPOTS[player] + Vector2(0, -62)
-		var to := RING_AT + Vector2(-RING_RADIUS if player == 0 else RING_RADIUS, 0)
+		var from := spots[player] + Vector2(0, -62)
+		var to := ring_at + Vector2(-RING_RADIUS if player == 0 else RING_RADIUS, 0)
 		var points := PackedVector2Array()
 		for i in 13:
 			var t := i / 12.0
@@ -93,30 +96,30 @@ func _draw_ring() -> void:
 	var link := _sim.link
 	var swell := 1.0 + 0.10 * _ring_pop + 0.02 * _clock.pulse()
 	var radius := RING_RADIUS * swell
-	draw_circle(RING_AT, radius + 4.0, Color(Palette.INK, 0.92))
-	draw_arc(RING_AT, radius, 0.0, TAU, 64, Palette.STEEL.lightened(0.05), 12.0)
+	draw_circle(ring_at, radius + 4.0, Color(Palette.INK, 0.92))
+	draw_arc(ring_at, radius, 0.0, TAU, 64, Palette.STEEL.lightened(0.05), 12.0)
 
 	# Charge fills the inner ring.
 	var charge := link.charge / LinkSystem.CHARGE_MAX
 	var ready := link.is_breaker_ready()
 	var charge_color := Palette.hot(Palette.STRIKER, 1.5 + 0.9 * Settings.steady(absf(sin(_time * 9.0)), 0.6) if ready else 1.1)
-	draw_arc(RING_AT, radius - 15.0, 0.0, TAU, 56, Color(Palette.STEEL, 0.7), 7.0)
+	draw_arc(ring_at, radius - 15.0, 0.0, TAU, 56, Color(Palette.STEEL, 0.7), 7.0)
 	if charge > 0.005:
-		draw_arc(RING_AT, radius - 15.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 56, charge_color, 7.0)
+		draw_arc(ring_at, radius - 15.0, -PI / 2.0, -PI / 2.0 + TAU * charge, 56, charge_color, 7.0)
 
 	if link.is_window_open():
 		var total := maxf(link.window_end - link.window_start, 0.01)
 		var left := clampf((link.window_end - _beat) / total, 0.0, 1.0)
 		var gold := Palette.hot(Palette.WINDOW, 1.5 + 0.6 * _clock.pulse())
-		draw_arc(RING_AT, radius, -PI / 2.0, -PI / 2.0 + TAU * left, 64, gold, 12.0)
-		VectorFont.draw(self, "X%d" % int(LinkSystem.TIER_MULTIPLIER[link.window_tier]), RING_AT - Vector2(0, 6), 50.0 * swell, gold)
-		VectorFont.draw(self, "WINDOW", RING_AT + Vector2(0, 38), 13.0, Palette.WINDOW, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+		draw_arc(ring_at, radius, -PI / 2.0, -PI / 2.0 + TAU * left, 64, gold, 12.0)
+		VectorFont.draw(self, "X%d" % int(LinkSystem.TIER_MULTIPLIER[link.window_tier]), ring_at - Vector2(0, 6), 50.0 * swell, gold)
+		VectorFont.draw(self, "WINDOW", ring_at + Vector2(0, 38), 13.0, Palette.WINDOW, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 	elif ready:
-		VectorFont.draw(self, "BREAKER", RING_AT - Vector2(0, 8), 16.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
-		VectorFont.draw(self, "HIT A HEAVY", RING_AT + Vector2(0, 15), 9.5, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.15)
+		VectorFont.draw(self, "BREAKER", ring_at - Vector2(0, 8), 16.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+		VectorFont.draw(self, "HIT A HEAVY", ring_at + Vector2(0, 15), 9.5, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.15)
 	else:
-		VectorFont.draw(self, "%d" % int(link.charge), RING_AT - Vector2(0, 6), 34.0, Palette.TEXT)
-		VectorFont.draw(self, "CHARGE", RING_AT + Vector2(0, 26), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+		VectorFont.draw(self, "%d" % int(link.charge), ring_at - Vector2(0, 6), 34.0, Palette.TEXT)
+		VectorFont.draw(self, "CHARGE", ring_at + Vector2(0, 26), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 
 
 func _draw_figure(player: int) -> void:
@@ -130,7 +133,7 @@ func _draw_figure(player: int) -> void:
 	var dark := Color(0.10, 0.12, 0.18)
 	var mid := Color(0.19, 0.22, 0.32)
 	var trim := Palette.hot(color, 1.3 + 0.8 * act)
-	draw_set_transform(SPOTS[player] + Vector2(toward * (lunge + knock), bob), toward * (0.10 * act - 0.12 * _hurt[player]), Vector2(toward, 1.0))
+	draw_set_transform(spots[player] + Vector2(toward * (lunge + knock), bob), toward * (0.10 * act - 0.12 * _hurt[player]), Vector2(toward, 1.0))
 	# legs, planted wide
 	draw_polyline(PackedVector2Array([Vector2(-8, -56), Vector2(-26, -28), Vector2(-34, 2)]), dark, 17.0)
 	draw_polyline(PackedVector2Array([Vector2(8, -56), Vector2(28, -30), Vector2(24, 2)]), mid, 17.0)

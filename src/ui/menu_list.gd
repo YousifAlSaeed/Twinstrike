@@ -9,6 +9,9 @@ signal adjusted(id: StringName, direction: int)   ## left or right on a row that
 const REPEAT_DELAY := 0.38
 const REPEAT_EVERY := 0.07
 const HOLD_TIME := 0.4
+const LONG_LOCK := 0.5     ## a lock from here on means "after a fight", when people may still be pressing buttons...
+const QUIET_TIME := 0.5    ## ...so it lasts until nobody has pressed anything for this long...
+const PATIENCE := 2.5      ## ...but at most this much longer
 
 @export var row_height: float = 60.0
 @export var width: float = 600.0
@@ -21,6 +24,7 @@ var hold_row: StringName = &""
 
 var _rows: Array[Dictionary] = []   ## { id, label, value } where value is a Callable returning text, or empty
 var _locked_for: float = 0.0
+var _patience: float = 0.0
 var _held_for: float = 0.0
 var _accept_for: float = -1.0       ## how long accept has been held on `hold_row`, below 0 when it isn't
 var _time: float = 0.0
@@ -36,6 +40,7 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 	hold_row = &""
 	_accept_for = -1.0
 	_locked_for = lock
+	_patience = PATIENCE if lock >= LONG_LOCK else 0.0
 	queue_redraw()
 
 
@@ -44,8 +49,21 @@ func lock(seconds: float) -> void:
 	_locked_for = maxf(_locked_for, seconds)
 
 
+func is_locked() -> bool:
+	return _locked_for > 0.0
+
+
 func selected_id() -> StringName:
 	return _rows[selected].id if selected < _rows.size() else &""
+
+
+func _input(event: InputEvent) -> void:
+	if _locked_for <= 0.0 or _patience <= 0.0 or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or event is InputEventJoypadButton:
+		var longer := clampf(QUIET_TIME - _locked_for, 0.0, _patience)
+		_locked_for += longer
+		_patience -= longer
 
 
 func _process(delta: float) -> void:
@@ -53,6 +71,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_locked_for = maxf(0.0, _locked_for - delta)
+	self_modulate.a = 0.4 if is_locked() and _patience > 0.0 else 1.0
 	if _locked_for <= 0.0:
 		_read_buttons(delta)
 	queue_redraw()

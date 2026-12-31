@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_age += delta
-	if _age > 0.2 and Input.is_action_just_pressed("ui_cancel"):
+	if not _list.is_locked() and Input.is_action_just_pressed("ui_cancel"):
 		_on_chosen(&"resume" if _can_resume else &"quit")
 	queue_redraw()
 

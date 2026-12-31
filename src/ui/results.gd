@@ -71,7 +71,7 @@ func _leave() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _time > 1.0 and Input.is_action_just_pressed("ui_cancel"):
+	if not _menu.is_locked() and Input.is_action_just_pressed("ui_cancel"):
 		_leave()
 	var beat := _time * BEATS_PER_SECOND
 	_backdrop.set_shader_parameter("beat", beat)

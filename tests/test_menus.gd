@@ -279,3 +279,31 @@ func test_press_delay_is_per_player() -> void:
 	check_near(clock.input_time(1), clock.input_time(0), "calibration ignores it", 0.002)
 	Settings.press_delay_p1_ms = 0.0
 	clock.free()
+
+
+## A fight ends and somebody is still pressing buttons. The menu waits for them, but not forever.
+func test_menus_after_a_fight_wait_for_quiet() -> void:
+	var menu := MenuList.new()
+	add_child(menu)
+	menu.set_process(false)
+	var press := InputEventKey.new()
+	press.pressed = true
+	menu.open([[&"again", "PLAY AGAIN"]], 0.8)
+	for i in 6:
+		menu._process(0.2)
+		menu._input(press)
+	check(menu.is_locked(), "still locked after 1.2 seconds of mashing")
+	menu._process(MenuList.QUIET_TIME + 0.01)
+	check(not menu.is_locked(), "open once it was quiet for a moment")
+	menu.open([[&"again", "PLAY AGAIN"]], 0.8)
+	for i in 40:
+		menu._process(0.1)
+		menu._input(press)
+	check(not menu.is_locked(), "open after four seconds, whatever happens")
+	menu.open([[&"again", "PLAY AGAIN"]])
+	menu._process(0.1)
+	menu._input(press)
+	menu._process(0.1)
+	check(not menu.is_locked(), "other menus open at once")
+	menu.free()
+

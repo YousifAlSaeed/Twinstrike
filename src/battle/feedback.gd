@@ -6,6 +6,8 @@ extends Node
 
 const SHAKE_DECAY := 6.0
 
+var _let_go_by: int = -1              ## who broke the last Resonance Hold, and when
+var _let_go_at: float = 0.0
 var _sim: BattleSim
 var _clock: BeatManager
 var _highways: Array[Highway]
@@ -356,7 +358,11 @@ func _on_resonance_started(in_sync: bool) -> void:
 
 
 func _on_resonance_broken(player: int) -> void:
-	_hud.announce("%s LET GO" % _inputs[player].scheme.short_name(player), Palette.DANGER, 36.0, 1.0)
+	var was_both := _let_go_by == 1 - player and _time - _let_go_at < 0.4
+	_let_go_by = player
+	_let_go_at = _time
+	var who := "YOU BOTH" if was_both else _inputs[player].scheme.short_name(player)
+	_hud.announce("%s LET GO" % who, Palette.DANGER, 36.0, 1.0)
 	Sfx.play("resonance_break")
 
 

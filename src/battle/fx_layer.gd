@@ -162,9 +162,10 @@ func _grow_old(list: Array, delta: float) -> void:
 
 
 func _draw() -> void:
+	var strength := Settings.steady(1.0, 0.5)
 	for b in _beams:
 		var t := b.age / b.life
-		var fade := (1.0 - t) * (1.0 - t)
+		var fade := (1.0 - t) * (1.0 - t) * strength
 		if b.jagged:
 			draw_polyline(b.points, Palette.fade(b.color, fade * 0.35), b.width * 3.0)
 			draw_polyline(b.points, Palette.fade(b.color, fade), b.width)
@@ -178,7 +179,7 @@ func _draw() -> void:
 	for r in _rings:
 		var t := r.age / r.life
 		var eased := 1.0 - pow(1.0 - t, 3.0)
-		draw_arc(r.position, lerpf(r.from, r.to, eased), 0.0, TAU, 40, Palette.fade(r.color, 1.0 - t), r.width * (1.0 - t * 0.7))
+		draw_arc(r.position, lerpf(r.from, r.to, eased), 0.0, TAU, 40, Palette.fade(r.color, (1.0 - t) * strength), r.width * (1.0 - t * 0.7))
 	for s in _sparks:
 		var fade := 1.0 - s.age / s.life
 		draw_line(s.position, s.position - s.velocity * 0.028, Palette.fade(s.color, fade), s.width * fade)

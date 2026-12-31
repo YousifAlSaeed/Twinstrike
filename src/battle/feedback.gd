@@ -96,16 +96,16 @@ func _process(delta: float) -> void:
 
 	var link := _sim.link
 	var low := clampf((0.35 - link.integrity / LinkSystem.INTEGRITY_MAX) * 2.4, 0.0, 0.8)
-	var wanted := maxf(low * (0.6 + 0.4 * _clock.pulse()), link.pressure * 0.12)
-	if _siren_on:  # one pulse per beat, so about two a second. Faster red flashing is a risk for some people.
-		wanted = maxf(wanted, 0.15 + 0.35 * _clock.pulse(1.0))
+	var wanted := maxf(low * (0.6 + 0.4 * Settings.steady(_clock.pulse(), 0.5)), link.pressure * 0.12)
+	if _siren_on:  # one pulse per beat, so never more than three a second. Faster red flashing is a risk for some people.
+		wanted = maxf(wanted, 0.15 + 0.35 * Settings.steady(_clock.pulse(1.0), 0.5))
 	_danger = lerpf(_danger, wanted, minf(1.0, delta * 10.0))
 	_open = move_toward(_open, 1.0 if link.is_window_open() else 0.0, delta * 5.0)
 	_resonance = move_toward(_resonance, 1.0 if link.is_resonating() else 0.0, delta * 2.0)
 
 	var scale := Settings.flash_scale()
 	_screen.set_shader_parameter("time", _time)
-	_screen.set_shader_parameter("glitch", _glitch * scale)
+	_screen.set_shader_parameter("glitch", Settings.steady(_glitch, 0.0))
 	_screen.set_shader_parameter("split", _split * scale)
 	_screen.set_shader_parameter("white", _white * scale)
 	_screen.set_shader_parameter("danger", _danger)
@@ -114,6 +114,7 @@ func _process(delta: float) -> void:
 	var beat := _clock.song_beat
 	_backdrop.set_shader_parameter("beat", beat)
 	_backdrop.set_shader_parameter("pulse", _clock.pulse(2.0) * scale)
+	_backdrop.set_shader_parameter("flash", scale)
 	_backdrop.set_shader_parameter("energy", clampf(0.2 + 0.16 * _sim.chart.phase_index_at(beat), 0.2, 1.0))
 	_backdrop.set_shader_parameter("window_open", _open)
 	_backdrop.set_shader_parameter("resonance", _resonance)

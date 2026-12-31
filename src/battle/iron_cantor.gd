@@ -113,8 +113,7 @@ func _draw_head() -> void:
 		var glow := (1.3 + 0.7 * _clock.pulse()) * _awake
 		if _siren > 0.0:
 			color = Palette.DANGER
-			glow = 2.6 if sin(_time * 26.0) > 0.0 else 0.5
-		if _stagger > 0.0:
-			glow *= 1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15
+			glow = _siren_glow()
+		glow *= _stagger_flicker()
 		draw_colored_polygon(_move(socket, HEAD_AT), Palette.hot(color, glow))
 		_plate(_move(BROW if side == 0 else _mirror(BROW), HEAD_AT - Vector2(0, 6)), _steel(0.40 if side == 0 else 0.24), _steel(0.95), 3.0)

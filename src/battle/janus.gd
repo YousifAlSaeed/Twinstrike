@@ -112,9 +112,8 @@ func _pose(way: float) -> Transform2D:
 
 func _eye(side: int, color_scale: float) -> Color:
 	if _siren > 0.0:
-		return Palette.hot(Palette.DANGER, 2.6 if sin(_time * 26.0) > 0.0 else 0.5)
-	var flicker := 0.15 if _stagger > 0.0 and sin(_time * 37.0) + sin(_time * 23.0) <= 0.4 else 1.0
-	return Palette.hot(_eye_colors[side], color_scale * (1.2 + 0.7 * _clock.pulse()) * flicker * _awake)
+		return Palette.hot(Palette.DANGER, _siren_glow())
+	return Palette.hot(_eye_colors[side], color_scale * (1.2 + 0.7 * _clock.pulse()) * _stagger_flicker() * _awake)
 
 
 func _draw_calm_face(pose: Transform2D, side: int) -> void:

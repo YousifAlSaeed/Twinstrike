@@ -27,7 +27,7 @@ var music_volume: float = 0.9
 var sfx_volume: float = 0.8
 var cpu_skill: int = 1               ## index into BotPlayer.SKILLS
 var no_fail: bool = false
-var reduced_flashing: bool = false   ## tones down flashes, glitches and screen shake
+var reduced_flashing: bool = false   ## softer flashes, less shake, and no blinking or glitches
 var fullscreen: bool = false
 var show_hints: bool = true
 var last_song: String = ""           ## the level that was started most recently, so the lobby opens on it
@@ -80,6 +80,11 @@ func apply() -> void:
 ## Multiply any flash or shake by this.
 func flash_scale() -> float:
 	return 0.25 if reduced_flashing else 1.0
+
+
+## For anything that blinks or flickers: what it shows right now, or one steady value with LESS FLASHING on.
+func steady(blinking: float, calm: float) -> float:
+	return calm if reduced_flashing else blinking
 
 
 func save_to(path: String) -> void:

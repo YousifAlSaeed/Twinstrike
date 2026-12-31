@@ -6,6 +6,7 @@ shader_type canvas_item;
 uniform int hall : hint_range(0, 2) = 0;                    // 0 cathedral, 1 fairground, 2 storm (Chart.HALLS)
 uniform float beat = 0.0;
 uniform float pulse = 0.0;                                  // 1 on the beat, fading to 0
+uniform float flash : hint_range(0.0, 1.0) = 1.0;            // Settings.flash_scale(): how bright lightning may get
 uniform float energy : hint_range(0.0, 1.0) = 0.3;          // rises through the song
 uniform float window_open : hint_range(0.0, 1.0) = 0.0;
 uniform float danger : hint_range(0.0, 1.0) = 0.0;
@@ -83,7 +84,7 @@ vec3 storm(vec2 p, vec3 mood) {
 	vec3 light = (vec3(0.012, 0.015, 0.026) + mood * 0.05 * (0.3 + energy)) * cloud * smoothstep(HORIZON, 0.05, p.y) * 2.0;
 	// Lightning: once every eight beats, somewhere else each time.
 	float number = floor(beat / 8.0);
-	float glow = exp(-fract(beat / 8.0) * 14.0) * (0.25 + 0.75 * energy);
+	float glow = exp(-fract(beat / 8.0) * 14.0) * (0.25 + 0.75 * energy) * flash;
 	float path = (hash(vec2(number, 3.0)) - 0.5) * 1.5 + (noise(vec2(p.y * 13.0, number * 7.0)) - 0.5) * 0.17 + (noise(vec2(p.y * 47.0, number)) - 0.5) * 0.04;
 	float bolt = abs(p.x - path);
 	light += mix(mood, vec3(0.75, 0.85, 1.0), 0.6) * glow * (smoothstep(0.0045, 0.0015, bolt) * 0.9 + 0.0022 / (bolt + 0.02));
@@ -92,7 +93,7 @@ vec3 storm(vec2 p, vec3 mood) {
 		float scale = 17.0 - float(row) * 4.0;
 		float x = p.x * scale + float(row) * 0.37;
 		float tower = floor(x);
-		float jump = hash(vec2(tower, floor(beat * 2.0) + float(row))) * (1.0 - fract(beat * 2.0) * 0.6);
+		float jump = hash(vec2(tower, floor(beat * 2.0) + float(row))) * (1.0 - fract(beat * 2.0) * 0.6) * flash;
 		float tall = 0.10 + 0.17 * hash(vec2(tower, float(row) * 5.0)) + (0.05 + 0.13 * energy) * jump - 0.035 * float(row);
 		float y = HORIZON - p.y;
 		float inside = step(abs(fract(x) - 0.5), 0.41) * step(y, tall);

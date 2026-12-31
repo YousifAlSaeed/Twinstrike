@@ -78,6 +78,5 @@ func _draw_arm() -> void:
 			Palette.hot(accent, 0.3 + 1.4 * talk))
 	for side in 2:   # each eye shows the role of the player on its side
 		var glow := (1.3 + 0.7 * _clock.pulse()) * _awake
-		if _stagger > 0.0:
-			glow *= 1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15
+		glow *= _stagger_flicker()
 		draw_colored_polygon(turned * (EYE if side == 0 else _mirror(EYE)), Palette.hot(_eye_colors[side], glow))

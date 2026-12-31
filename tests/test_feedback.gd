@@ -86,3 +86,55 @@ func test_the_siren_is_always_named() -> void:
 	check(seen.aside, "with the Finisher above it")
 	battle.free()
 	Session.song_path = Session.SONGS[1]
+
+
+# --- LESS FLASHING
+
+## How far each effect falls back from its brightest while the siren of an emergency swap is on, which is
+## what makes a blink. For glitches: how strong they get.
+func _watch_siren(calm: bool) -> Dictionary:
+	Settings.reduced_flashing = calm
+	Session.song_path = Session.SONGS[3]
+	var peak := { "danger": 0.0, "glitch": 0.0, "eyes": 0.0 }
+	var fall := { "danger": 0.0, "glitch": 0.0, "eyes": 0.0 }
+	var look := func(battle: Battle) -> void:
+		if battle.clock.song_beat < 149.1 or battle.clock.song_beat > 151.8:
+			return
+		# Tests draw frames at another speed than the song goes, so tell the effects what time it is.
+		battle.feedback._process(SceneDriver.FRAME)
+		battle.boss._time = battle.clock.song_time
+		var screen := battle.screen_fx.material as ShaderMaterial
+		var now := {
+			"danger": screen.get_shader_parameter("danger"), "glitch": screen.get_shader_parameter("glitch"), "eyes": battle.boss._siren_glow() }
+		for effect: String in now:
+			peak[effect] = maxf(peak[effect], now[effect])
+			fall[effect] = maxf(fall[effect], peak[effect] - now[effect])
+	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.6, look, func(beat: float) -> bool: return beat > 146.0 and beat < 152.5)
+	battle.free()
+	Session.song_path = Session.SONGS[1]
+	Settings.reduced_flashing = false
+	return { "danger": fall.danger, "glitch": peak.glitch, "eyes": fall.eyes }
+
+
+func test_less_flashing_keeps_the_siren_steady() -> void:
+	var usual := await _watch_siren(false)
+	check(usual.glitch > 0.3 and usual.eyes > 1.0, "usually it glitches (%.2f) and the eyes blink (%.2f)" % [usual.glitch, usual.eyes])
+	check(usual.danger > 0.03, "and the red edge pulses (%.3f)" % usual.danger)
+	var calm := await _watch_siren(true)
+	check_near(calm.glitch, 0.0, "no glitches at all")
+	check_near(calm.eyes, 0.0, "the eyes stay lit")
+	check(calm.danger < 0.005, "the red edge doesn't pulse (%.3f)" % calm.danger)
+
+
+func test_less_flashing_stops_the_stagger_flicker() -> void:
+	var boss := IronCantor.new()
+	boss._stagger = 1.0
+	for calm: bool in [false, true]:
+		Settings.reduced_flashing = calm
+		var seen: Dictionary[float, bool] = {}
+		for i in 120:
+			boss._time = i / 60.0
+			seen[boss._stagger_flicker()] = true
+		check_equal(seen.size(), 1 if calm else 2, "steady" if calm else "flickering")
+	Settings.reduced_flashing = false
+	boss.free()

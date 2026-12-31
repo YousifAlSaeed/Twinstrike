@@ -243,7 +243,7 @@ func _draw_gates() -> void:
 		var next_role := _sim.roles.role_at(player, swap.beat)
 		var color := Palette.role(next_role)
 		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
-		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * sin(_time * 22.0))
+		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
 		_strip(0, 4, y + 26.0, y, Color(color, 0.0), Color(color, 0.5 * fade))
 		_strip(0, 4, y, y - 70.0, Color(color, 0.42 * fade), Color(color, 0.0))
 		draw_line(point(-0.12, y), point(4.12, y), Palette.fade(glow, fade), 7.0)
@@ -264,7 +264,7 @@ func _draw_jams() -> void:
 		var y := BED_END
 		while y > far:
 			var fade := _distance_fade(y)
-			var wobble := sin(y * 12.9 + _time * 40.0) * 0.08
+			var wobble := sin(y * 12.9 + Settings.steady(_time, 0.0) * 40.0) * 0.08
 			draw_line(point(lane + 0.12, y), point(lane + 0.88 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.55 * fade), 4.0)
 			draw_line(point(lane + 0.88, y), point(lane + 0.12 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.3 * fade), 3.0)
 			y -= 38.0
@@ -299,7 +299,7 @@ func _draw_note(note: ChartNote) -> void:
 			is_lost = true
 			alpha *= clampf(1.0 - since / 0.25, 0.0, 1.0)
 	if _reveal > 0.0 and note.beat > _beat + 1.0:  # an emergency swap has just thrown these at you
-		alpha *= 1.0 if sin(_time * 70.0 + note.id) > _reveal * 1.6 - 0.8 else 0.25
+		alpha *= Settings.steady(1.0 if sin(_time * 70.0 + note.id) > _reveal * 1.6 - 0.8 else 0.25, 1.0 - 0.6 * _reveal)
 	if alpha <= 0.01:
 		return
 
@@ -326,7 +326,7 @@ func _draw_note_face(note: ChartNote, alpha: float) -> void:
 	var link := _sim.link
 	match note.kind:
 		ChartNote.Kind.HEAVY:
-			NoteArt.heavy(self, link.is_breaker(note), _time, alpha)
+			NoteArt.heavy(self, link.is_breaker(note), Settings.steady(_time, 0.0), alpha)
 		ChartNote.Kind.FINISHER:
 			var is_open := link.is_in_window(note)
 			var is_sealed := not is_open and not _could_still_open(note)
@@ -404,7 +404,7 @@ func _draw_throw_line(catch_note: ChartNote, alpha: float) -> void:
 
 
 func _draw_twin_finisher(y: float, alpha: float) -> void:
-	var glow := Palette.hot(Palette.WINDOW, 1.6 + 0.5 * sin(_time * 16.0))
+	var glow := Palette.hot(Palette.WINDOW, 1.6 + 0.5 * Settings.steady(sin(_time * 16.0), 0.0))
 	_strip(0, 4, y + 30.0, y - 30.0, Color(Palette.WINDOW.darkened(0.4), 0.95 * alpha), Color(Palette.WINDOW.darkened(0.4), 0.95 * alpha))
 	for edge: float in [-30.0, 30.0]:
 		draw_line(point(0, y + edge), point(4, y + edge), Palette.fade(glow, alpha), 6.0)

@@ -146,6 +146,18 @@ func _die(delta: float) -> void:
 
 # --- to be drawn by each boss
 
+## How bright the red eyes are during a siren: they blink about four times a second.
+func _siren_glow() -> float:
+	return Settings.steady(2.6 if sin(_time * 26.0) > 0.0 else 0.5, 1.8)
+
+
+## Eyes that cut out like a loose bulb while the boss is staggered. 1 when it isn't.
+func _stagger_flicker() -> float:
+	if _stagger <= 0.0:
+		return 1.0
+	return Settings.steady(1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15, 0.45)
+
+
 ## Whatever stands still behind it.
 func _draw_behind() -> void:
 	pass
@@ -168,7 +180,7 @@ func _draw() -> void:
 	var sway := Vector2(sin(_beat * PI / 4.0) * 7.0, sin(_beat * PI) * 3.0 + _stagger * 26.0)
 	var tilt := _stagger * 0.07 * sin(_time * 3.0) + sin(_beat * PI / 8.0) * 0.012
 	if _dead_for >= 0.0:
-		sway += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * _dead_for
+		sway += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * _dead_for * Settings.flash_scale()
 	_draw_behind()
 	draw_set_transform(_offset + sway, tilt)
 	_draw_body()

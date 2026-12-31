@@ -84,7 +84,8 @@ func _process(delta: float) -> void:
 		_leave()
 	var beat := _time * BEATS_PER_SECOND
 	_backdrop.set_shader_parameter("beat", beat)
-	_backdrop.set_shader_parameter("pulse", pow(1.0 - fposmod(beat, 1.0), 2.0) * 0.5)
+	_backdrop.set_shader_parameter("pulse", pow(1.0 - fposmod(beat, 1.0), 2.0) * 0.5 * Settings.flash_scale())
+	_backdrop.set_shader_parameter("flash", Settings.flash_scale())
 	_backdrop.set_shader_parameter("energy", 0.5)
 	_backdrop.set_shader_parameter("window_open", 1.0 if _result.won else 0.0)
 	_backdrop.set_shader_parameter("danger", 0.0 if _result.won else 0.7)

@@ -10,6 +10,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 
 | Task | Command |
 |---|---|
+| **Once after cloning** | `godot --headless --path . --import` |
 | Play | `godot --path .` |
 | Refresh imports after adding a file or a `class_name` | `godot --headless --path . --import` |
 | All tests, in parallel, about a minute | `GODOT=/path/to/godot tools/run_tests.sh` |
@@ -17,6 +18,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
+| Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
 
 The snapshot tool plays the level with bots, much faster than real time. Use it after any visual change: it is the quickest way to see the climax of the song.
@@ -99,7 +101,8 @@ Not checked yet:
 - Two people playing it. All of the balance comes from bots.
 - Real gamepads in real hands. The events were simulated.
 - How the music sounds to a person. It was written and mixed by numbers.
-- An exported build, other operating systems, and other graphics cards.
+- A whole fight in an exported build. A Windows export was made, its title runs and every level loads.
+- Other operating systems, other graphics cards, slow computers, and screens with another shape than 16:9.
 
 ## Commits
 

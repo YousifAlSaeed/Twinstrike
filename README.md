@@ -56,6 +56,10 @@ You use a different set of buttons for each role, so a swap means moving your ha
 
 ![A role swap coming down the lanes](docs/images/swap.jpg)
 
+## Give it to a friend
+
+In Godot, open **Project > Export**, choose **Windows Desktop**, and press **Export Project**. The first time, Godot offers to download its export templates.
+
 ## Working on it
 
 - [`docs/DESIGN.md`](docs/DESIGN.md): the pitch and every rule, with numbers

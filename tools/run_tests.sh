@@ -4,6 +4,7 @@
 # Suites: chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes fulllesson fullsong fullsong2 fullsong3 keys pads
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-godot}"
+[ -d .godot/imported ] || "$GODOT" --headless --path . --import >/dev/null 2>&1   # a fresh clone
 suites=("$@")
 [ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes fulllesson fullsong fullsong2 fullsong3 keys pads)
 

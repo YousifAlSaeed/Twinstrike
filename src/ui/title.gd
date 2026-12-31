@@ -49,7 +49,7 @@ const HELP := {
 	&"start_at": "START LATER IN THE SONG TO PRACTISE. THAT GIVES NO RANK AND NO RECORD",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
-	&"side": "THE STRIKER STARTS ON THE LEFT, THE WARDEN ON THE RIGHT. YOU WILL SWAP ANYWAY",
+	&"side": "TRADE PLACES WITH THE CPU. THE SONG SWAPS YOU ANYWAY",
 	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
 	&"sound_delay": "RAISE THIS IF YOU SEE THE BEAT BEFORE YOU HEAR IT. CALIBRATE SETS IT FOR YOU",
@@ -205,7 +205,10 @@ func _on_chosen(id: StringName) -> void:
 		&"calibrate": Session.go_to(Session.CALIBRATE)
 		&"options": _open(Page.OPTIONS)
 		&"back": _go_back()
-		&"quit": get_tree().quit()
+		&"quit":
+			_music.stop()
+			await get_tree().create_timer(0.15).timeout  # lets the sound card finish, or Godot logs an error on the way out
+			get_tree().quit()
 
 
 func _go_back() -> void:

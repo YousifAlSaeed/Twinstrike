@@ -4,7 +4,7 @@ extends Node
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed,
+##   screens=title,lobby,solo,guide,options,display,audio,calibration (the four tabs of the options),calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   part=2                        start at this part of the song, as in practice, counted from 0
@@ -98,10 +98,14 @@ func _take_screen(screen: String) -> void:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
 			node._open(Title.Page.LOBBY, 4)
+		"options", "display", "audio", "calibration":
+			node = (load(Session.TITLE) as PackedScene).instantiate()
+			add_child(node)
+			node._open_tab({ "options": Title.Tab.GAME, "display": Title.Tab.DISPLAY, "audio": Title.Tab.AUDIO, "calibration": Title.Tab.CALIBRATION }[screen])
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "options": Title.Page.OPTIONS }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()

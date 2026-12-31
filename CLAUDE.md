@@ -17,7 +17,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Some of them | `tools/run_tests.sh link judge` |
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
-| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed`. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
+| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,calibration,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio` and `calibration` are the four tabs of the options, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
@@ -88,6 +88,7 @@ The parts of `BattleSim`:
 | Adding a level or a boss | the list in `docs/CHARTING.md`, under "Adding a level" |
 | Buttons in a fight | `control_scheme.gd` |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
+| An option, or its tab | `_option_rows()`, `HELP` and `_on_adjusted()` in `title.gd`, `SAVED` in `settings.gd` |
 | Colours | `palette.gd` |
 | How a hit looks and sounds | `feedback.gd` |
 | What the two computers tell each other | `wire.gd` for the layout, `online.gd` for the rest. Raise `SameGame.PROTOCOL` when a message changes, or when a rule changes that isn't a constant |

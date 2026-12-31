@@ -124,6 +124,99 @@ func test_pages_open_and_go_back() -> void:
 	title.free()
 
 
+func test_every_option_has_one_tab() -> void:
+	var title := _title()
+	var found: Array[StringName] = []
+	for tab: int in Title.Tab.values():
+		title._open_tab(tab)
+		var rows := title._menu._rows
+		check_equal(rows[-1].id, &"back", "%s ends with BACK" % Title.Tab.keys()[tab])
+		for row: Dictionary in rows.slice(0, -1):
+			check(not row.id in found, "%s is there once" % row.id)
+			check(Title.HELP.has(row.id), "%s is explained" % row.id)
+			found.append(row.id)
+	for id: StringName in [&"no_fail", &"note_speed", &"hints", &"fullscreen", &"flashing", &"music", &"sfx", &"calibrate", &"sound_delay", &"press_delay_1", &"press_delay_2"]:
+		check(id in found, "%s can be reached" % id)
+	title.free()
+
+
+func test_tabs_with_keys_and_gamepad() -> void:
+	_use(LEFT, RIGHT)
+	var title := _title()
+	title._on_chosen(&"options")
+	check_equal(title._tab, Title.Tab.GAME, "it opens on the first tab")
+	for step: Array in [
+		[_key(KEY_E), Title.Tab.DISPLAY], [_key(KEY_E), Title.Tab.AUDIO], [_key(KEY_Q), Title.Tab.DISPLAY],
+		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.AUDIO], [_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.CALIBRATION],
+		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.GAME], [_pad_button(JOY_BUTTON_LEFT_SHOULDER), Title.Tab.CALIBRATION],
+	]:
+		await _hold(step[0], 1)
+		check_equal(title._tab, step[1], "%s opens %s" % [step[0].as_text(), Title.Tab.keys()[step[1]]])
+	await _hold(_pad_button(JOY_BUTTON_B), 1)
+	check_equal(title._page, Title.Page.MAIN, "B leaves from any tab")
+	await _hold(_key(KEY_E), 1)
+	check_equal(title._page, Title.Page.MAIN, "and E does nothing on other pages")
+	title.free()
+
+
+func test_tabs_with_the_mouse() -> void:
+	var title := _title()
+	title._on_chosen(&"options")
+	for tab: int in [Title.Tab.AUDIO, Title.Tab.GAME, Title.Tab.CALIBRATION, Title.Tab.DISPLAY]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = title._tab_area(tab).get_center()
+		get_viewport().push_input(click, true)
+		check_equal(title._tab, tab, "a click opens %s" % Title.Tab.keys()[tab])
+	title.free()
+
+
+## Left and right change a value and never the tab. And a value never changes because someone was still holding
+## left or right when the tab changed.
+func test_tabs_and_values_do_not_mix() -> void:
+	var speed := Settings.note_speed
+	var music := Settings.music_volume
+	var title := _title()
+	title._on_chosen(&"options")
+	title._menu.selected = 1
+	await _wait(0.2)
+	Input.action_press("ui_right")
+	await _wait(0.1)
+	check(Settings.note_speed > speed, "right makes the notes faster")
+	check_equal(title._tab, Title.Tab.GAME, "on the same tab")
+	title._open_tab(Title.Tab.AUDIO)
+	await _wait(0.2 + MenuList.REPEAT_DELAY + 0.2)
+	check_near(Settings.music_volume, music, "still holding it leaves the music alone")
+	Input.action_release("ui_right")
+	await _wait(0.05)
+	Input.action_press("ui_left")
+	await _wait(0.1)
+	Input.action_release("ui_left")
+	check(Settings.music_volume < music, "a new press counts")
+	Settings.note_speed = speed
+	Settings.music_volume = music
+	Settings.apply()
+	title.free()
+
+
+func test_calibration_comes_back_to_where_it_was_started() -> void:
+	var title := _title()
+	title._open_tab(Title.Tab.CALIBRATION)
+	title._on_chosen(&"calibrate")
+	check_equal(Session.last_request, Session.CALIBRATE, "it can be started from its tab")
+	title.free()
+	title = _title()
+	check_equal(title._page, Title.Page.OPTIONS, "and then the options are open again")
+	check_equal(title._tab, Title.Tab.CALIBRATION, "with the new values")
+	title._go_back()
+	title._on_chosen(&"calibrate")
+	title.free()
+	title = _title()
+	check_equal(title._page, Title.Page.MAIN, "from the main menu it goes back there")
+	title.free()
+
+
 func test_menus_work_with_a_gamepad() -> void:
 	_use(LEFT, RIGHT)
 	check(InputMap.event_is_action(_pad_button(JOY_BUTTON_A), "ui_accept"), "A picks")

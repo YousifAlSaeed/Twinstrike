@@ -198,7 +198,7 @@ func test_unplugged_gamepad_never_takes_the_partners_keys() -> void:
 # --- settings, records and results
 
 func test_damaged_settings_are_survived() -> void:
-	var path := "user://test_settings.cfg"
+	var path := "user://test_settings_%d.cfg" % OS.get_process_id()
 	var normal := { "note_speed": Settings.note_speed, "cpu_skill": Settings.cpu_skill, "music_volume": Settings.music_volume, "no_fail": Settings.no_fail, "sound_delay_ms": Settings.sound_delay_ms }
 	for text: String in ["", "not a settings file", "[settings]\nnote_speed=\"fast\"\ncpu_skill=99\nmusic_volume=inf\nno_fail=3\nsound_delay_ms=-9999.0\n", "[settings]\nnote_speed=9e99\ncpu_skill=-4\nmusic_volume=nan\n"]:
 		var file := FileAccess.open(path, FileAccess.WRITE)

@@ -32,7 +32,7 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	OS.low_processor_usage_mode_sleep_usec = 1  # without a window Godot naps 7 ms after every frame
 	Session.is_pinned = true
-	Records.path = "user://test_records.cfg"
+	Records.path = "user://test_records_%d.cfg" % OS.get_process_id()  # suites and other copies of the project run at the same time
 	Session.song_path = Session.SONGS[1]  # a real fight, not the lesson
 	var wanted := OS.get_cmdline_user_args()
 	var failed := 0

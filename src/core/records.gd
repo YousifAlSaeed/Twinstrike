@@ -2,6 +2,13 @@ class_name Records
 extends RefCounted
 ## The best result on every level, saved to user://records.cfg. Playing with the CPU has its own record,
 ## because an Ace at your side makes a good rank easier to get.
+##
+## Every save writes a second copy first. If the game or the computer stops in the middle of a save, one of
+## the two is still whole. Deleting records.cfg starts over: the copy is only used for a file that is damaged.
+
+const SECTION := "best"
+const COPY := ".backup"
+const DAMAGED := ".damaged"       ## a file that couldn't be read is kept under this name, never thrown away
 
 static var path: String = "user://records.cfg"     ## the tests and the snapshot tool use another file
 
@@ -12,10 +19,7 @@ static func key_for(level: String, with_cpu: bool) -> String:
 
 ## { "rank": "A", "value": 0.91, "link_score": 0.94 }, or empty if this level was never beaten.
 static func best(level: String, with_cpu: bool) -> Dictionary:
-	var file := ConfigFile.new()
-	if file.load(path) != OK:
-		return {}
-	var found: Variant = file.get_value("best", key_for(level, with_cpu), {})
+	var found: Variant = _load().get_value(SECTION, key_for(level, with_cpu), {})
 	if found is Dictionary and found.get("rank") is String and found.get("value") is float and found.get("link_score") is float:
 		return found
 	return {}
@@ -28,7 +32,26 @@ static func submit(level: String, with_cpu: bool, result: Dictionary) -> bool:
 		return false
 	if result.value <= best(level, with_cpu).get("value", -1.0):
 		return false
+	var file := _load()
+	if FileAccess.file_exists(path) and not _is_whole(path):
+		DirAccess.copy_absolute(path, path + DAMAGED)
+	file.set_value(SECTION, key_for(level, with_cpu), { "rank": result.rank, "value": result.value, "link_score": result.link_score })
+	return file.save(path + COPY) == OK and file.save(path) == OK
+
+
+## All records there are. From a damaged file with no good copy, whatever can still be read.
+static func _load() -> ConfigFile:
 	var file := ConfigFile.new()
-	file.load(path)
-	file.set_value("best", key_for(level, with_cpu), { "rank": result.rank, "value": result.value, "link_score": result.link_score })
-	return file.save(path) == OK
+	if not FileAccess.file_exists(path):
+		return file
+	if not _is_whole(path) and _is_whole(path + COPY):
+		file.load(path + COPY)
+	else:
+		file.load(path)
+	return file
+
+
+## A save that was cut short can leave an empty file, and Godot reads that without complaint.
+static func _is_whole(from: String) -> bool:
+	var file := ConfigFile.new()
+	return FileAccess.file_exists(from) and file.load(from) == OK and file.has_section(SECTION)

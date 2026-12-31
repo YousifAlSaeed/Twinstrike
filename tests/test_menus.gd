@@ -231,7 +231,7 @@ func _result(value: float, won: bool = true) -> Dictionary:
 
 func test_records_keep_the_best_win() -> void:
 	check(Records.path != "user://records.cfg", "the tests leave the player's own records alone")
-	DirAccess.remove_absolute(Records.path)
+	_forget_records()
 	check(Records.best("test_level", false).is_empty(), "nothing yet")
 	check(not Records.submit("test_level", false, _result(0.9, false)), "a loss is no record")
 	check(Records.submit("test_level", false, _result(0.8)), "a win is")
@@ -245,7 +245,56 @@ func test_records_keep_the_best_win() -> void:
 	for player: Dictionary in only_cpus.players:
 		player.is_cpu = true
 	check(not Records.submit("test_level", false, only_cpus), "and neither do two CPUs")
+	_forget_records()
+
+
+func _write(to: String, text: String) -> void:
+	var file := FileAccess.open(to, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _forget_records() -> void:
+	for ending: String in ["", Records.COPY, Records.DAMAGED]:
+		DirAccess.remove_absolute(Records.path + ending)
+
+
+func test_a_damaged_file_does_not_cost_the_records() -> void:
+	Engine.print_error_messages = false  # Godot complains about the damage, and the test script counts that as a failure
+	for damage: String in ["", "[best]\n\nlevel_a={\n\"rank\": \"S\", \"val", "not a records file"]:
+		_forget_records()
+		Records.submit("level_a", false, _result(0.9))
+		Records.submit("level_b", false, _result(0.8))
+		_write(Records.path, damage)
+		check_near(Records.best("level_a", false).get("value", 0.0), 0.9, "the copy steps in for '%s'" % damage.left(8))
+		check(not Records.submit("level_a", false, _result(0.5)), "a worse result still isn't a record")
+		check(Records.submit("level_c", false, _result(0.7)), "and a new one can be saved")
+		check_near(Records.best("level_b", false).get("value", 0.0), 0.8, "without losing the others")
+		check(Records._is_whole(Records.path), "the file is whole again")
+		check_equal(FileAccess.get_file_as_string(Records.path + Records.DAMAGED), damage, "the damaged one is kept")
+	_forget_records()
+	Engine.print_error_messages = true
+
+
+func test_without_a_copy_the_readable_part_is_kept() -> void:
+	_forget_records()
+	Engine.print_error_messages = false
+	Records.submit("level_a", false, _result(0.9))
+	_write(Records.path, FileAccess.get_file_as_string(Records.path) + "\nlevel_b={ \"rank")
+	DirAccess.remove_absolute(Records.path + Records.COPY)  # as with records from before there were copies
+	check_near(Records.best("level_a", false).get("value", 0.0), 0.9, "what comes before the damage counts")
+	Records.submit("level_c", false, _result(0.7))
+	check_near(Records.best("level_a", false).get("value", 0.0), 0.9, "also after the next win")
+	_forget_records()
+	Engine.print_error_messages = true
+
+
+func test_deleting_the_records_starts_over() -> void:
+	_forget_records()
+	Records.submit("level_a", false, _result(0.9))
 	DirAccess.remove_absolute(Records.path)
+	check(Records.best("level_a", false).is_empty(), "the copy doesn't bring them back")
+	_forget_records()
 
 
 func test_results_fix_each_players_timing_once() -> void:
@@ -266,7 +315,7 @@ func test_results_fix_each_players_timing_once() -> void:
 	Settings.press_delay_p1_ms = 0.0
 	Settings.press_delay_p2_ms = 0.0
 	results.free()
-	DirAccess.remove_absolute(Records.path)
+	_forget_records()
 
 
 func test_one_press_says_nothing_about_timing() -> void:
@@ -278,7 +327,7 @@ func test_one_press_says_nothing_about_timing() -> void:
 	add_child(results)
 	check_equal(results._rows().size(), 2, "no offer to fix it")
 	results.free()
-	DirAccess.remove_absolute(Records.path)
+	_forget_records()
 
 
 func test_a_win_cannot_be_thrown_away() -> void:

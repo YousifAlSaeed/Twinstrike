@@ -7,6 +7,7 @@ const PATIENCE := 100.0
 ## a song up to 0.093 s late, also after a pause, and then runs a little slow, a different little in each game.
 ## With real sound cards they were 0.02 s apart at most.
 const SAME_MOMENT := 0.3
+const STUTTER := 0.2             ## seconds that the sound gets stuck in online_game.gd
 
 var line: BadLine
 var logs: Array[String] = []
@@ -54,12 +55,12 @@ func _run(host_options: Array, guest_options: Array, both: Array, during: Callab
 	return told
 
 
-## How far apart the two songs were, in seconds: the worst moment between two pauses, from this song time on.
-func _apart(told: Array, from: float = 0.0) -> float:
+## How far apart the two songs were, in seconds: the worst moment between two pauses, in this part of the song.
+func _apart(told: Array, from: float = 0.0, until: float = INF) -> float:
 	var worst := 0.0
 	for one: Array in told[0].samples:
 		for other: Array in told[1].samples:
-			if one[1] >= from and one[2] == other[2] and absf(one[0] - other[0]) < 0.3:
+			if one[1] >= from and one[1] < until and one[2] == other[2] and absf(one[0] - other[0]) < 0.3:
 				worst = maxf(worst, absf((one[1] - one[0]) - (other[1] - other[0])))
 	return worst
 
@@ -93,6 +94,8 @@ func test_a_fight_to_the_results() -> void:
 		check(told[0].pauses == 1 and told[1].pauses == 1, "one pause stopped both games (%d and %d)" % [told[0].pauses, told[1].pauses])
 		var apart := _apart(told)
 		print("    the songs were at most %.0f ms apart, and the truth %.0f ms behind" % [apart * 1000.0, maxf(told[0].worst_lag, told[1].worst_lag) * 1000.0])
-		check(apart < SAME_MOMENT, "both heard the same song at the same moment (%.3f s apart)" % apart)
+		var before := _apart(told, 0.0, 312.0 * 60.0 / 175.0)
+		check(before < SAME_MOMENT, "both heard the same song at the same moment (%.3f s apart)" % before)
+		check(apart < SAME_MOMENT + STUTTER, "the stutter puts them no further apart than it lasts (%.3f s)" % apart)
 		var later := _apart(told, 365.0 * 60.0 / 175.0)
 		check(later < 0.1, "and got back together after the stutter (%.3f s apart)" % later)

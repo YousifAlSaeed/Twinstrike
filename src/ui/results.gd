@@ -1,9 +1,11 @@
+class_name ResultsScreen
 extends Node2D
 ## What the pair did well and what to work on. The middle belongs to both of them, the sides to each player.
 
 const CARD := Vector2(470, 620)
 const CARD_AT: Array[Vector2] = [Vector2(60, 230), Vector2(1390, 230)]
 const NOTICEABLE_MS := 8.0        ## average timing errors smaller than this aren't worth mentioning
+const ENOUGH_HITS := 20              ## it takes this many to say something about someone's timing
 const BEATS_PER_SECOND := 1.05    ## how fast the background breathes
 
 const PARTS := [
@@ -41,8 +43,13 @@ func _rows() -> Array:
 	return rows
 
 
+## A handful of presses says nothing about someone's timing.
+func _has_played(player: Dictionary) -> bool:
+	return player.counts[Judgement.PERFECT] + player.counts[Judgement.GREAT] + player.counts[Judgement.GOOD] >= ENOUGH_HITS
+
+
 func _is_off(player: Dictionary) -> bool:
-	return not player.is_cpu and absf(player.error_ms) >= NOTICEABLE_MS
+	return not player.is_cpu and _has_played(player) and absf(player.error_ms) >= NOTICEABLE_MS
 
 
 ## Everybody has their own press delay, so each player's average error can be taken out of theirs.
@@ -58,7 +65,9 @@ func _on_chosen(id: StringName) -> void:
 			for i in 2:
 				var player: Dictionary = _result.players[i]
 				if _is_off(player):
-					Settings.nudge("press_delay_p%d_ms" % (i + 1), roundf(player.error_ms))
+					# Whoever plays alone may sit on either side next time, so both sides learn it.
+					for side: int in [0, 1] if _result.players[1 - i].is_cpu else [i]:
+						Settings.nudge("press_delay_p%d_ms" % (side + 1), roundf(player.error_ms))
 					player.error_ms = 0.0  # it's in the settings now, so it can't be added twice
 			Settings.commit()
 			_menu.open(_rows())
@@ -133,19 +142,23 @@ func _draw_player(i: int) -> void:
 	VectorFont.draw(self, "CPU" if p.is_cpu else "PLAYER %d" % (i + 1), Vector2(area.get_center().x, top + 46), 32.0, Palette.TEXT)
 	VectorFont.draw(self, str(p.score), Vector2(area.get_center().x, top + 106), 44.0, Palette.hot(Palette.TEXT, 1.2))
 
+	var had_notes: Array = p.get("had_notes", [true, true])
 	for role in 2:
 		var value: float = p.striker if role == Role.STRIKER else p.warden
 		var y := top + 178.0 + role * 62.0
+		if not had_notes[role]:   # in practice someone may never have had this role
+			UiArt.line(self, "AS %s" % Role.title(role), "-", left, right, y, 18.0, Palette.DIM)
+			continue
 		UiArt.line(self, "AS %s" % Role.title(role), "%.1f%%" % (value * 100.0), left, right, y, 18.0, Palette.role(role))
 		UiArt.meter(self, Rect2(left, y + 17.0, right - left, 9.0), value * clampf(_time * 1.6, 0.0, 1.0), Palette.role(role))
-	UiArt.line(self, "MASTERY OF BOTH", "%d%%" % roundi(p.mastery * 100.0), left, right, top + 306, 20.0)
+	UiArt.line(self, "MASTERY OF BOTH", "%d%%" % roundi(p.mastery * 100.0) if had_notes[0] and had_notes[1] else "-", left, right, top + 306, 20.0)
 
 	for judgement in 4:
 		UiArt.line(self, Judgement.TITLES[judgement], str(p.counts[judgement]), left, right, top + 362 + judgement * 34, 17.0, Palette.JUDGEMENTS[judgement])
 	UiArt.line(self, "BEST COMBO", str(p.best_combo), left, right, top + 512, 17.0)
 
-	var timing := "RIGHT ON THE BEAT"
-	if absf(p.error_ms) >= NOTICEABLE_MS:
+	var timing := "RIGHT ON THE BEAT" if _has_played(p) else ""
+	if _has_played(p) and absf(p.error_ms) >= NOTICEABLE_MS:
 		timing = "USUALLY %d MS %s" % [absi(roundi(p.error_ms)), "LATE" if p.error_ms > 0.0 else "EARLY"]
 	if p.is_cpu:
 		timing = "%s PARTNER" % _result.cpu if not _result.cpu.is_empty() else "CPU"

@@ -94,3 +94,5 @@ script = ExtResource("battle_menu")
 
 [node name="List" type="Node2D" parent="MenuLayer/BattleMenu"]
 script = ExtResource("menu_list")
+width = 720.0
+

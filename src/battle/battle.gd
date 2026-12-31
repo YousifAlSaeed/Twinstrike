@@ -116,9 +116,10 @@ func _notification(what: int) -> void:
 		_pause()
 
 
-## While the fight runs, and also while the 3-2-1 after a pause counts down.
+## While the fight runs, and also while the 3-2-1 after a pause counts down. Not once the boss is beaten:
+## leaving from the pause menu would throw the win away.
 func _can_pause() -> bool:
-	return (state == State.PLAYING and clock.is_running) or (state == State.PAUSED and not menu.visible)
+	return (state == State.PLAYING and clock.is_running and not sim.link.is_boss_dead) or (state == State.PAUSED and not menu.visible)
 
 
 # --- input
@@ -220,7 +221,7 @@ func _on_severed() -> void:
 	music.stop()
 	var worst: String = _hurt_by.keys().reduce(func(a: String, b: String) -> String: return a if _hurt_by[a] >= _hurt_by[b] else b)
 	var reached := chart.phase_index_at(sim.beat)
-	menu.show_severed(clampf(sim.beat / chart.total_beats, 0.0, 1.0), ADVICE[worst], chart.phases[reached].name if reached > Session.start_phase else "")
+	menu.show_severed(clampf(sim.beat / chart.total_beats, 0.0, 1.0), ADVICE[worst], chart.phases[reached].name if reached > Session.start_phase and chart.has_notes_before(reached) else "")
 
 
 ## Once more from the part of the song where they lost.
@@ -266,9 +267,10 @@ func _summary() -> Dictionary:
 			"mastery": score.mastery(p),
 			"error_ms": score.average_error_ms(p),
 			"is_cpu": inputs[p].scheme.is_cpu(),
+			"had_notes": [s.possible[Role.STRIKER] > 0, s.possible[Role.WARDEN] > 0],
 		})
 	return {
-		"is_practice": Session.start_phase > 0,
+		"is_practice": chart.is_practice,
 		"id": chart.id,
 		"title": chart.title,
 		"boss": chart.boss_name,
@@ -281,5 +283,5 @@ func _summary() -> Dictionary:
 		"best_link_combo": score.best_link_combo,
 		"overkill": sim.link.overkill,
 		"players": players,
-		"no_fail": Settings.no_fail,
+		"no_fail": Settings.no_fail and not chart.is_lesson,  # nobody can lose the lesson anyway
 	}

@@ -37,6 +37,7 @@ var bpm: float = 120.0
 var beats_per_bar: int = 4
 var total_beats: float = 0.0
 var start_beat: float = 0.0               ## where the song comes in: later than 0 only for practice
+var is_practice: bool = false             ## started so late that notes were left out
 var boss_hp: float = 1000.0
 var is_lesson: bool = false              ## teaches the game: it can't be lost, and its hints are always shown
 var hall: int = 0                         ## which room the fight is in: a number from HALLS
@@ -77,6 +78,9 @@ static func peek(path: String) -> Dictionary:
 		"music": data.get("stems", {}).get("backing", ""),
 		"hall": maxi(0, HALLS.find(data.get("hall", HALLS[0]))), "beats_per_bar": int(data.get("beats_per_bar", 4)),
 		"phases": data.get("phases", []).map(func(phase: Dictionary) -> String: return phase.get("name", "")),
+		"swaps_before": data.get("phases", []).map(func(phase: Dictionary) -> int:   # per phase, counting one that lands on its first beat
+			return data.get("swaps", []).filter(func(swap: Dictionary) -> bool:
+				return swap.bar < phase.bar or (swap.bar == phase.bar and swap.get("beat", 1) <= 1)).size()),
 	}
 
 
@@ -93,14 +97,23 @@ func start_at_phase(index: int) -> void:
 	start_beat = maxf(0.0, phases[index].beat - PRACTICE_LEAD_IN)
 	var strikes := func(sum: int, note: ChartNote) -> int: return sum + int(note.role == Role.STRIKER)
 	var before: int = notes.reduce(strikes, 0)
+	is_practice = has_notes_before(index)
 	notes.assign(notes.filter(func(note: ChartNote) -> bool:
 		return note.beat >= first and (note.linked == null or note.linked.beat >= first)))
+	# A Finisher is no use when the Parry that opens its Window was left out.
+	notes.assign(notes.filter(func(note: ChartNote) -> bool:
+		return note.kind != ChartNote.Kind.FINISHER or notes.any(func(n: ChartNote) -> bool:
+			return n.kind == ChartNote.Kind.PARRY and n.beat <= note.beat and n.beat + n.length > note.beat)))
 	var share: float = float(notes.reduce(strikes, 0)) / maxi(1, before)
 	boss_hp *= share * lerpf(0.7, 1.0, share)  # a little less than fair, because the Charge starts out empty
 	for swap in swaps:
 		if swap.beat <= start_beat + SAME_BEAT:
 			swap.warned = true
 			swap.done = true
+
+
+func has_notes_before(phase: int) -> bool:
+	return notes.any(func(note: ChartNote) -> bool: return note.beat < phases[phase].beat - SAME_BEAT)
 
 
 func phase_index_at(beat: float) -> int:

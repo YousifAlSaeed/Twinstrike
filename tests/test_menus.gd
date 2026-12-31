@@ -252,6 +252,8 @@ func test_results_fix_each_players_timing_once() -> void:
 	var result := _result(0.8)
 	result.players[0].error_ms = 21.0
 	result.players[1].error_ms = -13.0
+	for player: Dictionary in result.players:
+		player.counts = [ResultsScreen.ENOUGH_HITS, 0, 0, 0]
 	Session.result = result
 	var results: Node2D = (load(Session.RESULTS) as PackedScene).instantiate()
 	add_child(results)
@@ -265,6 +267,49 @@ func test_results_fix_each_players_timing_once() -> void:
 	Settings.press_delay_p2_ms = 0.0
 	results.free()
 	DirAccess.remove_absolute(Records.path)
+
+
+func test_one_press_says_nothing_about_timing() -> void:
+	var result := _result(0.8)
+	result.players[1].error_ms = 150.0
+	result.players[1].counts = [0, 0, 1, 90]
+	Session.result = result
+	var results: Node2D = (load(Session.RESULTS) as PackedScene).instantiate()
+	add_child(results)
+	check_equal(results._rows().size(), 2, "no offer to fix it")
+	results.free()
+	DirAccess.remove_absolute(Records.path)
+
+
+func test_a_win_cannot_be_thrown_away() -> void:
+	_use(CPU, CPU)
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	await SceneDriver.drive(self, battle, 0.05)
+	check(battle._can_pause(), "a fight can be paused")
+	battle.sim.link.is_boss_dead = true
+	check(not battle._can_pause(), "but not once the boss is beaten, because LEAVE would skip the results")
+	battle.free()
+
+
+## For every part of every level: does the lobby name the role that really comes first?
+func test_the_lobby_knows_who_starts() -> void:
+	_use(LEFT, CPU)
+	var title := _title()
+	for level in Session.SONGS.size():
+		title._choose_level(level)
+		for part in title._levels[level].phases.size():
+			var chart := Chart.load_from(Session.SONGS[level])
+			var is_whole: bool = part == 0 or not chart.has_notes_before(part)
+			chart.start_at_phase(part)
+			Session.start_phase = part
+			var turns := chart.swaps.filter(func(swap: RoleSwap) -> bool: return swap.beat <= chart.notes[0].beat).size()
+			check_equal(title._first_role(0), turns % 2, "%s from %s" % [chart.boss_name, title._levels[level].phases[part]])
+			check_equal(chart.is_practice, not is_whole, "it is only practice if notes are left out")
+	title.free()
+	Session.start_phase = 0
+	Session.song_path = Session.SONGS[1]
 
 
 ## The press delay really moves the judgement, and by the right amount.

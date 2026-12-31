@@ -215,7 +215,7 @@ func _count(note: ChartNote, judgement: int) -> void:
 
 func _follows_swap(beat: float) -> bool:
 	for swap in _roles.swaps:
-		if beat >= swap.beat - 0.01 and beat < swap.beat + SWAP_WATCH:
+		if beat >= swap.beat - 0.01 and beat < swap.beat + SWAP_WATCH + 0.01:
 			return true
 	return false
 

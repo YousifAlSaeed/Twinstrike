@@ -46,7 +46,7 @@ const HELP := {
 	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
 	&"quit": "SEE YOU NEXT TIME",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
-	&"start_at": "PRACTISE ONE PART OF THE SONG. ONLY A FIGHT FROM THE BEGINNING COUNTS",
+	&"start_at": "START LATER IN THE SONG TO PRACTISE. THAT GIVES NO RANK AND NO RECORD",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"side": "THE STRIKER STARTS ON THE LEFT, THE WARDEN ON THE RIGHT. YOU WILL SWAP ANYWAY",
@@ -67,6 +67,7 @@ var _time: float = 0.0
 var _beat: float = 0.0
 var _device: int = KEYBOARD          ## what was used last
 var _levels: Array[Dictionary] = []  ## see Chart.peek()
+var _best: Dictionary = {}          ## the record of the chosen level, empty if there is none
 var _level: int = 0
 
 @onready var _menu: MenuList = $Menu
@@ -108,6 +109,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 				[&"quit", "QUIT"],
 			], 0.15, start_at)
 		Page.LOBBY:
+			_best = Records.best(_levels[_level].id, Session.is_solo())
 			var rows := [
 				[&"start", "HOLD TO START"],
 				[&"level", "LEVEL", func() -> String: return _levels[_level].boss],
@@ -116,7 +118,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 			if Session.is_solo():
 				var me := 1 if Session.schemes[0].is_cpu() else 0
 				rows.append([&"player_%d" % (me + 1), "YOU PLAY ON", func() -> String: return Session.schemes[me].title()])
-				rows.append([&"side", "YOU START AS", func() -> String: return Role.title(me)])
+				rows.append([&"side", "YOU START AS", func() -> String: return Role.title(_first_role(me))])
 				rows.append([&"skill", "CPU PARTNER", func() -> String: return BotPlayer.SKILLS[Settings.cpu_skill].title])
 			else:
 				for player in 2:
@@ -242,6 +244,7 @@ func _choose_level(index: int) -> void:
 	_level = index
 	Session.song_path = Session.SONGS[index]
 	Session.start_phase = 0
+	_best = Records.best(_levels[_level].id, Session.is_solo())
 	_play_music()
 
 
@@ -297,7 +300,7 @@ func _draw_level(area: Rect2) -> void:
 		var at := Vector2(middle + 134.0 + i * 24.0, top + 172)
 		var pip := PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0), at + Vector2(0, 9), at + Vector2(-9, 0)])
 		draw_colored_polygon(pip, Palette.hot(Palette.STRIKER, 1.3) if i < level.difficulty else Color(Palette.STEEL, 0.9))
-	var best := Records.best(level.id, Session.is_solo())
+	var best := _best
 	var with := " WITH THE CPU" if Session.is_solo() else ""
 	if best.is_empty():
 		VectorFont.draw(self, "LEARN BOTH ROLES HERE. YOU CAN'T LOSE" if _levels[_level].is_lesson else "NOT BEATEN YET" + with, Vector2(middle, top + 220), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
@@ -342,6 +345,11 @@ func _draw_card(player: int) -> void:
 	VectorFont.draw(self, "TRY YOUR BUTTONS NOW", Vector2(middle, area.position.y + 398), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 
 
+## Player 1 starts the song as the Striker, and every swap before the chosen part turns that around.
+func _first_role(player: int) -> int:
+	return player ^ (int(_levels[_level].swaps_before[Session.start_phase]) & 1)
+
+
 func _draw_cpu_card(middle: float, top: float, player: int) -> void:
 	VectorFont.draw(self, "CPU PARTNER", Vector2(middle, top + 48), 34.0, Palette.TEXT)
 	VectorFont.draw(self, BotPlayer.SKILLS[Settings.cpu_skill].title, Vector2(middle, top + 98), 26.0, Palette.hot(Palette.RESONANCE, 1.3))
@@ -350,7 +358,7 @@ func _draw_cpu_card(middle: float, top: float, player: int) -> void:
 	for lane in 4:
 		var beat := floori(_beat) % int(_levels[_level].beats_per_bar)
 		UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, top + 206), player, "", lane == beat and _pulse() > 0.35)
-	var lines := ["STARTS AS THE %s" % Role.title(player), "AND SWAPS ROLES WHEN YOU DO.", "WANT TO SWAP EARLY? PRESS LINK,", "IT ALWAYS AGREES"]
+	var lines := ["STARTS AS THE %s" % Role.title(_first_role(player)), "AND SWAPS ROLES WHEN YOU DO.", "WANT TO SWAP EARLY? PRESS LINK,", "IT ALWAYS AGREES"]
 	for i in lines.size():
 		VectorFont.draw(self, lines[i], Vector2(middle, top + 284 + i * 36), 16.0, Palette.TEXT if i == 0 else Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 

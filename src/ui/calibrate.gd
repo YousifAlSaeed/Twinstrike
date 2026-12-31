@@ -121,6 +121,7 @@ func _on_chosen(id: StringName) -> void:
 			Settings.sound_delay_ms = 0.0
 			Settings.press_delay_p1_ms = 0.0
 			Settings.press_delay_p2_ms = 0.0
+			Settings.calibrated_on = ""
 			Settings.commit()
 			_show_intro()
 		&"intro": _show_intro()

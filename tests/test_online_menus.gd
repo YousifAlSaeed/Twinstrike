@@ -76,6 +76,11 @@ func test_typing_an_address() -> void:
 		title._type(_letter(letter))
 	check_equal(title._address, "my-pc.7", "nothing else can")
 	check_equal(title._page, Title.Page.JOIN, "typing does nothing else in the menu")
+	title._menu.selected = 1
+	title._set_address("")
+	check_equal(title._menu.selected_id(), &"paste", "after pasting nothing one can try again")
+	title._set_address(" 100.64.1.2\n")
+	check_equal([title._address, title._menu.selected_id()], ["100.64.1.2", &"call"], "after pasting an address Enter joins")
 	await _tap(KEY_ESCAPE)
 	check_equal(title._page, Title.Page.ONLINE, "Escape goes back")
 	Settings.last_host = ""

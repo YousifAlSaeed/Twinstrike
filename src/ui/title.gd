@@ -248,7 +248,7 @@ func _on_chosen(id: StringName) -> void:
 		&"join":
 			_address = Online.clean(Settings.last_host)
 			_open(Page.JOIN)
-		&"paste": _address = Online.clean(DisplayServer.clipboard_get())
+		&"paste": _set_address(DisplayServer.clipboard_get())
 		&"call":
 			if not _address.is_empty():
 				Settings.last_host = _address
@@ -339,11 +339,18 @@ func _take_hosts_level() -> void:
 ## The keyboard writes into the address. A gamepad can only pick the one that was used last time.
 func _type(key: InputEventKey) -> void:
 	if key.keycode == KEY_BACKSPACE:
-		_address = "" if key.ctrl_pressed else _address.left(-1)
+		_set_address("" if key.ctrl_pressed else _address.left(-1))
 	elif key.keycode == KEY_V and key.is_command_or_control_pressed():
-		_address = Online.clean(DisplayServer.clipboard_get())
+		_set_address(DisplayServer.clipboard_get())
 	elif key.unicode > 32:
-		_address = Online.clean(_address + String.chr(key.unicode))
+		_set_address(_address + String.chr(key.unicode))
+
+
+## Whatever row was chosen before, Enter joins now, as it says at the bottom of the page.
+func _set_address(text: String) -> void:
+	_address = Online.clean(text)
+	if not _address.is_empty():
+		_menu.selected = 0
 
 
 func _choose_level(index: int) -> void:

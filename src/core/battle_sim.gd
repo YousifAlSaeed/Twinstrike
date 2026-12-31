@@ -1,0 +1,85 @@
+class_name BattleSim
+extends Node
+## The whole fight with no graphics, no audio and no clock of its own.
+##
+## battle.gd calls step() with the song time every frame. The tests call it from a loop and play
+## the full level in under a second. If a rule can be decided without looking at pixels, it
+## belongs in here or in one of the five parts below.
+
+signal button_pressed(player: int, role: int, lane: int)
+signal button_released(player: int, role: int, lane: int)
+signal tactical_swap_agreed(swap: RoleSwap)
+
+var chart: Chart
+var time: float = 0.0
+var beat: float = 0.0
+var bots: Array[BotPlayer] = []
+
+var roles := RoleManager.new()
+var spawner := NoteSpawner.new()
+var judge := Judge.new()
+var link := LinkSystem.new()
+var score := ScoreKeeper.new()
+
+
+func _init() -> void:
+	roles.name = "RoleManager"
+	spawner.name = "NoteSpawner"
+	judge.name = "Judge"
+	link.name = "LinkSystem"
+	score.name = "ScoreKeeper"
+	for part: Node in [roles, spawner, judge, link, score]:
+		add_child(part)
+
+
+func setup(with_chart: Chart, no_fail: bool = false) -> void:
+	chart = with_chart
+	roles.setup(chart)
+	spawner.setup(chart)
+	judge.setup(chart, spawner, roles, link)
+	# Score listens first: a Finisher closes its own Window, and its points should still get the multiplier.
+	score.setup(chart, judge, roles, link)
+	link.no_fail = no_fail
+	link.setup(chart, judge, spawner, roles)
+
+
+func add_bot(player: int, jitter: float, miss_chance: float, seed_value: int = 1) -> BotPlayer:
+	var bot := BotPlayer.new()
+	bot.name = "Bot%d" % (player + 1)
+	bot.setup(self, player, jitter, miss_chance, seed_value)
+	bots.append(bot)
+	add_child(bot)
+	return bot
+
+
+func step(now: float) -> void:
+	time = now
+	beat = now / chart.sec_per_beat
+	spawner.update(beat)
+	roles.update(beat)
+	for bot in bots:
+		bot.update(now)
+	judge.update(now)
+	link.update(beat)
+
+
+func press(player: int, role: int, lane: int, at: float) -> void:
+	button_pressed.emit(player, role, lane)
+	judge.press(player, role, lane, at)
+
+
+func release(player: int, role: int, lane: int, at: float) -> void:
+	button_released.emit(player, role, lane)
+	judge.release(player, role, lane, at)
+
+
+func press_link(player: int, at: float) -> void:
+	var swap := roles.press_link(player, at / chart.sec_per_beat)
+	if swap != null:
+		link.on_tactical_swap(swap)
+		score.tactical_swaps += 1
+		tactical_swap_agreed.emit(swap)
+
+
+func is_over() -> bool:
+	return link.is_severed or beat >= chart.total_beats

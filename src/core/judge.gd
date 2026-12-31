@@ -1,0 +1,124 @@
+class_name Judge
+extends Node
+## Matches button presses to notes and decides Perfect, Great, Good or Miss.
+## It knows nothing about damage or score: it only announces what happened.
+
+signal note_hit(note: ChartNote)
+signal note_missed(note: ChartNote)
+signal note_voided(note: ChartNote)              ## taken off the table, nobody's fault
+signal hold_ticked(note: ChartNote)              ## every half beat while a hold is held
+signal hold_finished(note: ChartNote)
+signal hold_dropped(note: ChartNote)             ## the player let go too early
+signal pressed_nothing(player: int, role: int, lane: int)
+signal wrong_stance(player: int)                 ## used the other role's buttons
+
+const TICK := 0.5                                ## beats between hold ticks
+const RELEASE_SLACK := 0.3                       ## beats before the end where letting go is fine
+const FINISHER_LENIENCY := 1.5                   ## the very last note of a fight is a big moment, not a trap
+const STANCE_GRACE := 1.5                        ## beats after a swap before the wrong buttons are pointed out
+
+var _spawner: NoteSpawner
+var _roles: RoleManager
+var _link: LinkSystem
+var _sec_per_beat: float = 0.5
+var _time: float = 0.0
+
+
+func setup(chart: Chart, spawner: NoteSpawner, roles: RoleManager, link: LinkSystem) -> void:
+	_sec_per_beat = chart.sec_per_beat
+	_spawner = spawner
+	_roles = roles
+	_link = link
+
+
+## Seconds either side of the beat in which this note can still be hit.
+func reach(note: ChartNote) -> float:
+	return Judgement.WINDOWS[Judgement.GOOD] * leniency(note)
+
+
+func leniency(note: ChartNote) -> float:
+	if note.kind == ChartNote.Kind.TWIN_FINISHER:
+		return FINISHER_LENIENCY
+	return _link.leniency_for(note)
+
+
+func press(player: int, role: int, lane: int, time: float) -> void:
+	var note := _find_target(player, role, lane, time)
+	if note == null:
+		var beat := time / _sec_per_beat
+		if _roles.role_at(player, beat) != role and _roles.role_at(player, beat - STANCE_GRACE) != role:
+			wrong_stance.emit(player)
+		else:
+			pressed_nothing.emit(player, role, lane)
+		return
+	note.player = player
+	note.error = time - note.time
+	note.judgement = Judgement.from_error(note.error, leniency(note))
+	note.judged_at = time
+	if note.is_hold():
+		note.state = ChartNote.State.HOLDING
+		note.next_tick = note.beat + TICK
+	else:
+		note.state = ChartNote.State.DONE
+	note_hit.emit(note)
+
+
+func release(player: int, role: int, lane: int, time: float) -> void:
+	for note in _spawner.live:
+		if note.state == ChartNote.State.HOLDING and note.player == player and note.role == role and note.lane == lane:
+			if time / _sec_per_beat >= note.end_beat() - RELEASE_SLACK:
+				_finish_hold(note)
+			else:
+				note.state = ChartNote.State.MISSED
+				note.judged_at = time
+				hold_dropped.emit(note)
+			return
+
+
+## Takes a note out of play without blaming anyone.
+func void_note(note: ChartNote) -> void:
+	if not note.is_settled():
+		note.state = ChartNote.State.VOID
+		note.judged_at = _time
+		note_voided.emit(note)
+
+
+func update(time: float) -> void:
+	_time = time
+	var beat := time / _sec_per_beat
+	# Handlers can void other notes while we loop, so work on a copy.
+	for note: ChartNote in _spawner.live.duplicate():
+		if note.state == ChartNote.State.PENDING:
+			if note.jammed:
+				if time >= note.time:
+					void_note(note)
+			elif time > note.time + reach(note):
+				note.state = ChartNote.State.MISSED
+				note.player = _roles.player_for(note.role, note.beat)
+				note.judgement = Judgement.MISS
+				note.judged_at = time
+				note_missed.emit(note)
+		elif note.state == ChartNote.State.HOLDING:
+			while note.state == ChartNote.State.HOLDING and note.next_tick <= beat and note.next_tick <= note.end_beat():
+				note.next_tick += TICK
+				hold_ticked.emit(note)
+			if note.state == ChartNote.State.HOLDING and beat >= note.end_beat():
+				_finish_hold(note)
+
+
+func _finish_hold(note: ChartNote) -> void:
+	note.state = ChartNote.State.DONE
+	hold_finished.emit(note)
+
+
+## The earliest open note this press could mean.
+func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
+	for note in _spawner.live:
+		if note.state != ChartNote.State.PENDING or note.jammed:
+			continue
+		# Any button lands the last hit of the fight.
+		if note.kind != ChartNote.Kind.TWIN_FINISHER and (note.role != role or note.lane != lane):
+			continue
+		if absf(time - note.time) <= reach(note) and _roles.player_for(note.role, note.beat) == player:
+			return note
+	return null

@@ -13,7 +13,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | **Once after cloning** | `godot --headless --path . --import` |
 | Play | `godot --path .` |
 | Refresh imports after adding a file or a `class_name` | `godot --headless --path . --import` |
-| All tests, in parallel, about a minute and a half | `GODOT=/path/to/godot tools/run_tests.sh` |
+| All tests, in parallel, about two minutes | `GODOT=/path/to/godot tools/run_tests.sh` |
 | Some of them | `tools/run_tests.sh link judge` |
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |

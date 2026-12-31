@@ -3,7 +3,7 @@ extends RefCounted
 ## The best result on every level, saved to user://records.cfg. Playing with the CPU has its own record,
 ## because an Ace at your side makes a good rank easier to get.
 ##
-## Every save writes a second copy first. If the game or the computer stops in the middle of a save, one of
+## Every save writes two files, a copy and the real one, and never starts with the only good one. If the game or the computer stops in the middle of a save, one of
 ## the two is still whole. Deleting records.cfg starts over: the copy is only used for a file that is damaged.
 
 const SECTION := "best"
@@ -33,10 +33,12 @@ static func submit(level: String, with_cpu: bool, result: Dictionary) -> bool:
 	if result.value <= best(level, with_cpu).get("value", -1.0):
 		return false
 	var file := _load()
+	var order := [path + COPY, path]
 	if FileAccess.file_exists(path) and not _is_whole(path):
 		DirAccess.copy_absolute(path, path + DAMAGED)
+		order.reverse()  # the copy may be the only whole file there is, so it is written last
 	file.set_value(SECTION, key_for(level, with_cpu), { "rank": result.rank, "value": result.value, "link_score": result.link_score })
-	return file.save(path + COPY) == OK and file.save(path) == OK
+	return order.all(func(to: String) -> bool: return file.save(to) == OK)
 
 
 ## All records there are. From a damaged file with no good copy, whatever can still be read.

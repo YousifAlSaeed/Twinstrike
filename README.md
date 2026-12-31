@@ -50,7 +50,7 @@ There are three layouts for every gamepad and keyboard: **MODERN**, which is the
 
 You keep the same buttons when you swap roles. Only CLASSIC on a gamepad has four buttons for each role, so there a swap means moving your hands.
 
-Pick a layout under **OPTIONS > CONTROLS**. A picture of your gamepad or keyboard shows where the buttons are, and lights up when you press them. Change a button there and the layout becomes CUSTOM. MODERN and CLASSIC always stay as they are. If you would rather have other buttons for each role, change **AFTER A SWAP** in the same place. **KEYS FOR** on the keyboard page switches between the keys for one player and for two.
+Pick a layout under **OPTIONS > CONTROLS**. A picture of your gamepad or keyboard shows where the buttons are, and lights up when you press them (`LB`, `RB`, `Q` and `E` switch tabs there, so try those in the lobby). MODERN and CLASSIC are fixed. Pick CUSTOM to change buttons: it starts as a copy of the layout you had. **AFTER A SWAP** gives CUSTOM other buttons for each role. **KEYS FOR** switches between the keys for one player and for two.
 
 `Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there.
 

@@ -5,10 +5,10 @@ extends Node
 ##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
 ##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)
 ##   pad=ps5                       what the gamepads are called, for the names of their buttons: xbox, ps5, switch
-##   layout=keyboard_both          whose buttons are on the page for changing them, see ControlScheme.NAMES
+##   layout=keyboard_both          whose buttons are on the CONTROLS tab, see ControlScheme.NAMES
 ##   hold=1                        with the buttons for lanes 1 and 3 held down
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),buttons,warning,calibrate,hear,see,measured,results,pause,severed,
+##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   part=2                        start at this part of the song, as in practice, counted from 0
@@ -137,14 +137,14 @@ func _take_screen(screen: String) -> void:
 		"options", "display", "audio", "controls", "calibration":
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
+			node._shows_pad = _layout == "gamepad"
+			if _layout != "gamepad":
+				node._part = ControlScheme.NAMES.find_key(_layout)
 			node._open_tab({ "options": OptionsList.Tab.GAME, "display": OptionsList.Tab.DISPLAY, "audio": OptionsList.Tab.AUDIO, "controls": OptionsList.Tab.CONTROLS, "calibration": OptionsList.Tab.CALIBRATION }[screen])
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._layout = &"gamepad" if _layout == "gamepad" else &"keyboard"
-			if _layout != "gamepad":
-				node._part = ControlScheme.NAMES.find_key(_layout)
-			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "buttons": Title.Page.BUTTONS, "warning": Title.Page.WARNING }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "warning": Title.Page.WARNING }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()

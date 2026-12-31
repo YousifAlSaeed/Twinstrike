@@ -3,10 +3,11 @@ extends Node2D
 ## The title screen and the pages behind it: the lobby (which level, who plays on what, a live test of
 ## every button), the options and changing buttons, a guide to the notes, and the way to a partner on another computer.
 
-enum Page { MAIN, LOBBY, GUIDE, OPTIONS, BUTTONS, WARNING, ONLINE, JOIN, WAIT }
+enum Page { MAIN, LOBBY, GUIDE, OPTIONS, WARNING, ONLINE, JOIN, WAIT }
 
-const PICTURE := Rect2(560, 176, 800, 570)   ## of the gamepad or keyboard, on the page for changing buttons
-const LANES := Rect2(84, 768, 1752, 148)     ## the boxes below it: one line if both roles use the same buttons, otherwise two
+const PICTURE := Rect2(860, 384, 976, 420)   ## of the gamepad or keyboard, on the CONTROLS tab
+const CHOICES := Rect2(84, 396, 680, 60)     ## the first of the rows next to it
+const LANES := Rect2(84, 816, 1752, 148)     ## the boxes below it: one line if both roles use the same buttons, otherwise two
 const COLUMN := Vector2(700, 1330)  ## the middle of the lobby: its left and right edge at the top of the screen...
 const COLUMN_LEAN := 110.0 / 1080.0 ## ...and how far they go to the left on the way down
 const SIDE_AT: Array[float] = [322.0, 1586.0]   ## the middle of each player's side
@@ -17,7 +18,7 @@ const TAB_KEYS := { KEY_Q: -1, KEY_E: 1 }
 const TAB_BUTTONS := { JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1 }
 const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
 const LOOK_EVERY := 1.0             ## seconds between two looks whether Tailscale is on
-const ASK_SECONDS := 5.0           ## how long the page for changing buttons waits for the new one
+const ASK_SECONDS := 5.0           ## how long a box waits for its new button
 const KEYS_FOR := {
 	ControlScheme.Type.KEYBOARD_BOTH: "ONE PLAYER", ControlScheme.Type.KEYBOARD_LEFT: "LEFT PLAYER", ControlScheme.Type.KEYBOARD_RIGHT: "RIGHT PLAYER",
 }
@@ -64,7 +65,6 @@ const HELP := {
 	&"warn_skip": "THE GAME ASKS AGAIN WHEN YOU START IT NEXT TIME",
 	&"warn_never": "CALIBRATION IS IN THE OPTIONS WHENEVER YOU WANT IT",
 	&"quit": "SEE YOU NEXT TIME",
-	&"layout": "LEFT AND RIGHT TO CHANGE. MODERN AND CLASSIC ALWAYS STAY AS THEY ARE",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
 	&"start_at": "START LATER IN THE SONG TO PRACTISE. THAT GIVES NO RANK AND NO RECORD",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
@@ -75,7 +75,7 @@ const HELP := {
 var _page: Page = Page.MAIN
 var _tab: OptionsList.Tab = OptionsList.Tab.GAME             ## which part of the options is open
 var _pointed_tab: int = -1           ## the tab under the mouse, or -1
-var _layout: StringName = &"gamepad" ## whose buttons are being changed, see OptionsList.LAYOUTS
+var _shows_pad: bool = true          ## whether the CONTROLS tab is about gamepads or about the keyboard
 var _part: ControlScheme.Type = ControlScheme.Type.KEYBOARD_BOTH   ## and if it is the keyboard: for one player, or for which of two
 var _asking: StringName = &""        ## the row that waits for its new button, or empty
 var _ask_time: float = 0.0           ## seconds until it stops waiting
@@ -188,12 +188,12 @@ func _open(page: Page, start_at: int = 0) -> void:
 			_menu.open([[&"copy", "COPY THE ADDRESS"], [&"back", "CANCEL"]] if Online.is_host else [[&"back", "CANCEL"]])
 		Page.OPTIONS:
 			_menu.position = Vector2(960, 430)
-			_menu.open(OptionsList.rows(_tab) + [[&"back", "BACK"]], 0.15, start_at)
-		Page.BUTTONS:
-			_menu.position = Vector2.ZERO
-			_menu.open(_button_rows(), 0.15, start_at)
-			_place_buttons()
-			_menu.wait_for_release()
+			if _tab == OptionsList.Tab.CONTROLS:
+				_menu.position = Vector2.ZERO
+				_menu.open(_control_rows(), 0.15, start_at)
+				_place_controls()
+			else:
+				_menu.open(OptionsList.rows(_tab) + [[&"back", "BACK"]], 0.15, start_at)
 		Page.WARNING:
 			_menu.position = Vector2(960, 620)
 			_menu.open([[&"warn_calibrate", "CALIBRATE NOW"], [&"warn_skip", "NOT NOW"], [&"warn_never", "DON'T ASK AGAIN"]])
@@ -216,22 +216,38 @@ func _middle(y: float) -> float:
 	return (COLUMN.x + COLUMN.y) * 0.5 - y * COLUMN_LEAN
 
 
-func _place_buttons() -> void:
-	_menu.place(&"layout", Rect2(1006, 58, 840, 84), 0, MenuList.Look.TABS, {
-		"names": ControlScheme.Preset.keys(), "picked": func() -> int: return ControlScheme.picked(_layout_type()),
-	})
-	var is_shared := ControlScheme.is_shared(_layout_type())
+## What can be chosen on the left, the picture on the right of it, and every lane's button below.
+func _place_controls() -> void:
+	var type := _layout_type()
+	var line := 0
+	for id: StringName in [&"device", &"layout"]:
+		_menu.place(id, Rect2(CHOICES.position + Vector2(0, line * 76.0), CHOICES.size), line, MenuList.Look.TABS, {
+			"names": ["GAMEPAD", "KEYBOARD"], "picked": func() -> int: return 0 if _shows_pad else 1,
+		} if id == &"device" else {
+			"names": ControlScheme.Preset.keys(), "picked": func() -> int: return ControlScheme.picked(type),
+		})
+		line += 1
+	for id: StringName in [&"keys_for", &"shared", &"rumble"]:
+		if _menu.has(id):
+			_menu.place(id, Rect2(CHOICES.position + Vector2(0, 40.0 + line * 62.0), Vector2(CHOICES.size.x, 56)), line, MenuList.Look.LINE)
+			line += 1
+	var is_shared := ControlScheme.is_shared(type)
+	var is_own := ControlScheme.picked(type) == ControlScheme.Preset.CUSTOM
 	var wide := LANES.size.x / 5.0
 	for role in 1 if is_shared else 2:
 		for lane in 4:
 			var area := Rect2(LANES.position + Vector2(lane * wide, 22.0 if is_shared else role * 78.0), Vector2(wide - 8.0, 104.0 if is_shared else 70.0))
-			_menu.place(StringName("bind_%d_%d" % [role, lane]), area, 1 + role, MenuList.Look.CELL, { "accent": Palette.TEXT if is_shared else Palette.role(role) })
+			_menu.place(StringName("bind_%d_%d" % [role, lane]), area, line + role if is_own else MenuList.ONLY_SHOWN, MenuList.Look.CELL, { "accent": Palette.TEXT if is_shared else Palette.role(role) })
 	var link := Rect2(LANES.position + Vector2(4 * wide, 22.0 if is_shared else 0.0), Vector2(wide, 104.0 if is_shared else 148.0))
-	_menu.place(StringName("bind_%d_0" % ControlScheme.LINK), link, 1 if is_shared else 2, MenuList.Look.CELL, { "accent": Palette.RESONANCE })
-	_menu.place(&"shared", Rect2(LANES.position.x, 936, 640, 60), 3, MenuList.Look.LINE)
-	if _layout == &"keyboard":
-		_menu.place(&"keys_for", Rect2(LANES.position.x + 690.0, 936, 640, 60), 4, MenuList.Look.LINE)
-	_menu.place(&"back", Rect2(LANES.end.x - 280.0, 936, 280, 60), 5, MenuList.Look.BUTTON)
+	_menu.place(StringName("bind_%d_0" % ControlScheme.LINK), link, line + (0 if is_shared else 1) if is_own else MenuList.ONLY_SHOWN, MenuList.Look.CELL, { "accent": Palette.RESONANCE })
+	_menu.place(&"back", Rect2(LANES.end.x - 280.0, 980, 280, 60), line + 2, MenuList.Look.BUTTON)
+
+
+## The CONTROLS tab again after something on it changed, still on the same row.
+func _refresh_controls() -> void:
+	var row := _menu.selected_id()
+	_open_tab(OptionsList.Tab.CONTROLS)
+	_menu.selected = _menu.find(row)
 
 
 func _open_tab(tab: OptionsList.Tab, start_at: int = 0) -> void:
@@ -334,10 +350,6 @@ func _on_chosen(id: StringName) -> void:
 		_ask_time = ASK_SECONDS
 		_menu.lock(ASK_SECONDS + 1.0)
 		return
-	if OptionsList.LAYOUTS.has(id):
-		_layout = id
-		_open(Page.BUTTONS)
-		return
 	match id:
 		&"warn_calibrate":
 			Session.has_warned = true
@@ -379,7 +391,9 @@ func _on_chosen(id: StringName) -> void:
 		&"calibrate":
 			Session.opens_calibration = _page == Page.OPTIONS  # come back to where it was started
 			Session.go_to(Session.CALIBRATE)
-		&"options": _open_tab(OptionsList.Tab.GAME)
+		&"options":
+			_shows_pad = _device != KEYBOARD
+			_open_tab(OptionsList.Tab.GAME)
 		&"back": _go_back()
 		&"quit":
 			_music.stop()
@@ -398,7 +412,6 @@ func _go_back() -> void:
 		Page.WAIT: Online.leave()
 		Page.GUIDE: _open_main(&"guide")
 		Page.OPTIONS: _open_main(&"options")
-		Page.BUTTONS: _open_tab(OptionsList.Tab.CONTROLS, OptionsList.LAYOUTS.keys().find(_layout))
 		Page.WARNING: _open_main(_wanted)
 
 
@@ -417,17 +430,18 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 		&"side":
 			Session.schemes.reverse()
 			_open(Page.LOBBY, _menu.selected)
+		&"device":
+			_shows_pad = not _shows_pad
+			_refresh_controls()
 		&"layout":
 			ControlScheme.pick(_layout_type(), posmod(ControlScheme.picked(_layout_type()) + direction, ControlScheme.Preset.size()) as ControlScheme.Preset)
-			_open(Page.BUTTONS, _menu.selected)
+			_refresh_controls()
 		&"shared":
 			ControlScheme.share(_layout_type(), not ControlScheme.is_shared(_layout_type()))
-			_open(Page.BUTTONS)
-			_menu.selected = _menu.find(&"shared")
+			_refresh_controls()
 		&"keys_for":
 			_part = KEYS_FOR.keys()[posmod(KEYS_FOR.keys().find(_part) + direction, KEYS_FOR.size())]
-			_open(Page.BUTTONS)
-			_menu.selected = _menu.find(&"keys_for")
+			_refresh_controls()
 		&"skill": Settings.cpu_skill = posmod(Settings.cpu_skill + direction, BotPlayer.SKILLS.size())
 		_: OptionsList.adjust(id, direction, _device)
 	Settings.commit()
@@ -453,37 +467,45 @@ func _go_on_after_calibration() -> void:
 # --- changing buttons
 
 func _layout_type() -> ControlScheme.Type:
-	return _part if _layout == &"keyboard" else OptionsList.LAYOUTS[_layout][0]
+	return ControlScheme.Type.GAMEPAD if _shows_pad else _part
 
 
-## The scheme that knows how the buttons of this page are called. For a gamepad that depends on whose it is.
+## The scheme that knows how these buttons are called. For a gamepad that depends on whose it is.
 func _hands(type: ControlScheme.Type) -> ControlScheme:
 	var pads := Input.get_connected_joypads()
 	return ControlScheme.create(type, _device if _device != KEYBOARD else pads[0] if not pads.is_empty() else 0)
 
 
-func _button_rows() -> Array:
-	var is_shared := ControlScheme.is_shared(_layout_type())
-	var rows := [[&"layout", "LAYOUT", OptionsList.preset_name.bind(_layout_type()), MenuList.Kind.ONE_BY_ONE]]
+## MODERN and CLASSIC only show their buttons. CUSTOM is there to change them.
+func _control_rows() -> Array:
+	var type := _layout_type()
+	var is_shared := ControlScheme.is_shared(type)
+	var rows := [
+		[&"device", "BUTTONS OF", func() -> String: return "GAMEPAD" if _shows_pad else "KEYBOARD", MenuList.Kind.ONE_BY_ONE],
+		[&"layout", "LAYOUT", OptionsList.preset_name.bind(type), MenuList.Kind.ONE_BY_ONE],
+	]
+	if not _shows_pad:
+		rows.append([&"keys_for", "KEYS FOR", func() -> String: return KEYS_FOR[_part], MenuList.Kind.ONE_BY_ONE])
+	if ControlScheme.picked(type) == ControlScheme.Preset.CUSTOM:
+		rows.append([&"shared", "AFTER A SWAP", func() -> String: return "SAME BUTTONS" if is_shared else "OTHER BUTTONS", MenuList.Kind.ONE_BY_ONE])
+	if _shows_pad:
+		rows.append([&"rumble", "RUMBLE", func() -> String: return "%d%%" % roundi(Settings.rumble * 100.0)])
 	for part: int in [Role.STRIKER, ControlScheme.LINK] if is_shared else [Role.STRIKER, Role.WARDEN, ControlScheme.LINK]:
 		for lane in 4 if part != ControlScheme.LINK else 1:
 			var id := StringName("bind_%d_%d" % [part, lane])
 			var label := "LINK" if part == ControlScheme.LINK else "%s %d" % ["LANE" if is_shared else Role.title(part), lane + 1]
 			rows.append([id, label, _button_name.bind(id, part, lane), MenuList.Kind.PICK])
-	rows.append([&"shared", "AFTER A SWAP", func() -> String: return "SAME BUTTONS" if ControlScheme.is_shared(_layout_type()) else "OTHER BUTTONS", MenuList.Kind.ONE_BY_ONE])
-	if _layout == &"keyboard":
-		rows.append([&"keys_for", "KEYS FOR", func() -> String: return KEYS_FOR[_part], MenuList.Kind.ONE_BY_ONE])
 	return rows + [[&"back", "BACK"]]
 
 
 func _button_name(id: StringName, part: int, lane: int) -> String:
 	if id == _asking:
-		return "PRESS A BUTTON  %d" % ceili(_ask_time) if _layout == &"gamepad" else "PRESS A KEY  %d" % ceili(_ask_time)
+		return "PRESS A BUTTON  %d" % ceili(_ask_time) if _shows_pad else "PRESS A KEY  %d" % ceili(_ask_time)
 	var hands := _hands(_layout_type())
 	return hands.link_label() if part == ControlScheme.LINK else hands.button_label(part, lane)
 
 
-## The next press goes to the row that was chosen. Esc, Start or a click changes nothing, and while the page
+## The next press goes to the row that was chosen. Esc, Start or a click changes nothing, and while the box
 ## waits no press does what it normally does in a menu.
 func _read_new_button(event: InputEvent) -> void:
 	var input := -1
@@ -508,7 +530,7 @@ func _read_new_button(event: InputEvent) -> void:
 	var is_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
 	if event is InputEventMouseButton or (event is InputEventKey and event.physical_keycode == KEY_ESCAPE) or (is_pad and input in ControlScheme.RESERVED_BUTTONS):
 		_stop_asking()
-	elif is_pad == (_layout == &"gamepad") and ControlScheme.is_allowed(_layout_type(), input):
+	elif is_pad == _shows_pad and ControlScheme.is_allowed(_layout_type(), input):
 		var place := _asking.split("_")
 		ControlScheme.bind(_layout_type(), place[1].to_int(), place[2].to_int(), input)
 		Settings.commit()
@@ -518,7 +540,7 @@ func _read_new_button(event: InputEvent) -> void:
 
 func _stop_asking() -> void:
 	_asking = &""
-	_open(Page.BUTTONS, _menu.selected)
+	_refresh_controls()
 
 
 # --- online
@@ -596,7 +618,7 @@ func _draw() -> void:
 			VectorFont.draw(self, "ONE STRIKES. ONE GUARDS. THEN YOU SWAP.", Vector2(960, 366), 24.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
 			_draw_help(980.0)
 		Page.LOBBY:
-			_draw_split(COLUMN.x, COLUMN.y, COLUMN_LEAN, 0.0, 1080.0)
+			_draw_split()
 			_draw_level()
 			for player in 2:
 				_draw_side(player)
@@ -609,8 +631,10 @@ func _draw() -> void:
 		Page.OPTIONS:
 			_draw_logo(Vector2(960, 160), 110.0)
 			_draw_tabs()
-			_draw_help(980.0)
-		Page.BUTTONS: _draw_buttons()
+			if _tab == OptionsList.Tab.CONTROLS:
+				_draw_controls()
+			else:
+				_draw_help(980.0)
 		Page.WARNING: _draw_warning()
 
 
@@ -638,21 +662,21 @@ func _draw_tabs() -> void:
 
 
 ## Orange light on the left, blue light on the right, and dark glass in front of the background.
-func _draw_split(left: float, right: float, lean: float, top: float, bottom: float) -> void:
-	var over := (bottom - top) * lean
+func _draw_split() -> void:
+	var left := COLUMN.x
+	var right := COLUMN.y
+	var top := 0.0
+	var bottom := 1080.0
+	var over := bottom * COLUMN_LEAN
 	var glass := Color(Palette.INK, 0.5)
 	draw_colored_polygon(PackedVector2Array([Vector2(0, top), Vector2(left, top), Vector2(left - over, bottom), Vector2(0, bottom)]), glass)
 	draw_colored_polygon(PackedVector2Array([Vector2(right, top), Vector2(1920, top), Vector2(1920, bottom), Vector2(right - over, bottom)]), glass)
-	if _page == Page.LOBBY:
-		draw_colored_polygon(PackedVector2Array([Vector2(left, top), Vector2(right, top), Vector2(right - over, bottom), Vector2(left - over, bottom)]), Color(Palette.INK, 0.88))
+	draw_colored_polygon(PackedVector2Array([Vector2(left, top), Vector2(right, top), Vector2(right - over, bottom), Vector2(left - over, bottom)]), Color(Palette.INK, 0.88))
 	draw_line(Vector2(left, top), Vector2(left - over, bottom), Palette.hot(Palette.STRIKER, 1.5), 5.0)
 	draw_line(Vector2(right, top), Vector2(right - over, bottom), Palette.hot(Palette.WARDEN, 1.5), 5.0)
 
 
-func _draw_buttons() -> void:
-	_draw_split(560.0, 1586.0, 0.4, PICTURE.position.y, PICTURE.end.y)
-	var heading: String = OptionsList.LAYOUTS[_layout][1]
-	UiArt.slanted(self, heading, Vector2(84, 100), VectorFont.fitting(heading, 60.0, 860.0), Palette.hot(Palette.TEXT, 1.2), HORIZONTAL_ALIGNMENT_LEFT)
+func _draw_controls() -> void:
 	var hands := _hands(_layout_type())
 	var chosen: Array = []
 	var place := _menu.selected_id().split("_")
@@ -660,19 +684,12 @@ func _draw_buttons() -> void:
 		var inputs: Array = hands.inputs()[place[1].to_int()]
 		chosen = inputs if place[1].to_int() == ControlScheme.LINK else [inputs[place[2].to_int()]]
 	DeviceArt.draw(self, hands, PICTURE.get_center(), PICTURE.size, chosen)
-	var middle := PICTURE.get_center().y
-	if hands.keeps_hands():
-		_draw_block("BOTH ROLES USE THE SAME BUTTONS. YOUR HANDS STAY PUT", 70.0, middle, 350.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	else:
-		for role in 2:
-			_draw_block("YOUR LANES AS THE %s" % Role.title(role), 70.0, middle - 60.0 + 120.0 * role, 260.0, Palette.hot(Palette.role(role), 1.2), HORIZONTAL_ALIGNMENT_LEFT)
-	_draw_block(OptionsList.preset_help(_layout_type()), 1850.0, middle, 320.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 	if not _asking.is_empty():
-		_line("ESC OR START: LEAVE IT AS IT IS", 1034.0, 19.0)
+		_line("ESC OR START: LEAVE IT AS IT IS", 1010.0, 19.0)
 	elif place[0] == "bind":
-		_line("A BUTTON THAT IS IN USE TRADES PLACES WITH THIS ONE", 1034.0, 19.0)
+		_line("PICK IT, THEN PRESS THE NEW BUTTON", 1010.0, 19.0)
 	else:
-		_draw_help(1034.0)
+		_draw_help(1010.0)
 
 
 ## Text in lines that are at most `room` wide, around the height `y`.

@@ -15,6 +15,7 @@ enum Kind { NORMAL, ONE_BY_ONE, PICK }
 ## FRAME: only an edge and two arrows, the page itself draws what is inside.
 enum Look { LINE, BUTTON, CELL, TABS, FRAME }
 
+const ONLY_SHOWN := -1     ## the `line` of a row that nobody can go to
 const REPEAT_DELAY := 0.38
 const REPEAT_EVERY := 0.07
 const HOLD_TIME := 0.4
@@ -62,7 +63,7 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 
 
 ## Puts a row somewhere else, in a leaning box. Do it for all rows or for none, right after open().
-## Up and down go from one `line` to the next, left and right to the row before or after if that is a CELL too.
+## Up and down go from one `line` to the next (but never to ONLY_SHOWN), left and right to the row before or after if that is a CELL too.
 ## `extra` can have an "accent" (a colour), a "lean", and for TABS the "names" and a "picked" callable.
 func place(id: StringName, area: Rect2, line: int, look: Look, extra: Dictionary = {}) -> void:
 	var row := _rows[find(id)]
@@ -88,6 +89,10 @@ func is_locked() -> bool:
 
 func selected_id() -> StringName:
 	return _rows[selected].id if selected < _rows.size() else &""
+
+
+func has(id: StringName) -> bool:
+	return _rows.any(func(row: Dictionary) -> bool: return row.id == id)
 
 
 ## Which row this is, or the first one if there is no such row.
@@ -177,7 +182,7 @@ func _is_cell(row: int) -> bool:
 func _row_below(down: int) -> int:
 	var lines: Array = []
 	for row in _rows:
-		if not lines.has(row.line):
+		if row.line != ONLY_SHOWN and not lines.has(row.line):
 			lines.append(row.line)
 	lines.sort()
 	var next: int = lines[posmod(lines.find(_rows[selected].line) + down, lines.size())]
@@ -223,7 +228,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _row_at(mouse: Vector2) -> int:
 	if _is_placed():
-		return _rows.find_custom(func(row: Dictionary) -> bool: return Geometry2D.is_point_in_polygon(mouse, row.shape))
+		return _rows.find_custom(func(row: Dictionary) -> bool: return row.line != ONLY_SHOWN and Geometry2D.is_point_in_polygon(mouse, row.shape))
 	var row := floori(mouse.y / row_height + 0.5)
 	return row if absf(mouse.x) <= width * 0.5 and row >= 0 and row < _rows.size() else -1
 
@@ -310,8 +315,8 @@ func _draw_placed(row: Dictionary, is_on: bool) -> void:
 			for i: int in row.names.size():
 				var is_picked: bool = i == row.picked.call()
 				var tab := Rect2(area.position.x + i * wide, area.position.y, wide - 10.0, area.size.y)
-				_draw_box(UiArt.leaning(tab), is_picked, is_on and is_picked, Palette.TEXT if is_picked else Palette.LINE)
-				UiArt.slanted(self, row.names[i], tab.get_center(), 30.0, Palette.hot(Palette.TEXT, 1.15) if is_picked else Palette.DIM.lightened(0.2))
+				_draw_box(UiArt.leaning(tab), is_picked, is_on and is_picked, Palette.LINE)
+				UiArt.slanted(self, row.names[i], tab.get_center(), minf(30.0, area.size.y * 0.42), Palette.hot(Palette.TEXT, 1.15) if is_picked and is_on else Palette.TEXT if is_picked else Palette.DIM.lightened(0.2))
 		Look.BUTTON:
 			_draw_box(row.shape, true, is_on, Palette.LINE)
 			if row.id == hold_row and _accept_for > 0.0:
@@ -321,7 +326,10 @@ func _draw_placed(row: Dictionary, is_on: bool) -> void:
 			var size := VectorFont.fitting(row.label, minf(area.size.y * 0.36, 38.0), area.size.x - 80.0)
 			UiArt.slanted(self, row.label, at, size, Palette.hot(Palette.TEXT, 1.15) if is_on else Palette.DIM.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, 0.16)
 		Look.CELL:
-			_draw_box(row.shape, is_on, is_on, row.accent if row.accent != Palette.TEXT else Palette.LINE)
+			if row.line == ONLY_SHOWN:
+				draw_colored_polygon(row.shape, Color(Palette.PANEL, 0.90))  # without an edge it doesn't look like a button
+			else:
+				_draw_box(row.shape, is_on, is_on, row.accent if row.accent != Palette.TEXT else Palette.LINE)
 			var color: Color = Palette.TEXT if is_on else row.accent
 			var label_size := minf(area.size.y * 0.25, 23.0)
 			var left := area.position.x + over * 0.5 + 24.0

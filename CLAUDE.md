@@ -17,8 +17,8 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Some of them | `tools/run_tests.sh link judge` |
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
-| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,controls,calibration,buttons,warning,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio`, `controls` and `calibration` are the tabs of the options, `buttons` is the page for changing them, `warning` asks for a calibration, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
-| Choose the buttons in those pictures | add `labels=pads` or `labels=keys`, `preset=modern`, `classic` or `custom`, `pad=xbox`, `ps5` or `switch`, `layout=keyboard_both` for whose page it is, `hold=1` to hold two buttons down |
+| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,controls,calibration,warning,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio`, `controls` and `calibration` are the tabs of the options, `warning` asks for a calibration, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
+| Choose the buttons in those pictures | add `labels=pads` or `labels=keys`, `preset=modern`, `classic` or `custom`, `pad=xbox`, `ps5` or `switch`, `layout=keyboard_both` for whose buttons are on the `controls` tab, `hold=1` to hold two buttons down |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
@@ -90,7 +90,7 @@ The parts of `BattleSim`:
 | Adding a level or a boss | the list in `docs/CHARTING.md`, under "Adding a level" |
 | Buttons in a fight | `PRESETS` in `control_scheme.gd` has MODERN and CLASSIC. Ask `inputs()` for the ones in use, and `keeps_hands()` whether both roles have the same |
 | The picture of a gamepad or keyboard | `device_art.gd` for everything that lights up, `src/ui/art/` for the gamepad itself. The places in the script are places in that drawing |
-| Where the rows of the buttons page and the lobby are | `_place_buttons()` and `_place_lobby()` in `title.gd`. `MenuList.place()` draws them |
+| Where the rows of the CONTROLS tab and the lobby are | `_place_controls()` and `_place_lobby()` in `title.gd`. `MenuList.place()` draws them |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
 | An option, or its tab | `options_list.gd` for its row, its help and what left and right do, `settings.gd` for the value (`SAVED`, `LIMITS`, `apply()`) |
 | Colours | `palette.gd` |

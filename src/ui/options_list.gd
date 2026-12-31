@@ -5,12 +5,6 @@ extends RefCounted
 
 enum Tab { GAME, DISPLAY, AUDIO, CONTROLS, CALIBRATION }   ## their names are on the screen
 
-## [one of its layouts, how it is called on its row and on its page]
-const LAYOUTS := {
-	&"gamepad": [ControlScheme.Type.GAMEPAD, "GAMEPAD BUTTONS"],
-	&"keyboard": [ControlScheme.Type.KEYBOARD_BOTH, "KEYBOARD BUTTONS"],
-}
-
 const HELP := {
 	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
@@ -27,8 +21,8 @@ const HELP := {
 	&"music": "HOW LOUD THE SONG IS",
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
 	&"mute": "NO SOUND WHILE YOU ARE IN ANOTHER WINDOW",
-	&"gamepad": "SEE AND CHANGE THE BUTTONS. THEY ARE THE SAME ON EVERY GAMEPAD",
-	&"keyboard": "SEE AND CHANGE THE KEYS, FOR ONE PLAYER OR FOR TWO",
+	&"device": "LEFT AND RIGHT TO SWITCH",
+	&"layout": "MODERN AND CLASSIC ARE FIXED. PICK CUSTOM TO CHANGE THE BUTTONS",
 	&"keys_for": "TWO PEOPLE CAN SHARE THE KEYBOARD, EACH WITH KEYS OF THEIR OWN",
 	&"shared": "WHETHER YOUR HANDS STAY OR MOVE WHEN THE SONG SWAPS YOUR ROLES",
 	&"rumble": "HOW STRONG GAMEPADS SHAKE IN YOUR HANDS",
@@ -39,7 +33,7 @@ const HELP := {
 }
 
 
-## In the form that MenuList.open() wants.
+## In the form that MenuList.open() wants. The rows of CONTROLS are in title.gd, around the picture.
 static func rows(tab: Tab) -> Array:
 	match tab:
 		Tab.GAME:
@@ -66,11 +60,6 @@ static func rows(tab: Tab) -> Array:
 				[&"sfx", "EFFECTS", func() -> String: return _percent(Settings.sfx_volume)],
 				[&"mute", "MUTE IN BACKGROUND", func() -> String: return on_off(Settings.mute_in_background)],
 			]
-		Tab.CONTROLS:
-			var all := []
-			for id: StringName in LAYOUTS:
-				all.append([id, LAYOUTS[id][1], preset_name.bind(LAYOUTS[id][0]), MenuList.Kind.PICK])
-			return all + [[&"rumble", "RUMBLE", func() -> String: return _percent(Settings.rumble)]]
 	return [
 		[&"calibrate", "CALIBRATE"],
 		[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
@@ -118,13 +107,6 @@ static func preset_name(of_type: ControlScheme.Type) -> String:
 
 
 ## What the layout that is in use is good for.
-static func preset_help(of_type: ControlScheme.Type) -> String:
-	match ControlScheme.picked(of_type):
-		ControlScheme.Preset.MODERN: return "EVERY LANE HAS ITS OWN FINGER, IN THE SAME ORDER AS ON THE SCREEN"
-		ControlScheme.Preset.CLASSIC: return "LEFT, DOWN, UP, RIGHT, LIKE IN A DANCE GAME"
-	return "YOUR OWN BUTTONS. PICK ANY BOX BELOW TO CHANGE IT"
-
-
 static func on_off(value: bool) -> String:
 	return "ON" if value else "OFF"
 

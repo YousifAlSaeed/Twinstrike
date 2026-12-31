@@ -48,9 +48,9 @@ A player has four buttons, one for each lane, and one for Link. Every kind of de
 | **P2 keys, CLASSIC** | ← | ↓ | ↑ | → | Enter |
 
 - **The buttons stay the same after a swap.** The swap changes the job, and that is hard enough. A press then counts for the player's own closest note in that lane, whichever role it belongs to, so nobody has to know on which side of the gate they are. CLASSIC on a gamepad is the exception: there a swap moves your work from your thumb to your index fingers.
-- **AFTER A SWAP** in the options gives any layout four other buttons for the Warden, or takes them away. Then the two sets never overlap.
+- **AFTER A SWAP** in the options gives CUSTOM four other buttons for the Warden, or takes them away. Then the two sets never overlap.
 - The keyboard has one layout for everybody, with other keys for two people than for one.
-- Changing a button of MODERN or CLASSIC makes a CUSTOM copy with that change. The two themselves never change. A button that is already in use trades places. Whoever had changed their buttons before there were layouts has them as CUSTOM.
+- MODERN and CLASSIC are fixed, and the options only show their buttons. Only CUSTOM can be changed. The first time it is picked, it starts as a copy of the layout before it. A button that is already in use trades places. Whoever had changed their buttons before there were layouts has them as CUSTOM.
 - The options show a picture of the gamepad or keyboard, and so does the lobby. White buttons are for both roles, orange and blue ones for one of them, violet is Link. What is pressed lights up. The labels, and the places of the left stick and the D-pad, follow the maker of the gamepad.
 - Keys are matched by physical position, so the layout still works on AZERTY and other keyboards.
 - With four buttons for each role, pressing the *wrong set* after a swap is never punished. The game flashes your correct buttons instead.

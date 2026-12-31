@@ -55,6 +55,7 @@ var _early: Array[Array] = []                 ## buttons pressed while the 3-2-1
 var _no_fail: bool = false
 var _lost_early: int = -1                     ## whose controls changed before the song had started
 var _begins_at: int = -1                      ## online: my clock when the song has to start. -1 until the partner has loaded too
+var _number: int = 0                          ## online: which fight this is, see _is_on()
 var _paused_early: bool = false               ## online: the partner paused before the song had started here
 var _is_late: bool = false                    ## online: the song started after the agreed moment
 
@@ -220,7 +221,7 @@ func _pause(by_partner: bool = false) -> void:
 	music.pitch_scale = 1.0
 	menu.show_pause()
 	if fight != null:
-		if not by_partner:
+		if not by_partner and _is_on():
 			Online.tell_pause()
 		menu.notice = "YOUR PARTNER PAUSED" if by_partner else "THE SONG GOES ON WHEN YOU BOTH CARRY ON"
 
@@ -228,7 +229,8 @@ func _pause(by_partner: bool = false) -> void:
 func _resume() -> void:
 	if fight != null:
 		menu.show_waiting()
-		Online.tell_ready(clock.song_time)
+		if _is_on():
+			Online.tell_ready(clock.song_time)
 		return
 	menu.hide()
 	_count += 1
@@ -259,7 +261,8 @@ func _carry_on() -> void:
 
 func _retry(from_phase: int) -> void:
 	if fight != null and Online.is_linked():
-		Online.call_fight(from_phase)
+		if _is_on():  # not when somebody presses the button twice
+			Online.call_fight(from_phase)
 		return
 	Session.start_phase = from_phase
 	Session.go_to(Session.BATTLE)
@@ -365,6 +368,7 @@ func _summary(of: BattleSim) -> Dictionary:
 func _go_online() -> void:
 	fight = SharedFight.new()
 	add_child(fight)
+	_number = Online.fight_number()
 	var me := Online.me()
 	fight.press_delay = Settings.press_delay_ms(me) / 1000.0
 	fight.setup(sim, me, _fresh_chart, _no_fail, _end_time())
@@ -378,6 +382,12 @@ func _go_online() -> void:
 	Online.resumed.connect(_count_in_together)
 	Online.ended.connect(_on_partner_gone)
 	Online.begun.connect(func(at_usec: int) -> void: _begins_at = at_usec)
+
+
+## False once the partner is gone, or when the next fight has been called: then this scene is only here until the
+## screen is dark. Whatever it said now would be taken for a part of the next fight.
+func _is_on() -> bool:
+	return Online.is_linked() and Online.fight_number() == _number
 
 
 ## A copy of the chart as it is at the start of this fight.
@@ -416,7 +426,8 @@ func _on_partners_song(at_usec: int, song_time: float) -> void:
 ## Waits until both computers have loaded, and then for the moment they agreed on. Sound needs a while to get out
 ## of the speakers, so the music starts that much sooner. Returns false if this fight is off.
 func _start_together() -> bool:
-	Online.tell_loaded()
+	if _is_on():
+		Online.tell_loaded()
 	var waited := 0.0
 	while _begins_at < 0:
 		if state != State.PLAYING:
@@ -455,7 +466,7 @@ func _wait_until(usec: int) -> bool:
 
 ## Every frame, also while the fight is paused or lost: the partner may still need my last presses.
 func _keep_together() -> void:
-	if not Online.is_linked():
+	if not _is_on():
 		return
 	if state == State.PAUSED or (state == State.PLAYING and clock.is_running):
 		fight.advance(clock.song_time)
@@ -470,6 +481,8 @@ func _keep_together() -> void:
 
 
 func _on_partner_paused() -> void:
+	if not _is_on():
+		return
 	if state == State.OVER or state == State.SEVERED:
 		Online.tell_ready(clock.song_time)  # nothing here to pause. The partner still has to get to the end
 	elif not clock.is_running and state == State.PLAYING:
@@ -504,10 +517,11 @@ func _count_in_together(at_usec: int, song_time: float) -> void:
 ## The song is over here. The partner's last presses may still be on their way. Returns false if they never come.
 func _hear_the_end() -> bool:
 	fight.finish()
-	Online.send_last(fight)
+	if _is_on():
+		Online.send_last(fight)
 	var waited := 0.0
 	while not fight.is_complete():
-		if not Online.is_linked():
+		if not _is_on():
 			return false
 		fight.advance(_end_time() + SharedFight.TICK)
 		waited += get_process_delta_time()

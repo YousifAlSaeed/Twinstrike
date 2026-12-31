@@ -27,6 +27,7 @@ const SUITES := {
 	"twogames": "res://tests/test_two_games.gd",
 	"twogames2": "res://tests/test_two_games_2.gd",
 	"twogames3": "res://tests/test_two_games_3.gd",
+	"twogames4": "res://tests/test_two_games_4.gd",
 	"twogameslong": "res://tests/test_two_games_long.gd",
 	"scenes": "res://tests/test_scenes.gd",
 	"feedback": "res://tests/test_feedback.gd",

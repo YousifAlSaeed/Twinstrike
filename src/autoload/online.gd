@@ -106,6 +106,11 @@ func me() -> int:
 	return 0 if is_host else 1
 
 
+## The number of the fight that is on, or that is being loaded.
+func fight_number() -> int:
+	return _fight
+
+
 ## Milliseconds a message needs to the partner.
 func lag_ms() -> float:
 	return _clock.lag_ms()

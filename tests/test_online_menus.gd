@@ -94,6 +94,33 @@ func _letter(letter: String) -> InputEventKey:
 	return event
 
 
+## The pointer is still on PASTE after a click there, and nobody holds a mouse perfectly still.
+func test_a_mouse_that_trembles_after_paste() -> void:
+	var title := _title()
+	title._on_chosen(&"online")
+	title._on_chosen(&"join")
+	title._address = ""
+	var paste := title._menu.global_position + Vector2(0, title._menu.row_height)
+	await _wait(0.2)
+	_point_at(title, paste)
+	check_equal(title._menu.selected_id(), &"paste", "pointing at a row chooses it")
+	title._set_address("100.64.1.2")
+	_point_at(title, paste + Vector2(3, 2))
+	check_equal(title._menu.selected_id(), &"call", "a small movement there doesn't take Enter away from JOIN")
+	_point_at(title, paste + Vector2(0, title._menu.row_height))
+	check_equal(title._menu.selected_id(), &"back", "moving to another row does")
+	_point_at(title, paste + Vector2(900, 0))
+	_point_at(title, paste)
+	check_equal(title._menu.selected_id(), &"paste", "and so does coming back")
+	await _put_away(title)
+
+
+func _point_at(title: Title, at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	title._menu._unhandled_input(event)
+
+
 func test_the_whole_way_in_with_the_keyboard() -> void:
 	host = _new_online()
 	host.host(HERE)

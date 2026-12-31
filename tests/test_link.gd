@@ -278,3 +278,31 @@ func test_mastery_leans_on_the_weaker_role() -> void:
 	score.players[0].points = [100.0, 10.0]
 	score.players[0].possible = [100.0, 10.0]
 	check_near(score.mastery(0), 0.65 * 0.7 + 0.35 * 1.0, "avoiding a role caps it at 70%")
+
+
+func test_breaker_is_only_promised_while_a_heavy_is_left() -> void:
+	var sim := make_sim([[2, "1h . . .", ""], [3, ". . . 1s", ""]])
+	run_to(sim, 3.0)
+	sim.link.charge = LinkSystem.CHARGE_MAX
+	check(sim.link.is_breaker_ready(), "ready while the Heavy is still ahead")
+	run_to(sim, 6.0)
+	check_equal(sim.link.charge, LinkSystem.CHARGE_MAX, "missing the Heavy keeps the Charge")
+	check(not sim.link.is_breaker_ready(), "but nothing is promised once the last Heavy has gone by")
+
+
+func test_finisher_beat_does_not_depend_on_who_is_faster() -> void:
+	for warden_first: bool in [true, false]:
+		var sim := make_sim([[2, "1h . 4f .", "2p:6 . 2b ."]])
+		sim.link.charge = LinkSystem.CHARGE_MAX
+		press_at(sim, 1, Role.WARDEN, 2, 4.0)
+		press_at(sim, 0, Role.STRIKER, 1, 4.0)  # a Breaker, so the next Block is a Parry
+		var tiers: Array[int] = []
+		sim.link.window_cleared.connect(func(tier: int, _player: int) -> void: tiers.append(tier))
+		if warden_first:
+			press_at(sim, 1, Role.WARDEN, 2, 6.0, -0.02)
+			press_at(sim, 0, Role.STRIKER, 4, 6.0)
+		else:
+			press_at(sim, 0, Role.STRIKER, 4, 6.0, -0.02)
+			press_at(sim, 1, Role.WARDEN, 2, 6.0)
+		check_equal(tiers, [1] as Array[int], "the Finisher takes the Window as it was (Warden first: %s)" % warden_first)
+		check(not sim.link.is_window_open(), "and nothing opens right after it (Warden first: %s)" % warden_first)

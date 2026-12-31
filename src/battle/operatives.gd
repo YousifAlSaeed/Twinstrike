@@ -98,7 +98,7 @@ func _draw_ring() -> void:
 
 	# Charge fills the inner ring.
 	var charge := link.charge / LinkSystem.CHARGE_MAX
-	var ready := charge >= 1.0
+	var ready := link.is_breaker_ready()
 	var charge_color := Palette.hot(Palette.STRIKER, 1.5 + 0.9 * absf(sin(_time * 9.0)) if ready else 1.1)
 	draw_arc(RING_AT, radius - 15.0, 0.0, TAU, 56, Color(Palette.STEEL, 0.7), 7.0)
 	if charge > 0.005:

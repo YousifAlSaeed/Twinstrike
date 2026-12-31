@@ -95,7 +95,6 @@ var charge: float = 0.0
 var window_tier: int = 0          ## 0 is closed
 var window_start: float = 0.0
 var window_end: float = 0.0
-var window_opener: int = -1
 var stagger_from: float = -1.0
 var stagger_until: float = -1.0
 var resonance_until: float = -1.0
@@ -108,6 +107,7 @@ var _spawner: NoteSpawner
 var _roles: RoleManager
 var _beams: Array[Dictionary] = []   ## beams nobody is holding back: { next, end, note }
 var _core_announced: bool = false
+var _last_heavy: float = -1.0        ## beat of the last Heavy in the song
 
 
 func setup(chart: Chart, judge: Judge, spawner: NoteSpawner, roles: RoleManager) -> void:
@@ -116,6 +116,9 @@ func setup(chart: Chart, judge: Judge, spawner: NoteSpawner, roles: RoleManager)
 	_judge = judge
 	_spawner = spawner
 	_roles = roles
+	for note in chart.notes:
+		if note.kind == ChartNote.Kind.HEAVY:
+			_last_heavy = note.beat
 	judge.note_hit.connect(_on_note_hit)
 	judge.note_missed.connect(_on_note_missed)
 	judge.note_voided.connect(_on_note_voided)
@@ -152,6 +155,11 @@ func leniency_for(note: ChartNote) -> float:
 ## What a note will act as right now. While the boss is staggered every Block is a Parry.
 func acts_as_parry(note: ChartNote) -> bool:
 	return note.kind == ChartNote.Kind.PARRY or (note.kind == ChartNote.Kind.BLOCK and is_staggered(note.beat))
+
+
+## Full Charge, and there is still a Heavy in the song to spend it on.
+func is_breaker_ready() -> bool:
+	return charge >= CHARGE_MAX and beat <= _last_heavy
 
 
 ## With full Charge, the next Heavy is a Breaker.
@@ -246,8 +254,9 @@ func _on_note_hit(note: ChartNote) -> void:
 
 func _open_window(note: ChartNote) -> void:
 	var length := note.length if note.length > 0.0 else PROMOTED_WINDOW
-	window_opener = note.player
-	if window_tier > 0:
+	if _is_finisher_beat(note.beat):
+		pass  # the Finisher takes the Window as it is
+	elif window_tier > 0:
 		window_end = maxf(window_end, note.beat + length)
 		if window_tier < TIER_MAX:
 			window_tier += 1
@@ -260,6 +269,13 @@ func _open_window(note: ChartNote) -> void:
 	if note.judgement == Judgement.PERFECT:
 		_set_pressure(pressure - 1)
 		_heal(HEAL_PERFECT_PARRY)
+
+
+## A Parry on the same beat as a Finisher neither raises the Window before it nor opens a new one
+## after it. Otherwise the result would depend on which player was a few milliseconds faster.
+func _is_finisher_beat(at_beat: float) -> bool:
+	return _spawner.live.any(func(other: ChartNote) -> bool:
+		return other.kind == ChartNote.Kind.FINISHER and absf(other.beat - at_beat) < Chart.SAME_BEAT)
 
 
 func _land_finisher(note: ChartNote, quality: float) -> void:

@@ -24,7 +24,7 @@ const MASTERY_STRONG := 0.35
 const MIN_ROLE_SHARE := 0.25                         ## play less of a role than this and its accuracy is capped
 const AVOIDED_ROLE_CAP := 0.7
 
-const RANKS := [[0.94, "S"], [0.86, "A"], [0.75, "B"], [0.60, "C"], [0.0, "D"]]
+const RANKS := [[0.95, "S"], [0.86, "A"], [0.75, "B"], [0.60, "C"], [0.0, "D"]]
 
 
 class PlayerScore:

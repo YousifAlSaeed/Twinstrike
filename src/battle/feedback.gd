@@ -289,6 +289,8 @@ func _on_window_collapsed(player: int) -> void:
 
 
 func _on_charge_filled() -> void:
+	if not _sim.link.is_breaker_ready():
+		return
 	_hud.announce("BREAKER READY", Palette.STRIKER.lightened(0.4), 38.0, 0.9)
 	Sfx.play("charge_full")
 	_fx.ring(Operatives.RING_AT, Palette.hot(Palette.STRIKER, 2.0), 60.0, 170.0, 0.5, 10.0)

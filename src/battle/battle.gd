@@ -149,6 +149,9 @@ func _resume() -> void:
 		hud.announce(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
 		Sfx.play("count")
 		await get_tree().create_timer(clock.sec_per_beat).timeout
+	if pause_on_focus_loss and not get_window().has_focus():
+		menu.show_pause()
+		return
 	state = State.PLAYING
 	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.
 	clock.set_paused(false)

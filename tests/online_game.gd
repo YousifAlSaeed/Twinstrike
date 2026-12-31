@@ -132,5 +132,7 @@ func _finish(end: String) -> void:
 	file.close()
 	DirAccess.remove_absolute(Records.path)
 	Online.leave()
+	for voice: AudioStreamPlayer in get_tree().root.find_children("*", "AudioStreamPlayer", true, false):
+		voice.stop()  # Godot reports sounds that are still ringing at exit as errors
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()

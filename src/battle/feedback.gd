@@ -88,7 +88,7 @@ func setup(battle: Battle) -> void:
 
 
 func shake(strength: float) -> void:
-	_shake = maxf(_shake, strength * Settings.flash_scale())
+	_shake = maxf(_shake, strength * Settings.flash_scale() * Settings.shake_strength)
 
 
 func _process(delta: float) -> void:
@@ -135,8 +135,8 @@ func _process(delta: float) -> void:
 
 func _rumble(player: int, weak: float, strong: float, seconds: float) -> void:
 	var scheme := _inputs[player].scheme
-	if scheme.type == ControlScheme.Type.GAMEPAD:
-		Input.start_joy_vibration(scheme.device, weak, strong, seconds)
+	if scheme.type == ControlScheme.Type.GAMEPAD and Settings.rumble > 0.0:
+		Input.start_joy_vibration(scheme.device, weak * Settings.rumble, strong * Settings.rumble, seconds)
 
 
 # --- notes

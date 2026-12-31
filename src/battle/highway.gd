@@ -6,6 +6,7 @@ extends Node2D
 ## button labels change. It draws what the simulation says and makes no decisions of its own.
 
 const LANE_WIDTH := 112.0
+const LABEL_ROOM := 62.0         ## for what is written on a button
 const HIT_Y := 836.0            ## where a note is exactly on the beat
 const TOP_Y := 92.0
 const BED_END := 890.0
@@ -431,7 +432,7 @@ func _draw_receptors() -> void:
 		draw_set_transform(Vector2.ZERO)
 		var label := _input.scheme.button_label(_role, lane)
 		var bright := Palette.TEXT if _wrong <= 0.0 else Palette.hot(Palette.WINDOW, 1.0 + _wrong)
-		VectorFont.draw(self, label, at + Vector2(0, 1), 21.0 + 10.0 * _wrong, bright)
+		VectorFont.draw(self, label, at + Vector2(0, 1), VectorFont.fitting(label, 21.0, LABEL_ROOM) * (1.0 + 0.5 * _wrong), bright)
 		if next != null:
 			_draw_next_button(lane, next)
 
@@ -443,7 +444,7 @@ func _draw_next_button(lane: int, swap: RoleSwap) -> void:
 	var label := _input.scheme.button_label(next_role, lane)
 	var y := HIT_Y + 30.0 + 11.0 * clampf(left, 0.0, 1.0)
 	var pulse := 1.0 + 0.8 * _clock.pulse()
-	VectorFont.draw(self, label, Vector2(receptor(lane).x, y), 24.0, Palette.hot(Palette.role(next_role), pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.14, 4.0)
+	VectorFont.draw(self, label, Vector2(receptor(lane).x, y), VectorFont.fitting(label, 24.0, LABEL_ROOM), Palette.hot(Palette.role(next_role), pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.14, 4.0)
 
 
 func _next_swap_soon() -> RoleSwap:

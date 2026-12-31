@@ -187,7 +187,7 @@ func _input(event: InputEvent) -> void:
 
 ## The two triggers are the Warden's outer buttons, but they arrive as positions, not as presses.
 func _is_new_pull(event: InputEventJoypadMotion) -> bool:
-	if not ControlScheme.PAD_WARDEN_AXES.has(event.axis):
+	if event.axis not in ControlScheme.TRIGGER_AXES:
 		return false
 	var trigger := Vector2i(event.device, event.axis)
 	var was_down: bool = _pulled.get(trigger, false)
@@ -223,8 +223,7 @@ func _player_of(event: InputEvent) -> int:
 	if owners.size() == 1:
 		return owners[0]
 	for player: int in owners:
-		var type := Session.schemes[player].type
-		if (event as InputEventKey).physical_keycode in ControlScheme.KEYS[type][0] + ControlScheme.KEYS[type][1] + ControlScheme.LINK_KEYS[type]:
+		if Session.schemes[player].inputs().any(func(part: Array) -> bool: return event.physical_keycode in part):
 			return player
 	if owners.is_empty():
 		for player in 2:  # someone picked up something nobody had: it's theirs if a side is still free
@@ -311,8 +310,8 @@ func _draw_card(player: int) -> void:
 		Step.INTRO:
 			VectorFont.draw(self, "PRESS DELAY", Vector2(middle, top + 240), 18.0, Palette.DIM.lightened(0.25), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 			VectorFont.draw(self, "%+d MS" % roundi(Settings.press_delay_ms(player)), Vector2(middle, top + 296), 44.0, Palette.hot(Palette.WINDOW, 1.2))
-			VectorFont.draw(self, "BOTH OF YOU CAN DO THIS", Vector2(middle, top + 420), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-			VectorFont.draw(self, "AT THE SAME TIME", Vector2(middle, top + 454), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "ONE OF YOU IS ENOUGH.", Vector2(middle, top + 420), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "BOTH TOGETHER IS EVEN BETTER", Vector2(middle, top + 454), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		Step.HEAR: _draw_pips(test, Vector2(middle, top + 320.0), _flash[player])
 		Step.SEE:
 			_draw_lane(area, middle, player)

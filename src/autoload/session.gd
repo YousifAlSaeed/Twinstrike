@@ -27,6 +27,8 @@ var start_phase: int = 0           ## which part of the song to start at. Later 
 var result: Dictionary = {}
 var opens_lobby: bool = false      ## the title scene starts at the level select, for example after a fight
 var opens_calibration: bool = false ## the title scene starts at the options tab that calibration was started from
+var opens_online: bool = false     ## the title scene starts at the page for finding a partner
+var has_warned: bool = false       ## somebody was told that they never calibrated. Once is enough until the game is started again
 var is_pinned: bool = false        ## tests set this, so nothing can change the scene under them
 var last_request: String = ""      ## the scene that was asked for most recently
 
@@ -46,6 +48,7 @@ func _ready() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_curtain)
+	add_child(FpsCounter.new())
 	_claim_connected_pads()
 	Online.fight_called.connect(_on_online_fight)
 	Online.lobby_called.connect(_on_online_lobby)

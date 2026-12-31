@@ -48,7 +48,21 @@ You use a different set of buttons for each role, so a swap means moving your ha
 | **Alone, keyboard, two hands** | `D` `F` `J` `K` | `E` `R` `U` `I` | `Space` |
 | **Gamepad** | `X` `A` `Y` `B` | `LT` `LB` `RB` `RT` | D-pad |
 
-`Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there. The options have four tabs: **GAME**, **DISPLAY**, **AUDIO** and **CALIBRATION**. Switch with `Q` and `E`, with `LB` and `RB`, or click one. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
+These are the normal buttons. Change any of them under **OPTIONS > CONTROLS**.
+
+`Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there.
+
+The options have five tabs. Switch with `Q` and `E`, with `LB` and `RB`, or click one.
+
+| Tab | What is in it |
+|---|---|
+| **GAME** | No-fail, note speed, hints |
+| **DISPLAY** | Window, borderless or full screen, resolution of the window, V-Sync, FPS limit and counter, screen shake, less flashing |
+| **AUDIO** | Where the sound comes out, how loud everything is, mute in the background |
+| **CONTROLS** | Every key and gamepad button, rumble |
+| **CALIBRATION** | Calibrate, and the measured delays |
+
+To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
 
 ## How a fight works
 
@@ -60,7 +74,7 @@ You use a different set of buttons for each role, so a swap means moving your ha
 
 **HOW TO PLAY** on the title screen shows every note. Playing for the first time? Start with the lesson, **METRONOME**, or turn on **NO-FAIL** under **OPTIONS > GAME**. Stuck on one part? **START AT** in the lobby lets you practise from there, and so does the menu after a loss.
 
-**Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. It is on the title screen, and also under **OPTIONS > CALIBRATION**, where you can change the numbers yourself. If your hits still read as early or late, the results screen says by how much and can fix it for you.
+**Calibrate once** before your first fight. The game asks you to, and you also find it under **OPTIONS > CALIBRATION**. One of you is enough. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. In the same place you can change the numbers yourself. If your hits still read as early or late, the results screen says by how much and can fix it for you.
 
 ![A role swap coming down the lanes](docs/images/swap.jpg)
 
@@ -88,7 +102,7 @@ Good to know:
 - Either of you can pause. The song goes on when you have both chosen **CARRY ON**.
 - If the connection is gone for a second, the fight pauses by itself. After ten seconds it stops.
 - Your own hits always feel instant. Your partner's show up as late as the connection is slow. Every press counts for the moment it was made, so a slow connection costs nobody a hit.
-- Both should run **CALIBRATE** once.
+- Both should calibrate once, each on their own computer.
 
 ## Give it to a friend
 

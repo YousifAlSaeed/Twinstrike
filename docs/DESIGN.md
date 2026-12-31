@@ -29,7 +29,7 @@ That is what makes it different from other two-player rhythm games. Those are us
 
 ## 2.2 Roles and buttons
 
-Each role has four buttons, and the two sets never overlap. Swapping roles is a physical movement: on a controller your work moves from your thumb to your index fingers, and on a keyboard your hand moves up one row, like raising a guard.
+Each role has four buttons, and the two sets never overlap. People can put them anywhere in the options. A button that is already in use trades places, so the sets still never overlap. Swapping roles is a physical movement: on a controller your work moves from your thumb to your index fingers, and on a keyboard your hand moves up one row, like raising a guard.
 
 | Lane | Striker (pad) | Warden (pad) | P1 keys: Striker / Warden | P2 keys: Striker / Warden |
 |---|---|---|---|---|
@@ -154,7 +154,7 @@ Measured from the exact beat, either side:
 - A press counts for the note it is closest to, so one missed note in a fast run doesn't spoil the next ones.
 - Pressing a lane with nothing in it costs nothing, but it uses up the press, so mashing gives you early Goods and no Windows.
 - Holds only need a good start and to be held. There is no release timing.
-- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The average of the middle half counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned in the Calibration tab of the options, and the results screen offers to correct whatever error is left.
+- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*: it belongs to a player because two people may hold different things, and a wireless gamepad is later than a keyboard. Taps on the sound minus taps on the picture give the *sound delay*, which belongs to the computer. One person is enough: if nobody taps on the other side, it gets the same press delay. Whoever wants to play without ever having calibrated is asked to do it first. They can put it off until the next time the game starts, or for good. The average of the middle half counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned in the Calibration tab of the options, and the results screen offers to correct whatever error is left.
 
 ## 2.7 Combos and score
 

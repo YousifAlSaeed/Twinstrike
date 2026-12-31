@@ -56,28 +56,24 @@ func _tap(player: int, role: int, lane: int, until: float) -> void:
 
 
 func _send(scheme: ControlScheme, role: int, lane: int, down: bool) -> void:
+	var input: int = scheme.inputs()[ControlScheme.LINK][0] if lane == LINK else scheme.inputs()[role][lane]
 	if scheme.type != ControlScheme.Type.GAMEPAD:
 		var key := InputEventKey.new()
-		key.physical_keycode = ControlScheme.LINK_KEYS[scheme.type][0] if lane == LINK else ControlScheme.KEYS[scheme.type][role][lane]
+		key.physical_keycode = input as Key
 		key.keycode = key.physical_keycode
 		key.pressed = down
 		Input.parse_input_event(key)
-	elif role == Role.WARDEN and lane in ControlScheme.PAD_WARDEN_AXES.values():
+	elif input >= ControlScheme.TRIGGER:
 		var trigger := InputEventJoypadMotion.new()
 		trigger.device = scheme.device
-		trigger.axis = ControlScheme.PAD_WARDEN_AXES.find_key(lane)
+		trigger.axis = (input - ControlScheme.TRIGGER) as JoyAxis
 		trigger.axis_value = 1.0 if down else 0.0
 		Input.parse_input_event(trigger)
 	else:
 		var button := InputEventJoypadButton.new()
 		button.device = scheme.device
 		button.pressed = down
-		if lane == LINK:
-			button.button_index = ControlScheme.PAD_LINK[0]
-		elif role == Role.STRIKER:
-			button.button_index = ControlScheme.PAD_STRIKER[lane]
-		else:
-			button.button_index = ControlScheme.PAD_WARDEN.find_key(lane)
+		button.button_index = input as JoyButton
 		Input.parse_input_event(button)
 
 

@@ -6,6 +6,10 @@ extends Node2D
 signal chosen(id: StringName)
 signal adjusted(id: StringName, direction: int)   ## left or right on a row that has a value
 
+## NORMAL: a value repeats while left or right is held. ONE_BY_ONE: it doesn't, because every step is a big one.
+## PICK: the value is only shown, and choosing the row works like on a row without one.
+enum Kind { NORMAL, ONE_BY_ONE, PICK }
+
 const REPEAT_DELAY := 0.38
 const REPEAT_EVERY := 0.07
 const HOLD_TIME := 0.4
@@ -35,12 +39,12 @@ var _accepted: bool = false         ## someone pressed accept since the last fra
 var _holder: String = ""            ## the key or pad that did, until it lets go
 
 
-## Each entry is [id, label] or [id, label, value_callable].
+## Each entry is [id, label], [id, label, value_callable] or [id, label, value_callable, kind].
 ## Input is ignored for `lock` seconds, so buttons still being mashed in a fight don't pick something.
 func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 	_rows.clear()
 	for row: Array in rows:
-		_rows.append({ "id": row[0], "label": row[1], "value": row[2] if row.size() > 2 else Callable() })
+		_rows.append({ "id": row[0], "label": row[1], "value": row[2] if row.size() > 2 else Callable(), "kind": row[3] if row.size() > 3 else Kind.NORMAL })
 	selected = clampi(start_at, 0, _rows.size() - 1)
 	hold_row = &""
 	_accept_for = -1.0
@@ -122,10 +126,10 @@ func _read_buttons(delta: float) -> void:
 	var sideways := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
 	if sideways == 0:
 		_waits_for_release = false
-	if sideways == 0 or _waits_for_release or not _rows[selected].value.is_valid():
+	if sideways == 0 or _waits_for_release or not _can_adjust(selected):
 		_held_for = 0.0
 	else:
-		if _held_for == 0.0 or (_held_for > REPEAT_DELAY + REPEAT_EVERY and not _rows[selected].value.call() in ["ON", "OFF"]):
+		if _held_for == 0.0 or (_held_for > REPEAT_DELAY + REPEAT_EVERY and _rows[selected].kind == Kind.NORMAL and not _rows[selected].value.call() in ["ON", "OFF"]):
 			_held_for = minf(_held_for, REPEAT_DELAY)
 			_adjust(sideways)
 		_held_for += delta
@@ -162,16 +166,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		Sfx.play("ui_move")
 	elif event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _no_clicks_for <= 0.0:
 		selected = row
-		if _rows[row].value.is_valid():
+		if _can_adjust(row):
 			var between_arrows := width * 0.5 - 56.0 - VectorFont.width(_rows[row].value.call(), text_size * 0.82) * 0.5
 			_adjust(1 if mouse.x > between_arrows else -1)
 		else:
 			_choose()
 
 
+func _can_adjust(row: int) -> bool:
+	return _rows[row].value.is_valid() and _rows[row].kind != Kind.PICK
+
+
 func _choose() -> void:
 	var row := _rows[selected]
-	if row.value.is_valid():
+	if _can_adjust(selected):
 		_adjust(1)
 		return
 	Sfx.play("ui_ok")
@@ -205,6 +213,6 @@ func _draw() -> void:
 		VectorFont.draw(self, row.label, Vector2(-half + 34.0, y), text_size * 0.82, color, HORIZONTAL_ALIGNMENT_LEFT)
 		var value: String = row.value.call()
 		VectorFont.draw(self, value, Vector2(half - 56.0, y), text_size * 0.82, color, HORIZONTAL_ALIGNMENT_RIGHT)
-		if is_on:
+		if is_on and _can_adjust(i):
 			VectorFont.draw(self, ">", Vector2(half - 34.0, y), text_size * 0.8, color)
 			VectorFont.draw(self, "<", Vector2(half - 78.0 - VectorFont.width(value, text_size * 0.82), y), text_size * 0.8, color)

@@ -31,6 +31,7 @@ var last_request: String = ""      ## the scene that was asked for most recently
 
 var _curtain := ColorRect.new()
 var _is_changing: bool = false
+var _followed: String = ""                     ## see follow()
 var _lost_pad: Array[bool] = [false, false]    ## per player: their gamepad was unplugged
 var _gave_up_pad: int = 1                      ## who last changed from a pad to something else: that pad goes to the other player first
 
@@ -45,6 +46,8 @@ func _ready() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_curtain)
 	_claim_connected_pads()
+	Online.fight_called.connect(_on_online_fight)
+	Online.lobby_called.connect(_on_online_lobby)
 	Input.joy_connection_changed.connect(_on_pad_changed)
 
 
@@ -64,11 +67,53 @@ func go_to(scene: String) -> void:
 	fade.tween_property(_curtain, "color:a", 0.0, FADE)
 
 
+## The partner's computer has already gone to a scene, so this one has to go there too, even if it is in the
+## middle of a change.
+func follow(scene: String) -> void:
+	_followed = scene
+	while _is_changing:
+		await get_tree().process_frame
+	if _followed == scene:
+		_followed = ""
+		go_to(scene)
+
+
+func _on_online_fight() -> void:
+	song_path = SONGS[Online.song]
+	start_phase = Online.part
+	follow(BATTLE)
+
+
+func _on_online_lobby() -> void:
+	opens_lobby = true
+	follow(TITLE)
+
+
+## Whether this fight can't be lost. Online the host decides that for both.
+func no_fail() -> bool:
+	return Online.no_fail if Online.is_linked() else Settings.no_fail
+
+
 # --- who plays
 
 ## True when one person plays with the CPU.
 func is_solo() -> bool:
 	return schemes[0].is_cpu() != schemes[1].is_cpu()
+
+
+## True when there is one person at this computer, with the CPU or with an online partner.
+func is_alone() -> bool:
+	return schemes[0].is_here() != schemes[1].is_here()
+
+
+## The partner sits at another computer. `player` is who this person is there.
+func start_online(player: int, device: int) -> void:
+	var mine := schemes[0] if schemes[0].is_here() else schemes[1]
+	if not is_alone() or mine.device != device:
+		var type := ControlScheme.Type.KEYBOARD_BOTH if device < 0 else ControlScheme.Type.GAMEPAD
+		mine = ControlScheme.create(type, device)
+	schemes[player] = mine
+	schemes[1 - player] = ControlScheme.create(ControlScheme.Type.ONLINE)
 
 
 ## Alone with the CPU, on whatever this person just used: a gamepad's number, or -1 for the keyboard.
@@ -83,7 +128,7 @@ func start_solo(device: int) -> void:
 
 ## Two people. Gamepads that are plugged in are handed out first, then the two halves of the keyboard.
 func start_duo() -> void:
-	if not schemes[0].is_cpu() and not schemes[1].is_cpu():
+	if schemes[0].is_here() and schemes[1].is_here():
 		return
 	schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
 	_claim_connected_pads()
@@ -119,9 +164,9 @@ func claim_pad(pad: int) -> int:
 		if schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad:
 			return player
 	for player: int in [1 - _gave_up_pad, _gave_up_pad]:
-		if schemes[player].is_cpu():
+		if not schemes[player].is_here():
 			continue
-		if schemes[player].type != ControlScheme.Type.GAMEPAD or is_solo():
+		if schemes[player].type != ControlScheme.Type.GAMEPAD or is_alone():
 			schemes[player] = ControlScheme.create(ControlScheme.Type.GAMEPAD, pad)
 			_lost_pad[player] = false
 			_gave_up_pad = 1
@@ -163,7 +208,7 @@ func give_back(pad: int) -> void:
 
 func _keyboard_for(player: int) -> ControlScheme:
 	var own_side := ControlScheme.Type.KEYBOARD_LEFT if player == 0 else ControlScheme.Type.KEYBOARD_RIGHT
-	var wanted := [ControlScheme.Type.KEYBOARD_BOTH if is_solo() else own_side, ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]
+	var wanted := [ControlScheme.Type.KEYBOARD_BOTH if is_alone() else own_side, ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]
 	for type: ControlScheme.Type in wanted:
 		var scheme := ControlScheme.create(type)
 		if not scheme.conflicts_with(schemes[1 - player]):

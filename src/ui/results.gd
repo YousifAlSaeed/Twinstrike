@@ -34,13 +34,28 @@ func _ready() -> void:
 	_menu.position = Vector2(960, 922 - (30 if _can_fix_timing() else 0))
 	_menu.open(_rows(), 0.8)
 	_menu.chosen.connect(_on_chosen)
+	Online.ended.connect(func(_message: String) -> void: _menu.open(_rows(), 0.3))
 
 
 func _rows() -> Array:
+	if _is_alone_now():
+		return [[&"levels", "LEAVE"]] + _timing_row()
 	var rows := [[&"again", "PLAY AGAIN"], [&"levels", "PICK A LEVEL"]]
-	if _can_fix_timing():
-		rows.append([&"timing", "FIX TIMING FOR NEXT TIME"])
-	return rows
+	return rows + _timing_row()
+
+
+func _timing_row() -> Array:
+	return [[&"timing", "FIX TIMING FOR NEXT TIME"]] if _can_fix_timing() else []
+
+
+## It was an online fight, and the partner has gone since.
+func _is_alone_now() -> bool:
+	return _result.get("is_online", false) and not Online.is_linked()
+
+
+## Someone at this computer. The CPU's timing and an online partner's are not this computer's business.
+func _is_here(player: Dictionary) -> bool:
+	return player.get("is_here", not player.is_cpu)
 
 
 ## A handful of presses says nothing about someone's timing.
@@ -49,7 +64,7 @@ func _has_played(player: Dictionary) -> bool:
 
 
 func _is_off(player: Dictionary) -> bool:
-	return not player.is_cpu and _has_played(player) and absf(player.error_ms) >= NOTICEABLE_MS
+	return _is_here(player) and _has_played(player) and absf(player.error_ms) >= NOTICEABLE_MS
 
 
 ## Everybody has their own press delay, so each player's average error can be taken out of theirs.
@@ -59,14 +74,18 @@ func _can_fix_timing() -> bool:
 
 func _on_chosen(id: StringName) -> void:
 	match id:
-		&"again": Session.go_to(Session.BATTLE)
+		&"again":
+			if Online.is_linked():
+				Online.call_fight(Session.start_phase)
+			else:
+				Session.go_to(Session.BATTLE)
 		&"levels": _leave()
 		&"timing":
 			for i in 2:
 				var player: Dictionary = _result.players[i]
 				if _is_off(player):
 					# Whoever plays alone may sit on either side next time, so both sides learn it.
-					for side: int in [0, 1] if _result.players[1 - i].is_cpu else [i]:
+					for side: int in [0, 1] if not _is_here(_result.players[1 - i]) else [i]:
 						Settings.nudge("press_delay_p%d_ms" % (side + 1), roundf(player.error_ms))
 					player.error_ms = 0.0  # it's in the settings now, so it can't be added twice
 			Settings.commit()
@@ -74,7 +93,10 @@ func _on_chosen(id: StringName) -> void:
 
 
 func _leave() -> void:
-	Session.opens_lobby = true
+	if Online.is_linked():
+		Online.call_lobby()
+		return
+	Session.opens_lobby = not _is_alone_now()
 	Session.go_to(Session.TITLE)
 
 
@@ -106,6 +128,8 @@ func _draw() -> void:
 		note += "   NO-FAIL"
 	elif _is_best:
 		note += "   NEW BEST"
+	if _is_alone_now():
+		note += "   YOUR PARTNER IS GONE"
 	VectorFont.draw(self, note, Vector2(960, 150), 20.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	_draw_team()
 	for i in 2:
@@ -140,7 +164,7 @@ func _draw_player(i: int) -> void:
 	var right := area.end.x - 34.0
 	var top := area.position.y
 	UiArt.panel(self, area, Palette.TEXT)
-	VectorFont.draw(self, "CPU" if p.is_cpu else "PLAYER %d" % (i + 1), Vector2(area.get_center().x, top + 46), 32.0, Palette.TEXT)
+	VectorFont.draw(self, "CPU" if p.is_cpu else "PLAYER %d" % (i + 1) if not _result.get("is_online", false) else "YOU" if _is_here(p) else "PARTNER", Vector2(area.get_center().x, top + 46), 32.0, Palette.TEXT)
 	VectorFont.draw(self, str(p.score), Vector2(area.get_center().x, top + 106), 44.0, Palette.hot(Palette.TEXT, 1.2))
 
 	var had_notes: Array = p.get("had_notes", [true, true])

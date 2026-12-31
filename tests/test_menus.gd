@@ -110,7 +110,7 @@ func test_cpu_agrees_to_every_swap() -> void:
 func test_pages_open_and_go_back() -> void:
 	_use(LEFT, RIGHT)
 	var title := _title()
-	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"guide", Title.Page.GUIDE, 2], [&"options", Title.Page.OPTIONS, 4]]:
+	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"online", Title.Page.ONLINE, 2], [&"guide", Title.Page.GUIDE, 3], [&"options", Title.Page.OPTIONS, 5]]:
 		title._on_chosen(step[0])
 		check_equal(title._page, step[1], "%s opens" % step[0])
 		title._go_back()

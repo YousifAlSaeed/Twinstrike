@@ -37,6 +37,16 @@ class PlayerScore:
 	var error_sum: float = 0.0
 	var error_count: int = 0
 
+	func copy_from(other: PlayerScore) -> void:
+		score = other.score
+		combo = other.combo
+		best_combo = other.best_combo
+		counts.assign(other.counts)
+		points.assign(other.points)
+		possible.assign(other.possible)
+		error_sum = other.error_sum
+		error_count = other.error_count
+
 
 var players: Array[PlayerScore] = [PlayerScore.new(), PlayerScore.new()]
 var link_combo: int = 0
@@ -81,6 +91,24 @@ func setup(chart: Chart, judge: Judge, roles: RoleManager, link: LinkSystem) -> 
 			ChartNote.Kind.PARRY: parries += 1
 			ChartNote.Kind.FINISHER: finishers += 1
 			ChartNote.Kind.RESONANCE: resonances += 1 if note.role == Role.STRIKER else 0
+
+
+func copy_from(other: ScoreKeeper) -> void:
+	for player in 2:
+		players[player].copy_from(other.players[player])
+	link_combo = other.link_combo
+	best_link_combo = other.best_link_combo
+	parries = other.parries
+	parries_clean = other.parries_clean
+	finishers = other.finishers
+	finishers_cleared = other.finishers_cleared
+	twins = other.twins
+	twins_struck = other.twins_struck
+	resonances = other.resonances
+	resonance_credit = other.resonance_credit
+	swap_points = other.swap_points
+	swap_possible = other.swap_possible
+	tactical_swaps = other.tactical_swaps
 
 
 ## Notes that a tactical swap took away don't count for or against anybody. Neither does a Finisher

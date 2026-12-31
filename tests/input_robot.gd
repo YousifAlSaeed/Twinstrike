@@ -7,6 +7,8 @@ const LINK := -1    ## used in place of a lane
 
 var battle: Battle
 var link_beats: Array[float] = []     ## both players press Link on these beats
+var players: Array[int] = [0, 1]      ## who it plays for
+var spread: float = 0.0               ## how uneven its timing is, in seconds
 
 var _pressed: Dictionary = {}         # note id -> true
 var _releases: Array[Dictionary] = []
@@ -28,16 +30,23 @@ func _process(_delta: float) -> void:
 			_send(_releases[i].scheme, _releases[i].role, _releases[i].lane, false)
 			_releases.remove_at(i)
 	for note: ChartNote in battle.sim.spawner.live.duplicate():
-		if note.state != ChartNote.State.PENDING or _pressed.has(note.id) or now < note.time:
+		if note.state != ChartNote.State.PENDING or _pressed.has(note.id) or now < note.time + _error(note):
 			continue
 		_pressed[note.id] = true
 		var player := battle.sim.roles.player_for(note.role, note.beat)
+		if player not in players:
+			continue
 		var hold := note.length * battle.clock.sec_per_beat if note.is_hold() else 0.0
 		_tap(player, note.role, note.lane, note.time + maxf(hold, 0.06))
 	if not link_beats.is_empty() and battle.clock.song_beat >= link_beats[0]:
 		link_beats.pop_front()
-		for player in 2:
+		for player in players:
 			_tap(player, Role.STRIKER, LINK, now + 0.06)
+
+
+## The same every time for the same note.
+func _error(note: ChartNote) -> float:
+	return sin(note.id * 12.9898) * spread
 
 
 func _tap(player: int, role: int, lane: int, until: float) -> void:

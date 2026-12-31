@@ -17,6 +17,17 @@ const SUITES := {
 	"playthrough": "res://tests/test_playthrough.gd",
 	"playthrough2": "res://tests/test_playthrough_2.gd",
 	"playthrough3": "res://tests/test_playthrough_3.gd",
+	"shared": "res://tests/test_shared.gd",
+	"sharedfights": "res://tests/test_shared_fights.gd",
+	"sharedfights2": "res://tests/test_shared_fights_2.gd",
+	"sharedfights3": "res://tests/test_shared_fights_3.gd",
+	"online": "res://tests/test_online.gd",
+	"onlinewaits": "res://tests/test_online_waits.gd",
+	"onlinemenus": "res://tests/test_online_menus.gd",
+	"twogames": "res://tests/test_two_games.gd",
+	"twogames2": "res://tests/test_two_games_2.gd",
+	"twogames3": "res://tests/test_two_games_3.gd",
+	"twogameslong": "res://tests/test_two_games_long.gd",
 	"scenes": "res://tests/test_scenes.gd",
 	"feedback": "res://tests/test_feedback.gd",
 	"fulllesson": "res://tests/test_fullsong_lesson.gd",
@@ -39,6 +50,8 @@ func _ready() -> void:
 	for suite_name: String in SUITES:
 		if wanted.is_empty() or suite_name in wanted:
 			failed += await _run(suite_name)
+	for ending: String in ["", Records.COPY, Records.DAMAGED]:
+		DirAccess.remove_absolute(Records.path + ending)
 	print("ALL PASSED" if failed == 0 else "%d FAILED" % failed)
 	for voice: AudioStreamPlayer in Sfx.get_children():
 		voice.stop()  # Godot reports sounds that are still ringing at exit as errors

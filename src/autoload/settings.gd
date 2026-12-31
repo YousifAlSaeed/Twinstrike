@@ -8,7 +8,7 @@ const SECTION := "settings"
 const SAVED := [
 	"sound_delay_ms", "press_delay_p1_ms", "press_delay_p2_ms", "calibrated_on",
 	"note_speed", "music_volume", "sfx_volume", "cpu_skill",
-	"no_fail", "reduced_flashing", "fullscreen", "show_hints", "last_song",
+	"no_fail", "reduced_flashing", "fullscreen", "show_hints", "last_song", "last_host",
 ]
 ## Lowest and highest value of every number. The menus and a damaged file both have to stay inside.
 const LIMITS := {
@@ -30,6 +30,7 @@ var no_fail: bool = false
 var reduced_flashing: bool = false   ## softer flashes, less shake, and no blinking or glitches
 var fullscreen: bool = false
 var show_hints: bool = true
+var last_host: String = ""           ## the address that was joined most recently
 var last_song: String = ""           ## the level that was started most recently, so the lobby opens on it
 
 var _can_save: bool = true

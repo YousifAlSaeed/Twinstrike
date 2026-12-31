@@ -4,7 +4,8 @@ extends Node
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed
+##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed,
+##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   part=2                        start at this part of the song, as in practice, counted from 0
 
@@ -83,6 +84,15 @@ func _take_screen(screen: String) -> void:
 			node = (load(Session.CALIBRATE) as PackedScene).instantiate()
 			add_child(node)
 			_pose_calibration(node, screen)
+		"online", "join", "calling", "hosting", "hostlobby", "guestlobby":
+			node = (load(Session.TITLE) as PackedScene).instantiate()
+			add_child(node)
+			_pose_online(node, screen)
+		"stopped":
+			node = await SceneDriver.play(self, _jitter, _miss, 0.12)
+			node.state = Battle.State.OVER
+			node.clock.set_paused(true)
+			node.menu.show_stopped("STOPPED", Online.MESSAGES[Online.End.LOST])
 		"solo":
 			Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH), ControlScheme.create(ControlScheme.Type.CPU)]
 			node = (load(Session.TITLE) as PackedScene).instantiate()
@@ -95,7 +105,24 @@ func _take_screen(screen: String) -> void:
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()
+	Online.leave()
 	await get_tree().process_frame
+
+
+## Pretends that there is a partner. Nothing is sent anywhere.
+func _pose_online(title: Title, screen: String) -> void:
+	Settings.last_host = "100.101.102.103"
+	Online.is_host = screen.begins_with("host")
+	Online.address = "100.101.102.103"
+	title._open_online()
+	match screen:
+		"join": title._on_chosen(&"join")
+		"calling": Online._enter(Online.State.JOINING)
+		"hosting": Online._enter(Online.State.HOSTING)
+		"hostlobby", "guestlobby":
+			Online.no_fail = screen == "guestlobby"
+			Online._enter(Online.State.LINKED)
+		_: Online.notice = Online.MESSAGES[Online.End.UNREACHABLE]
 
 
 ## Fills the calibration screen with believable taps.

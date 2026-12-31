@@ -18,6 +18,7 @@ const SUITES := {
 	"playthrough2": "res://tests/test_playthrough_2.gd",
 	"playthrough3": "res://tests/test_playthrough_3.gd",
 	"scenes": "res://tests/test_scenes.gd",
+	"feedback": "res://tests/test_feedback.gd",
 	"fulllesson": "res://tests/test_fullsong_lesson.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
 	"fullsong2": "res://tests/test_fullsong_2.gd",

@@ -29,19 +29,30 @@ That is what makes it different from other two-player rhythm games. Those are us
 
 ## 2.2 Roles and buttons
 
-Each role has four buttons, and the two sets never overlap. People can put them anywhere in the options. A button that is already in use trades places, so the sets still never overlap. Swapping roles is a physical movement: on a controller your work moves from your thumb to your index fingers, and on a keyboard your hand moves up one row, like raising a guard.
+A player has four buttons, one for each lane, and one for Link. Every kind of device has three layouts:
 
-| Lane | Striker (pad) | Warden (pad) | P1 keys: Striker / Warden | P2 keys: Striker / Warden |
-|---|---|---|---|---|
-| 1 | X / □ | LT / L2 | A / Q | J / U |
-| 2 | A / ✕ | LB / L1 | S / W | K / I |
-| 3 | Y / △ | RB / R1 | D / E | L / O |
-| 4 | B / ○ | RT / R2 | F / R | ; / P |
-| **Link** | any D-pad direction | any D-pad direction | Space | Enter |
+- **MODERN** is what everybody starts with. Every lane has a finger of its own, in the same order as on the screen, so nobody has to translate a lane into a place in a diamond of buttons.
+- **CLASSIC** is left, down, up, right, the same as every dance game. On a gamepad these are the game's first buttons, with four others for the Warden.
+- **CUSTOM** is whatever people make of it.
 
-- The Striker order is left, down, up, right, the same as every dance game, so it is familiar straight away.
+| Lane | 1 | 2 | 3 | 4 | Link |
+|---|---|---|---|---|---|
+| **Gamepad, MODERN** | LB / L1 | D-pad right | X / □ | RB / R1 | LT or RT |
+| **Gamepad, CLASSIC, Striker** | X / □ | A / ✕ | Y / △ | B / ○ | any D-pad direction |
+| **Gamepad, CLASSIC, Warden** | LT / L2 | LB / L1 | RB / R1 | RT / R2 | any D-pad direction |
+| **Keyboard, two hands, MODERN** | D | F | J | K | Space |
+| **Keyboard, two hands, CLASSIC** | ← | ↓ | ↑ | → | Space |
+| **P1 keys, MODERN** | A | S | D | F | Space |
+| **P1 keys, CLASSIC** | A | S | W | D | Space |
+| **P2 keys, MODERN** | J | K | L | ; | Enter |
+| **P2 keys, CLASSIC** | ← | ↓ | ↑ | → | Enter |
+
+- **The buttons stay the same after a swap.** The swap changes the job, and that is hard enough. A press then counts for the player's own closest note in that lane, whichever role it belongs to, so nobody has to know on which side of the gate they are. CLASSIC on a gamepad is the exception: there a swap moves your work from your thumb to your index fingers.
+- **AFTER A SWAP** in the options gives any layout four other buttons for the Warden, or takes them away. Then the two sets never overlap.
+- Changing a button of MODERN or CLASSIC makes a CUSTOM copy with that change. The two themselves never change. A button that is already in use trades places. Whoever had changed their buttons before there were layouts has them as CUSTOM.
+- The options show a picture of the gamepad or keyboard, and so does the lobby. White buttons are for both roles, orange and blue ones for one of them, violet is Link. What is pressed lights up. The labels, and the places of the left stick and the D-pad, follow the maker of the gamepad.
 - Keys are matched by physical position, so the layout still works on AZERTY and other keyboards.
-- Pressing the *wrong set* after a swap is never punished. The game flashes your correct buttons instead.
+- With four buttons for each role, pressing the *wrong set* after a swap is never punished. The game flashes your correct buttons instead.
 
 ### Striker notes (orange, pointed, aggressive)
 
@@ -106,7 +117,7 @@ Both players get a violet hold at the same moment, always starting on a strong b
 
 ## 2.5 Role swaps
 
-A swap always looks the same: a bright **gate** comes down both highways with the notes. Everything above the gate belongs to the new roles and is already drawn in the new colours. When the gate reaches your buttons, you are the other role. During the warning, your next set of buttons is shown under the current one so your hands can start moving.
+A swap always looks the same: a bright **gate** comes down both highways with the notes. Everything above the gate belongs to the new roles and is already drawn in the new colours. When the gate reaches your buttons, you are the other role. If you have other buttons for that role, they are shown under the current ones during the warning, so your hands can start moving.
 
 | Swap | Warning | When it is used |
 |---|---|---|
@@ -134,7 +145,7 @@ A swap always looks the same: a bright **gate** comes down both highways with th
 | Bar 33, beat 1 | Striker, resting | Warden: **Parry**, and an 11-beat Window opens |
 | Bar 33, beats 2 to 4 | Strikes in the gold | Blocks |
 | Bar 34, beat 1 | Strike. **Siren: EMERGENCY SWAP** | Block. Siren |
-| Bar 34, beat 2 | Strike. Hands start to move | Block. Hands start to move |
+| Bar 34, beat 2 | Strike. Get ready | Block. Get ready |
 | Bar 34, beat 3 | Gate lands. Now the **Warden** | Gate lands. Now the **Striker**. The Window is still open |
 | Bar 35, beats 1 and 2 | Blocks | Strikes, still ×2 |
 | Bar 35, beat 3 | Block | **Finisher** on the Window they opened themselves |
@@ -266,7 +277,7 @@ If the Warden misses `c2`, the Striker's lane 2 jams for four beats, and two of 
 
 **6. Heartbeat** (bars 37 to 40). The drums drop out. Two long Resonance Holds with a single hit between them, and two people trying not to let go. This is the stillest and the most tense part of the song, and it hands you a doubled score for the start of the hardest phase.
 
-**7. Cascade** (bars 41 to 57). The mastery check: swaps every four bars, then every two, then every bar. The notes themselves stay simple. The difficulty is entirely in changing hands.
+**7. Cascade** (bars 41 to 57). The mastery check: swaps every four bars, then every two, then every bar. The notes themselves stay simple. The difficulty is entirely in changing jobs.
 
 ```
 from bar  41      45      49      51      53      54      55      57
@@ -288,7 +299,7 @@ The three fights use the same rules and the same notes. What changes is how the 
 | Tempo | 126 BPM, 4/4 | 150 BPM, 3/4 | 175 BPM, 4/4 |
 | The two parts | One tune shared by two voices | The Warden is the "oom", the Striker is the "pah-pah" | The Warden is the kick drum, the Striker is the snare |
 | Swaps | 11, close together near the end | 11, in the middle of open Windows near the end | 13, and 4 of them are emergencies |
-| Asks you to | Learn every note, and change hands calmly | Count in threes, and carry a Window through a swap | Stay together when nothing is announced |
+| Asks you to | Learn every note, and change jobs calmly | Count in threes, and carry a Window through a swap | Stay together when nothing is announced |
 | Boss | An organ. Its chest opens with the Window | A carousel. It turns half around with every swap | A gate with two faces. The angry one always looks at the Warden |
 | Average bots win | about 13 of 16 | about 11 of 16 | about 8 of 16 |
 

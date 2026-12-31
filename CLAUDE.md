@@ -18,6 +18,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,controls,calibration,buttons,warning,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio`, `controls` and `calibration` are the tabs of the options, `buttons` is the page for changing them, `warning` asks for a calibration, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
+| Choose the buttons in those pictures | add `labels=pads` or `labels=keys`, `preset=modern`, `classic` or `custom`, `pad=xbox`, `ps5` or `switch`, `layout=keyboard_both` for whose page it is, `hold=1` to hold two buttons down |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
@@ -70,6 +71,7 @@ The parts of `BattleSim`:
 - **If a rule can be decided without looking at pixels, it goes in `src/core/`.** `BattleSim.step(time)` can play the whole song in under a second, and that is how the balance is tested. `Feedback` and the drawing code never change the game.
 - **Time comes from the music.** Only `BeatManager` talks to the audio player. Everything else reads `clock.song_beat`.
 - **On the same beat, press order must not matter.** Two people never press at the same instant. `is_staggered()` and `_is_finisher_beat()` in `link_system.gd` exist for this, and both have tests.
+- **One button can be for both roles.** A press of it has the role `Role.EITHER`, and the `Judge` gives it to the player's own closest note in that lane. Never turn it into the role of this moment: around a swap that would be wrong.
 - **Position is the player, colour is the role, and shape repeats the colour.** Player 1 is always on the left. Orange and pointing up is the Striker, blue and pointing down is the Warden. Gold only means a Window, violet only means Resonance.
 - **Whatever blinks, flickers or shakes listens to LESS FLASHING.** Multiply flashes and shake by `Settings.flash_scale()`, and send blinking through `Settings.steady()`.
 - **A new variable in a rules class belongs in its `copy_from()`** (or `copy()`), and in `BattleSim.fingerprint()` if it can change the result. Online play copies the whole fight every frame. The `shared` tests notice most of what is forgotten.
@@ -86,7 +88,9 @@ The parts of `BattleSim`:
 | Ranks and score weights | constants at the top of `score_keeper.gd` |
 | Boss health, notes, swaps, hints | the level's file in `songs/`, then **render its music again** if notes changed |
 | Adding a level or a boss | the list in `docs/CHARTING.md`, under "Adding a level" |
-| Buttons in a fight | `control_scheme.gd`. The constants are only the normal ones: ask `inputs()`, because people can change them |
+| Buttons in a fight | `PRESETS` in `control_scheme.gd` has MODERN and CLASSIC. Ask `inputs()` for the ones in use, and `keeps_hands()` whether both roles have the same |
+| The picture of a gamepad or keyboard | `device_art.gd` for everything that lights up, `src/ui/art/` for the gamepad itself. The places in the script are places in that drawing |
+| Where the rows of the buttons page and the lobby are | `_place_buttons()` and `_place_lobby()` in `title.gd`. `MenuList.place()` draws them |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
 | An option, or its tab | `options_list.gd` for its row, its help and what left and right do, `settings.gd` for the value (`SAVED`, `LIMITS`, `apply()`) |
 | Colours | `palette.gd` |

@@ -56,6 +56,7 @@ var _no_fail: bool = false
 var _lost_early: int = -1                     ## whose controls changed before the song had started
 var _begins_at: int = -1                      ## online: my clock when the song has to start. -1 until the partner has loaded too
 var _number: int = 0                          ## online: which fight this is, see _is_on()
+var _waits_at_end: bool = false               ## online: the song is over here, but the partner takes long to get there
 var _paused_early: bool = false               ## online: the partner paused before the song had started here
 var _is_late: bool = false                    ## online: the song started after the agreed moment
 
@@ -134,6 +135,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Session.give_back(event.device)
 	if wants_pause and fight != null and state == State.PLAYING and not clock.is_running and Online.is_linked():
 		_leave()  # still waiting for the partner to load
+	if wants_pause and _waits_at_end and _is_on():
+		_leave()  # the partner may have paused just before the end, and gone for a walk
 	if wants_pause and _can_pause():
 		_pause()
 		get_viewport().set_input_as_handled()
@@ -527,9 +530,11 @@ func _hear_the_end() -> bool:
 			return false
 		fight.advance(_end_time() + SharedFight.TICK)
 		waited += get_process_delta_time()
-		if waited > 1.0 and hud.is_quiet():
+		_waits_at_end = waited > 1.0
+		if _waits_at_end and hud.is_quiet():
 			hud.announce("WAITING FOR YOUR PARTNER", Palette.TEXT, 34.0, 1.2)
 		await get_tree().process_frame
+	_waits_at_end = false
 	return not fight.truth.link.is_severed
 
 

@@ -254,6 +254,26 @@ func test_the_lost_screen_forgets_old_messages() -> void:
 	await _put_away(title)
 
 
+## The partner paused just before the end, and doesn't come back.
+func test_nobody_has_to_wait_for_ever_at_the_end() -> void:
+	var title := _title()
+	var battle := await _fight_with_a_guest(title)
+	var called := [0]
+	guest.lobby_called.connect(func() -> void: called[0] += 1)
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	battle._finish()
+	battle._unhandled_input(escape)
+	await _wait(0.3)
+	check_equal(called[0], 0, "a press at the very end doesn't throw the results away")
+	await _wait(1.0)
+	battle._unhandled_input(escape)
+	check(await _until(func() -> bool: return called[0] == 1 and Session.last_request == Session.TITLE), "after a while Escape takes both to the lobby")
+	battle.free()
+	await _put_away(title)
+
+
 ## Changes scenes for real, so this test steps out of the way first.
 func test_a_partner_who_leaves_while_the_screen_goes_dark() -> void:
 	var title := _title()

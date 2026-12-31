@@ -192,6 +192,18 @@ func test_cancelling() -> void:
 	await _put_away(title)
 
 
+func test_the_page_notices_that_tailscale_was_turned_on() -> void:
+	var title := _title()
+	title._open_online()
+	var really := title._has_tailscale
+	title._has_tailscale = not really  # as if somebody had just changed it
+	check(await _until(func() -> bool: return title._has_tailscale == really, Title.LOOK_EVERY + 1.0), "it looks again by itself")
+	Online.host("")
+	title._look_for_tailscale()
+	check_equal(Online.notice.is_empty(), really, "the message that it is off goes away when it is on")
+	await _put_away(title)
+
+
 func test_results_with_and_without_the_partner() -> void:
 	var title := _title()
 	check(await _host_with_a_guest(title), "a guest comes in")

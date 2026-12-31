@@ -1,0 +1,53 @@
+# TwinStrike
+
+**A two-player co-op rhythm game. One strikes, one guards, and the machine keeps swapping you.**
+
+![The Warden's parry has opened a Window, so the Striker's lanes are gold](docs/images/window.jpg)
+
+You and a friend are linked together against a living machine, and its pulse is the song. The **Warden** parries its attacks on the beat. A clean parry cracks its armour, and for a few beats everything the **Striker** does counts double, triple, or more. Then the machine flips the Link, and you trade jobs in the middle of the fight.
+
+There is one full level so far: **Iron Cantor**, a pipe organ that woke up. It takes a little over two minutes.
+
+## Play it
+
+You need [Godot 4.8](https://godotengine.org/download) or newer, the standard version. There is nothing else to install.
+
+1. Clone or download this repository.
+2. Open Godot, choose **Import**, and pick `project.godot`.
+3. Press **F5**.
+
+It is made for two people on one computer. If you are alone, set the other player to **PRACTICE BOT** on the title screen.
+
+## Controls
+
+You use a different set of buttons for each role, so a swap means moving your hands.
+
+| | Striker (orange) | Warden (blue) | Link |
+|---|---|---|---|
+| **Player 1, keyboard** | `A` `S` `D` `F` | `Q` `W` `E` `R` | `Space` |
+| **Player 2, keyboard** | `J` `K` `L` `;` | `U` `I` `O` `P` | `Enter` |
+| **Gamepad** | `X` `A` `Y` `B` | `LT` `LB` `RB` `RT` | D-pad |
+
+`Esc` or Start pauses. `F11` switches full screen. To use a gamepad, press any button on it at the title screen. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
+
+## How a fight works
+
+1. The Warden hits a gold **diamond** cleanly. A **Window** opens and the Striker's lanes turn gold.
+2. The Striker hits everything in the gold. Missing anything slams it shut and hurts you both.
+3. The Striker lands the **star** at the end to cash the Window in. That is where most of the damage comes from.
+4. All of this fills the **Charge**. When it is full, the Striker's next big hit is a **Breaker**, and for a while every block the Warden makes opens a Window.
+5. When a bright line comes down the lanes, you swap roles as it reaches your buttons.
+
+**HOW TO PLAY** on the title screen shows every note. Playing for the first time? Turn on **NO-FAIL** in the options.
+
+If your hits keep reading as early or late, the results screen tells you by how much and can fix it for you. If the picture and the sound don't line up, which is common on TVs and Bluetooth headphones, change **SOUND DELAY** in the options.
+
+![A role swap coming down the lanes](docs/images/swap.jpg)
+
+## Working on it
+
+- [`docs/DESIGN.md`](docs/DESIGN.md): the pitch and every rule, with numbers
+- [`docs/CHARTING.md`](docs/CHARTING.md): how to write a level
+- [`CLAUDE.md`](CLAUDE.md): how the code is put together, and what to watch out for. Written for the next developer, with or without an AI assistant
+
+All of the art, lettering, music and sound effects are made by code in this repository.

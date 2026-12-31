@@ -1,0 +1,98 @@
+# TwinStrike: notes for the next developer
+
+A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. There is one complete level, Iron Cantor, from title screen to results.
+
+Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason for it, and it is meant to match the code exactly. [`docs/CHARTING.md`](docs/CHARTING.md) covers writing levels. [`README.md`](README.md) has the controls.
+
+## Commands
+
+`godot` below is your Godot 4.8 program. The shell scripts need Bash (Git Bash is fine on Windows).
+
+| Task | Command |
+|---|---|
+| Play | `godot --path .` |
+| Refresh imports after adding a file or a `class_name` | `godot --headless --path . --import` |
+| All tests, in parallel, about 15 seconds | `GODOT=/path/to/godot tools/run_tests.sh` |
+| Some of them | `tools/run_tests.sh link judge` |
+| Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys` |
+| Take pictures of the menus | the same with `screens=title,guide,options,results,pause,severed` |
+| Render the music and sounds again | `python tools/render_audio.py` (needs numpy, and ffmpeg on PATH) |
+
+The snapshot tool plays the level with bots, much faster than real time. Use it after any visual change: it is the quickest way to see the climax of the song.
+
+## How it fits together
+
+```
+songs/*.json -> Chart -> BattleSim (all the rules) -> signals -> Feedback (sparks, sounds, shake)
+                            ^      ^                \-> read by -> Highway, Hud, boss, Operatives (drawing)
+              BeatManager --/      \-- PlayerInput x2, or BotPlayer
+              (time, from the audio)
+```
+
+| Folder | What is in it |
+|---|---|
+| `src/core/` | The rules. No drawing and no sound |
+| `src/battle/` | Everything on screen during a fight. `battle.gd` connects it all |
+| `src/ui/` | Title, results, menus |
+| `src/autoload/` | `Settings` (saved options), `Sfx` (sounds by name), `Session` (who plays on what, scene changes) |
+| `tests/` | Test suites, robots that play the level, and the snapshot tool |
+
+The parts of `BattleSim`:
+
+| Class | Job |
+|---|---|
+| `NoteSpawner` | Which notes are in play |
+| `RoleManager` | Who is Striker and who is Warden **at any beat**, and every kind of swap |
+| `Judge` | Which note a press belongs to, and how good it was |
+| `LinkSystem` | Everything shared: Windows, Charge, Pressure, Integrity, Resonance, jams, boss health |
+| `ScoreKeeper` | Combos, Link Score, Mastery, rank |
+
+## Rules worth keeping
+
+- **Notes belong to roles, never to players.** Ask `RoleManager.role_at(player, beat)` or `player_for(role, beat)`. This is why a swap can happen anywhere, even one the players start themselves.
+- **If a rule can be decided without looking at pixels, it goes in `src/core/`.** `BattleSim.step(time)` can play the whole song in under a second, and that is how the balance is tested. `Feedback` and the drawing code never change the game.
+- **Time comes from the music.** Only `BeatManager` talks to the audio player. Everything else reads `clock.song_beat`.
+- **On the same beat, press order must not matter.** Two people never press at the same instant. `is_staggered()` and `_is_finisher_beat()` in `link_system.gd` exist for this, and both have tests.
+- **Position is the player, colour is the role, and shape repeats the colour.** Player 1 is always on the left. Orange and pointing up is the Striker, blue and pointing down is the Warden. Gold only means a Window, violet only means Resonance.
+- **A swap needs a full beat of rest after it.** The chart tests check this and the other fairness rules.
+
+## Where to change things
+
+| To change | Look at |
+|---|---|
+| Damage, healing, Charge, how long things last | constants at the top of `link_system.gd` |
+| Timing windows | `judgement.gd` |
+| Ranks and score weights | constants at the top of `score_keeper.gd` |
+| Boss health, notes, swaps, hints | `songs/iron_cantor.json`, then **render the music again** if notes changed |
+| Buttons | `control_scheme.gd` |
+| Colours | `palette.gd` |
+| How a hit looks and sounds | `feedback.gd` |
+| How strong the bot partner is | `SOLO_BOT_*` in `battle.gd` |
+
+After a balance change, run `tools/run_tests.sh playthrough`. It prints how bots of different skill do. Change the numbers in `docs/DESIGN.md` too.
+
+## Things that will surprise you
+
+- **2D HDR is on**, so colours in shaders are linear: 0.01 is already a visible grey. `Palette.hot()` makes a colour glow. Don't multiply colours yourself: orange turns yellow, and yellow means something else here.
+- **The lettering is drawn in code** (`VectorFont`): capitals, digits and some symbols. Any other character is skipped, which is why key labels fall back to Latin letters on other keyboard layouts.
+- **Commit the `.uid` files.** Godot uses them to find scripts.
+- **Losing window focus pauses the fight.** When you automate the game, set `battle.pause_on_focus_loss = false`.
+- **Tests must not change scenes under themselves**: `Session.is_pinned` stops that, and `Session.last_request` tells you what was asked for.
+- **Headless Godot sleeps between frames.** The test runner turns that down, or the scene tests would take minutes.
+- "V-Sync mode Mailbox is not available" at startup is harmless. Godot falls back to normal V-Sync.
+- `docs/` has a `.gdignore`, so Godot doesn't import the pictures in it.
+
+## What has and hasn't been checked
+
+Checked by the tests: every rule above, every script and scene, and the whole level played through real keyboard and gamepad events. Also checked in real time on one Windows 10 PC: the clock stays within about 10 ms of the audio, pausing and resuming keeps them together, and the game holds the display's 180 frames per second.
+
+Not checked yet:
+
+- Two people playing it. All of the balance comes from bots.
+- Real gamepads in real hands. The events were simulated.
+- How the music sounds to a person. It was written and mixed by numbers.
+- An exported build, other operating systems, and other graphics cards.
+
+## Commits
+
+Commits belong to the person who makes them. Don't list AI tools as an author, co-author or contributor, and don't add "generated with" lines.

@@ -231,6 +231,29 @@ func test_the_page_notices_that_tailscale_was_turned_on() -> void:
 	await _put_away(title)
 
 
+func _fight_with_a_guest(title: Title) -> Battle:
+	check(await _host_with_a_guest(title), "a guest comes in")
+	title._on_chosen(&"start")
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	return battle
+
+
+func test_the_lost_screen_forgets_old_messages() -> void:
+	var title := _title()
+	var battle := await _fight_with_a_guest(title)
+	battle.menu.show_pause()
+	battle.menu.notice = "YOUR PARTNER PAUSED"
+	battle.menu.show_severed(0.5, "ADVICE")
+	check_equal(battle.menu.notice, "", "which is not said again when the fight is lost")
+	battle.state = Battle.State.SEVERED
+	Online.ready_came.emit()
+	check_equal(battle.menu.notice, "", "and a late answer to the pause changes nothing")
+	battle.free()
+	await _put_away(title)
+
+
 ## Changes scenes for real, so this test steps out of the way first.
 func test_a_partner_who_leaves_while_the_screen_goes_dark() -> void:
 	var title := _title()

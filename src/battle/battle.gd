@@ -378,7 +378,9 @@ func _go_online() -> void:
 	Online.packet_came.connect(_on_packet)
 	Online.song_came.connect(_on_partners_song)
 	Online.pause_came.connect(_on_partner_paused)
-	Online.ready_came.connect(func() -> void: menu.notice = "YOUR PARTNER IS READY")
+	Online.ready_came.connect(func() -> void:
+		if state == State.PAUSED:
+			menu.notice = "YOUR PARTNER IS READY")
 	Online.resumed.connect(_count_in_together)
 	Online.ended.connect(_on_partner_gone)
 	Online.begun.connect(func(at_usec: int) -> void: _begins_at = at_usec)

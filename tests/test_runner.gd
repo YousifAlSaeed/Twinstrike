@@ -14,6 +14,7 @@ const SUITES := {
 	"scenes": "res://tests/test_scenes.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
 	"keys": "res://tests/test_keys.gd",
+	"pads": "res://tests/test_pads.gd",
 }
 
 

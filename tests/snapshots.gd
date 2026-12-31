@@ -33,8 +33,9 @@ func _ready() -> void:
 			"screens": _screens = parts[1].split(",")
 			"labels": keep_keys = true
 	DirAccess.make_dir_recursive_absolute(_out)
-	if not keep_keys:
-		Session.schemes = [ControlScheme.create(ControlScheme.Type.BOT), ControlScheme.create(ControlScheme.Type.BOT)]
+	Session.schemes = [ControlScheme.create(ControlScheme.Type.BOT), ControlScheme.create(ControlScheme.Type.BOT)]
+	if keep_keys:
+		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
 	for screen in _screens:
 		await _take_screen(screen)
 	if not _beats.is_empty():

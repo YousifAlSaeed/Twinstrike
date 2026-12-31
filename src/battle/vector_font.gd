@@ -91,6 +91,11 @@ static func width(text: String, size: float) -> float:
 	return maxf(units - GAP, 0.0) * size / UNITS
 
 
+## The size at which this text is at most `room` pixels wide, but never more than `size`.
+static func fitting(text: String, size: float, room: float) -> float:
+	return size * minf(1.0, room / maxf(1.0, width(text, size)))
+
+
 ## Draws `text` with `at` in its vertical middle. `at` is also the horizontal middle, or the left or
 ## right end, depending on `align`. A dark outline keeps it readable on top of anything.
 static func draw(canvas: CanvasItem, text: String, at: Vector2, size: float, color: Color,

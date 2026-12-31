@@ -93,6 +93,86 @@ func test_every_scheme_has_distinct_buttons() -> void:
 		check_equal(unique.size(), all.size(), "no key is used twice on a shared keyboard")
 
 
+func _all_inputs(types: Array) -> Array:
+	var all := []
+	for type: ControlScheme.Type in types:
+		for part: Array in ControlScheme.inputs_of(type):
+			all += part
+	return all
+
+
+## Whatever people do, no button does two things and every place has one.
+func test_buttons_trade_places() -> void:
+	var halves := [ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]
+	ControlScheme.bind(halves[0], Role.STRIKER, 0, KEY_J)
+	check_equal(ControlScheme.inputs_of(halves[1])[0][0], KEY_A, "a key from the other half of the keyboard is traded too")
+	ControlScheme.bind(halves[0], ControlScheme.LINK, 0, KEY_W)
+	check_equal(ControlScheme.inputs_of(halves[0])[1][1], KEY_SPACE, "Link trades as well")
+	ControlScheme.bind(halves[0], Role.WARDEN, 3, KEY_ENTER)
+	check_equal(ControlScheme.inputs_of(halves[1])[2], [KEY_R], "and never ends up without a key")
+	ControlScheme.bind(halves[0], Role.WARDEN, 3, KEY_ESCAPE)
+	check_equal(ControlScheme.inputs_of(halves[0])[1][3], KEY_ENTER, "Esc stays what it is")
+	var pad := ControlScheme.Type.GAMEPAD
+	ControlScheme.bind(pad, Role.WARDEN, 0, JOY_BUTTON_DPAD_UP)
+	check_equal(ControlScheme.inputs_of(pad)[2].size(), 3, "the D-pad has three more for Link")
+	for step in 300:
+		var type: ControlScheme.Type = ControlScheme.NAMES.keys()[step % 4]
+		var codes := range(0, 15) + [ControlScheme.TRIGGER + 4, ControlScheme.TRIGGER + 5] if type == pad else range(KEY_A, KEY_Z) + [KEY_SPACE, KEY_ENTER, KEY_SHIFT, KEY_KP_4]
+		ControlScheme.bind(type, step % 3, (step * 7) % 4, codes[(step * 31) % codes.size()])
+	for types: Array in [halves, [ControlScheme.Type.KEYBOARD_BOTH], [pad]]:
+		var all := _all_inputs(types)
+		check(all.all(func(input: int) -> bool: return all.count(input) == 1), "nothing is used twice")
+		for type: ControlScheme.Type in types:
+			var layout := ControlScheme.inputs_of(type)
+			check(layout[0].size() == 4 and layout[1].size() == 4 and layout[2].size() >= 1, "and nothing is missing")
+	var saved := ControlScheme.bound_to_save()
+	ControlScheme.load_bound(saved)
+	check_equal(ControlScheme.bound_to_save(), saved, "a file keeps all of it")
+	saved["gamepad"][0][0] = saved["gamepad"][0][1]
+	ControlScheme.load_bound(saved)
+	check_equal(ControlScheme.inputs_of(pad), ControlScheme.normal_inputs(pad), "a file with one button twice gives the normal ones")
+	for type: ControlScheme.Type in ControlScheme.NAMES:
+		ControlScheme.reset(type)
+	check(ControlScheme.bound_to_save().is_empty(), "normal buttons aren't saved")
+
+
+func test_changed_buttons_play() -> void:
+	var pad := ControlScheme.Type.GAMEPAD
+	ControlScheme.bind(pad, Role.STRIKER, 0, ControlScheme.TRIGGER + JOY_AXIS_TRIGGER_RIGHT)
+	ControlScheme.bind(pad, ControlScheme.LINK, 0, JOY_BUTTON_LEFT_STICK)
+	var input := _make(ControlScheme.create(pad, 0))
+	for value: float in [0.5, 0.9, 0.1]:
+		var motion := InputEventJoypadMotion.new()
+		motion.device = 0
+		motion.axis = JOY_AXIS_TRIGGER_RIGHT
+		motion.axis_value = value
+		input._input(motion)
+	for button: JoyButton in [JOY_BUTTON_X, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_DPAD_UP]:
+		var event := InputEventJoypadButton.new()
+		event.device = 0
+		event.button_index = button
+		event.pressed = true
+		input._input(event)
+	check_equal(_log, ["S1", "-S1", "W4", "LINK"] as Array[String], "a trigger strikes, X guards, and the stick calls Link")
+	check_equal([input.scheme.button_label(Role.STRIKER, 0), input.scheme.link_label()], ["RT", "LS"], "and the screen says so")
+	ControlScheme.reset(pad)
+
+
+func test_every_button_has_a_name_that_can_be_drawn() -> void:
+	var keyboard := ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH)
+	var pad := ControlScheme.create(ControlScheme.Type.GAMEPAD, 0)
+	for input: int in [KEY_SHIFT, KEY_CTRL, KEY_TAB, KEY_LEFT, KEY_F5, KEY_KP_4, KEY_PAGEDOWN, KEY_CAPSLOCK, KEY_1, KEY_COMMA, KEY_BACKSLASH, KEY_QUOTELEFT]:
+		_check_name(keyboard.input_label(input))
+	for input: int in range(0, 21) + [ControlScheme.TRIGGER + 4, ControlScheme.TRIGGER + 5]:
+		_check_name(pad.input_label(input))
+
+
+func _check_name(label: String) -> void:
+	check(not label.is_empty() and label.length() <= 5, "'%s' is short" % label)
+	for letter in label:
+		check(letter == " " or VectorFont.SHAPES.has(letter), "'%s' can be drawn" % label)
+
+
 func test_key_labels_fall_back_to_latin_letters() -> void:
 	var arabic_teh := 1578 as Key
 	check_equal(ControlScheme.latin_label([arabic_teh, KEY_J, KEY_J]), "J", "an Arabic layout shows the Latin letter")

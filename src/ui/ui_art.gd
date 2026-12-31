@@ -28,4 +28,4 @@ static func button(canvas: CanvasItem, at: Vector2, role: int, label: String, is
 	canvas.draw_colored_polygon(shape, Palette.hot(color, 1.2) if is_held else Palette.INK.lerp(color, 0.14))
 	NoteArt.outline(canvas, shape, Palette.hot(color, 1.8 if is_held else 1.0), 5.0)
 	canvas.draw_set_transform(Vector2.ZERO)
-	VectorFont.draw(canvas, label, at + Vector2(0, 2 if role == Role.STRIKER else -3), 19.0, Palette.INK if is_held else Palette.TEXT)
+	VectorFont.draw(canvas, label, at + Vector2(0, 2 if role == Role.STRIKER else -3), VectorFont.fitting(label, 19.0, 52.0), Palette.INK if is_held else Palette.TEXT)

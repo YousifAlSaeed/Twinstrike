@@ -14,6 +14,7 @@ const TRIGGER_OFF := 0.22   ## ...and released below this, so they don't flutter
 
 var scheme: ControlScheme
 var held: Array[Array] = [[false, false, false, false], [false, false, false, false]]   ## [role][lane]
+var _pulled: Dictionary = {}   ## the triggers that are down now
 
 
 func _input(event: InputEvent) -> void:
@@ -37,39 +38,41 @@ func _notification(what: int) -> void:
 
 
 func release_all() -> void:
+	_pulled.clear()
 	for role in 2:
 		for lane in 4:
 			_set_held(role, lane, false)
 
 
 func _read_key(event: InputEventKey) -> void:
-	for role in 2:
-		var lane: int = ControlScheme.KEYS[scheme.type][role].find(event.physical_keycode)
-		if lane >= 0:
-			_set_held(role, lane, event.pressed)
-			return
-	if event.pressed and not event.alt_pressed and event.physical_keycode in ControlScheme.LINK_KEYS[scheme.type]:
-		link_pressed.emit(player)
+	if event.pressed and event.alt_pressed and event.physical_keycode in scheme.inputs()[ControlScheme.LINK]:
+		return  # Alt+Enter is full screen
+	_read(event.physical_keycode, event.pressed)
 
 
 func _read_pad_button(event: InputEventJoypadButton) -> void:
-	var lane := ControlScheme.PAD_STRIKER.find(event.button_index)
-	if lane >= 0:
-		_set_held(Role.STRIKER, lane, event.pressed)
-	elif ControlScheme.PAD_WARDEN.has(event.button_index):
-		_set_held(Role.WARDEN, ControlScheme.PAD_WARDEN[event.button_index], event.pressed)
-	elif event.pressed and event.button_index in ControlScheme.PAD_LINK:
-		link_pressed.emit(player)
+	_read(event.button_index, event.pressed)
 
 
 func _read_trigger(event: InputEventJoypadMotion) -> void:
-	if not ControlScheme.PAD_WARDEN_AXES.has(event.axis):
+	if event.axis not in ControlScheme.TRIGGER_AXES:
 		return
-	var lane: int = ControlScheme.PAD_WARDEN_AXES[event.axis]
-	if event.axis_value >= TRIGGER_ON:
-		_set_held(Role.WARDEN, lane, true)
-	elif event.axis_value <= TRIGGER_OFF:
-		_set_held(Role.WARDEN, lane, false)
+	var was_down: bool = _pulled.get(event.axis, false)
+	var is_down := event.axis_value >= TRIGGER_ON or (was_down and event.axis_value > TRIGGER_OFF)
+	_pulled[event.axis] = is_down
+	if is_down != was_down:
+		_read(ControlScheme.TRIGGER + event.axis, is_down)
+
+
+func _read(input: int, down: bool) -> void:
+	var inputs := scheme.inputs()
+	for role in 2:
+		var lane: int = inputs[role].find(input)
+		if lane >= 0:
+			_set_held(role, lane, down)
+			return
+	if down and input in inputs[ControlScheme.LINK]:
+		link_pressed.emit(player)
 
 
 func _set_held(role: int, lane: int, down: bool) -> void:

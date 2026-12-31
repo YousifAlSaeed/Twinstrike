@@ -5,6 +5,8 @@ extends Node
 ## anything in here can be turned off or restyled without touching a rule.
 
 const SHAKE_DECAY := 6.0
+const SHAKE_REACH := 14.0             ## pixels, at a strength of 1
+const LANE_SHARE := 0.2               ## the lanes get only this much of a shake: people are reading them
 
 var _let_go_by: int = -1              ## who broke the last Resonance Hold, and when
 var _let_go_at: float = 0.0
@@ -44,6 +46,11 @@ func setup(battle: Battle) -> void:
 	_stage = battle.stage
 	_screen = battle.screen_fx.material as ShaderMaterial
 	_backdrop = battle.backdrop.material as ShaderMaterial
+	_screen.set_shader_parameter("road_x", Vector2(Highway.CENTERS[0], Highway.CENTERS[1]))
+	_screen.set_shader_parameter("road_y", Vector2(Highway.TOP_Y, Highway.HIT_Y))
+	_screen.set_shader_parameter("road_half", Highway.LANE_WIDTH * 2.0)
+	_screen.set_shader_parameter("road_top_scale", Highway.TOP_SCALE)
+	_screen.set_shader_parameter("road_lean", Highway.LEAN)
 
 	var judge := _sim.judge
 	judge.note_hit.connect(_on_note_hit)
@@ -92,7 +99,9 @@ func _process(delta: float) -> void:
 	_glitch = maxf(0.0, _glitch - delta * 3.0)
 	_split = maxf(0.0, _split - delta * 3.5)
 	_white = maxf(0.0, _white - delta * 3.0)
-	_stage.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 14.0
+	var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * SHAKE_REACH
+	_stage.position = jolt * LANE_SHARE  # with everything on it, so sparks stay lined up with the buttons
+	_boss.position = Boss.STANDS_AT + jolt * (1.0 - LANE_SHARE)
 
 	var link := _sim.link
 	var low := clampf((0.35 - link.integrity / LinkSystem.INTEGRITY_MAX) * 2.4, 0.0, 0.8)
@@ -115,6 +124,7 @@ func _process(delta: float) -> void:
 	_backdrop.set_shader_parameter("beat", beat)
 	_backdrop.set_shader_parameter("pulse", _clock.pulse(2.0) * scale)
 	_backdrop.set_shader_parameter("flash", scale)
+	_backdrop.set_shader_parameter("jolt", jolt / _stage.get_viewport_rect().size)
 	_backdrop.set_shader_parameter("energy", clampf(0.2 + 0.16 * _sim.chart.phase_index_at(beat), 0.2, 1.0))
 	_backdrop.set_shader_parameter("window_open", _open)
 	_backdrop.set_shader_parameter("resonance", _resonance)

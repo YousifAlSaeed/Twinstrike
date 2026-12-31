@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 	_reveal = maxf(0.0, _reveal - delta * 2.4)
 	_collapse = maxf(0.0, _collapse - delta * 2.6)
 	_gold = move_toward(_gold, 1.0 if _sim.link.is_window_open() and _role == Role.STRIKER else 0.0, delta * 7.0)
-	position.x = sin(_time * 90.0) * _hurt * 9.0 * Settings.flash_scale()
+	position.x = sin(_time * 90.0) * _hurt * 4.0 * Settings.flash_scale()
 	queue_redraw()
 
 

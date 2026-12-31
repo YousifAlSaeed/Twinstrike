@@ -6,6 +6,7 @@ shader_type canvas_item;
 uniform int hall : hint_range(0, 2) = 0;                    // 0 cathedral, 1 fairground, 2 storm (Chart.HALLS)
 uniform float beat = 0.0;
 uniform float pulse = 0.0;                                  // 1 on the beat, fading to 0
+uniform vec2 jolt = vec2(0.0);                              // the room shakes with the boss
 uniform float flash : hint_range(0.0, 1.0) = 1.0;            // Settings.flash_scale(): how bright lightning may get
 uniform float energy : hint_range(0.0, 1.0) = 0.3;          // rises through the song
 uniform float window_open : hint_range(0.0, 1.0) = 0.0;
@@ -110,15 +111,16 @@ vec3 storm(vec2 p, vec3 mood) {
 }
 
 void fragment() {
-	vec2 p = vec2((UV.x - 0.5) * ASPECT, UV.y);
+	vec2 uv = UV - jolt;
+	vec2 p = vec2((uv.x - 0.5) * ASPECT, uv.y);
 	vec3 side = mix(left_color, right_color, smoothstep(-0.35, 0.35, p.x));
 	vec3 mood = mix(side, gold, window_open * 0.65);
 	mood = mix(mood, violet, resonance * 0.55);
 	mood = mix(mood, red, danger * 0.6);
 
-	vec3 color = mix(vec3(0.0012, 0.0014, 0.0036), vec3(0.0060, 0.0072, 0.0170), smoothstep(1.0, 0.1, UV.y));
+	vec3 color = mix(vec3(0.0012, 0.0014, 0.0036), vec3(0.0060, 0.0072, 0.0170), smoothstep(1.0, 0.1, uv.y));
 
-	if (UV.y < HORIZON) {
+	if (uv.y < HORIZON) {
 		if (hall == 0) {
 			color += cathedral(p, mood);
 		} else if (hall == 1) {
@@ -128,17 +130,17 @@ void fragment() {
 		}
 	} else {
 		// Floor grid in perspective. It moves one tile per beat.
-		float depth = 0.075 / (UV.y - HORIZON + 0.006);
+		float depth = 0.075 / (uv.y - HORIZON + 0.006);
 		float across = p.x * depth * 5.0;
 		float along = depth * 3.0 + beat * 0.5;
 		float lines = smoothstep(0.06, 0.0, abs(fract(across) - 0.5) * 0.55 / max(depth, 0.3))
 				+ smoothstep(0.10, 0.0, abs(fract(along) - 0.5));
-		float near = smoothstep(HORIZON, 1.0, UV.y);
+		float near = smoothstep(HORIZON, 1.0, uv.y);
 		if (hall == 1) {  // chequered boards instead of a grid
-			lines = lines * 0.3 + mod(floor(across + 0.5) + floor(along + 0.5), 2.0) * smoothstep(0.02, 0.3, UV.y - HORIZON);
+			lines = lines * 0.3 + mod(floor(across + 0.5) + floor(along + 0.5), 2.0) * smoothstep(0.02, 0.3, uv.y - HORIZON);
 		}
 		color += mood * lines * near * (0.022 + 0.060 * energy * pulse);
-		color += mood * 0.022 * smoothstep(0.10, 0.0, UV.y - HORIZON) * (0.6 + 0.4 * pulse);
+		color += mood * 0.022 * smoothstep(0.10, 0.0, uv.y - HORIZON) * (0.6 + 0.4 * pulse);
 	}
 
 	float dust = noise(p * 5.0 + vec2(beat * 0.05, -beat * 0.12)) * noise(p * 11.0 - vec2(beat * 0.04, beat * 0.2));

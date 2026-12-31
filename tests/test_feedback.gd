@@ -138,3 +138,17 @@ func test_less_flashing_stops_the_stagger_flicker() -> void:
 		check_equal(seen.size(), 1 if calm else 2, "steady" if calm else "flickering")
 	Settings.reduced_flashing = false
 	boss.free()
+
+
+func test_the_lanes_stay_calm_when_everything_shakes() -> void:
+	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.02)
+	var lanes := 0.0
+	var boss := 0.0
+	for i in 60:
+		battle.feedback._shake = 2.0  # the explosion at the end, the strongest there is
+		battle.feedback._process(0.0)
+		lanes = maxf(lanes, battle.highways[0].global_position.length())
+		boss = maxf(boss, battle.boss.global_position.distance_to(Boss.STANDS_AT))
+	check(lanes > 0.5 and lanes < 8.5, "the lanes only tremble (%.1f pixels)" % lanes)
+	check(boss > 15.0, "while the boss really shakes (%.1f pixels)" % boss)
+	battle.free()

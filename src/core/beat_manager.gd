@@ -25,7 +25,6 @@ var _music: AudioStreamPlayer
 var _beats_per_bar: int = 4
 var _latency: float = 0.0
 var _latency_timer: float = 0.0
-var _last_frame: float = 0.0
 var _last_update_usec: int = 0
 var _last_beat: int = -1
 var _movie: bool = OS.has_feature("movie")
@@ -64,17 +63,16 @@ func pulse(sharpness: float = 3.0) -> float:
 
 
 ## The song time to use for a button press that is being handled right now.
-## Input is read once per frame, so on average a press is already half a frame old when we see it.
+## Input is read once per frame, so a press happened at some moment since the last one: on average half way.
 func input_time(player: int) -> float:
 	var since_update := 0.0 if _movie else (Time.get_ticks_usec() - _last_update_usec) / 1_000_000.0
 	var delay := 0.0 if is_raw else Settings.press_delay_ms(player) / 1000.0
-	return song_time + since_update - _last_frame * 0.5 - delay
+	return song_time + since_update * 0.5 - delay
 
 
 func _process(delta: float) -> void:
 	if not is_running:
 		return
-	_last_frame = delta
 	_latency_timer += delta
 	if _latency_timer > LATENCY_CHECK_EVERY:
 		_latency_timer = 0.0

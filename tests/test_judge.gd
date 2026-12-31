@@ -60,6 +60,15 @@ func test_fast_notes_in_one_lane_are_taken_in_order() -> void:
 	check_equal(sim.score.players[0].counts, [1, 0, 1, 0] as Array[int], "a late first hit doesn't eat the second note")
 
 
+## At 175 BPM two eighths are only 171 ms apart. One missed note must not drag the rest of the run down.
+func test_one_miss_stays_one_miss() -> void:
+	var sim := make_sim([[2, "2s 2s 2s 2s 2s 2s 2s 2s", ". . . ."]], [], { "bpm": 175 })
+	for i in range(1, 8):
+		press_at(sim, 0, Role.STRIKER, 2, 4.0 + i * 0.5, -0.044)
+	run_to(sim, 9.0)
+	check_equal(sim.score.players[0].counts, [7, 0, 0, 1] as Array[int], "one miss, seven perfect")
+
+
 func test_hold_pays_out_and_finishes_by_itself() -> void:
 	var sim := make_sim([[2, "2d:3 . . .", ". . . ."]])
 	var events := { "ticks": 0, "finished": 0, "dropped": 0 }

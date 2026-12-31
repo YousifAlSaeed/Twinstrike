@@ -5,7 +5,7 @@ extends Node2D
 
 enum Step { INTRO, HEAR, SEE, RESULT }
 
-const BPM := 100.0
+const BPM := 98.0                 ## at 100, a beat is a whole number of frames on a 60 Hz screen, and rounding would add up
 const LAST_BEAT := 46.0           ## give up waiting for taps here
 const FIRST_NOTE := 3             ## in the second part the notes need time to come down
 const KEYBOARD := -1
@@ -20,6 +20,7 @@ const PIXELS_PER_BEAT := 190.0
 var _step: Step = Step.INTRO
 var _tests: Array[TapTest] = [TapTest.new(), TapTest.new()]
 var _devices: Array[int] = [NOBODY, NOBODY]       ## per player: KEYBOARD, a gamepad's number, or NOBODY
+var _pulled: Dictionary = {}                      ## triggers that are down, so that one pull is one tap
 var _flash: Array[float] = [0.0, 0.0]
 var _next_step_in: float = -1.0
 var _time: float = 0.0
@@ -96,8 +97,11 @@ func _save() -> void:
 	Settings.sound_delay_ms = 0.0
 	Settings.nudge("sound_delay_ms", roundf(_sound_delay_ms()))
 	for player in 2:
-		# If only one person took part, both sides get their value: they may play on either one.
-		var test := usable[0] if usable.size() == 1 else _tests[player]
+		var test := _tests[player]
+		if not test.is_usable():
+			if not test.is_untouched():
+				continue  # they took part, but too unevenly to tell: they keep what they had
+			test = usable[0]  # nobody was here, and the one person there is may play on either side
 		var key := "press_delay_p%d_ms" % (player + 1)
 		Settings.set(key, 0.0)
 		Settings.nudge(key, roundf(test.press_delay_ms()))
@@ -162,6 +166,10 @@ func _is_row_complete() -> bool:
 # --- taps
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		if _is_new_pull(event as InputEventJoypadMotion):
+			_tap(event)
+		return
 	if not event.is_pressed() or event.is_echo() or not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if event.is_action("ui_cancel") and event is InputEventKey or _is_pad_menu_button(event):
@@ -171,6 +179,20 @@ func _input(event: InputEvent) -> void:
 		elif event is InputEventKey:
 			Session.go_to(Session.TITLE)
 		return
+	_tap(event)
+
+
+## The two triggers are the Warden's outer buttons, but they arrive as positions, not as presses.
+func _is_new_pull(event: InputEventJoypadMotion) -> bool:
+	if not ControlScheme.PAD_WARDEN_AXES.has(event.axis):
+		return false
+	var trigger := Vector2i(event.device, event.axis)
+	var was_down: bool = _pulled.get(trigger, false)
+	_pulled[trigger] = event.axis_value >= (PlayerInput.TRIGGER_OFF if was_down else PlayerInput.TRIGGER_ON)
+	return _pulled[trigger] and not was_down
+
+
+func _tap(event: InputEvent) -> void:
 	if not _is_testing() or not _clock.is_running:
 		return
 	var player := _player_of(event)

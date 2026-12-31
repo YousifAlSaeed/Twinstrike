@@ -1,7 +1,7 @@
 extends TestSuite
 ## The arithmetic behind the calibration screen, and the screen itself with a robot tapping.
 
-const SPB := 0.6
+const SPB := 60.0 / 98.0
 
 
 ## Taps by someone whose sound, picture and button are late by this many milliseconds, and who
@@ -72,6 +72,37 @@ func test_one_person_sets_both_sides() -> void:
 	check_near(saved[2], 25.0, "press delay of the side that was used", 4.0)
 
 
+## Two people took part and one of them was all over the place. They must not get the other one's value.
+func test_an_uneven_player_keeps_their_value() -> void:
+	Settings.press_delay_p1_ms = 12.0
+	var screen := _open_screen()
+	screen._tests = [_person(60.0, 0.0, 90.0, 0.0, 120.0), _person(60.0, 0.0, 25.0, 0.0)] as Array[TapTest]
+	screen._save()
+	check_near(Settings.press_delay_p1_ms, 12.0, "too uneven to tell")
+	check_near(Settings.press_delay_p2_ms, 25.0, "the steady one is saved", 5.0)
+	check_near(Settings.sound_delay_ms, 60.0, "and so is the sound delay", 6.0)
+	Settings.sound_delay_ms = 0.0
+	Settings.press_delay_p1_ms = 0.0
+	Settings.press_delay_p2_ms = 0.0
+	Settings.calibrated_on = ""
+	screen.free()
+
+
+func test_a_trigger_pull_is_one_tap() -> void:
+	var screen := _open_screen()
+	screen._devices = [0, 1] as Array[int]
+	screen._on_chosen(&"start")
+	for pull: float in [0.1, 0.7, 0.9, 1.0, 0.6, 0.0, 0.8]:
+		var event := InputEventJoypadMotion.new()
+		event.device = 1
+		event.axis = JOY_AXIS_TRIGGER_RIGHT
+		event.axis_value = pull
+		screen._input(event)
+	check_equal(screen._tests[1].count(TapTest.Row.HEARD), 2, "two pulls")
+	check(screen._tests[0].is_untouched(), "and only for the player who has that gamepad")
+	screen.free()
+
+
 func test_stopping_changes_nothing() -> void:
 	Settings.sound_delay_ms = 33.0
 	var screen := _open_screen()
@@ -105,7 +136,6 @@ func _run_screen(late: Dictionary, sound: float) -> Array[float]:
 			taps.sort_custom(func(a: int, b: int) -> bool: return late[a] < late[b])
 			for player: int in taps:
 				screen._clock.move_to(beat * SPB + (late[player] + (sound if hearing else 0.0)) / 1000.0)
-				screen._clock._last_frame = 0.0
 				screen._input(_key(keys[player]))
 		screen._process(0.01)
 		screen._process(2.0)

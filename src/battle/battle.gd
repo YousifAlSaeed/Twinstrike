@@ -37,6 +37,7 @@ var boss: Boss
 @onready var screen_fx: ColorRect = $ScreenLayer/ScreenFx
 @onready var menu: BattleMenu = $MenuLayer/BattleMenu
 
+var _count: int = 0                           ## goes up when a 3-2-1 begins or is called off, so an old one knows it is over
 var _stream: AudioStreamSynchronized
 var _stem_level: Array[float] = [1.0, 1.0]    ## per role
 var _stem_wanted: Array[float] = [1.0, 1.0]
@@ -80,6 +81,8 @@ func _ready() -> void:
 	clock.song_ended.connect(_finish)
 	await get_tree().create_timer(0.4).timeout  # let the scene settle before the clock starts
 	clock.start(music, chart)
+	if pause_on_focus_loss and not get_window().has_focus():
+		_pause()
 
 
 func _process(delta: float) -> void:
@@ -95,14 +98,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	var wants_pause := event.is_action_pressed("ui_cancel")
 	if event is InputEventJoypadButton and event.is_pressed():
 		wants_pause = (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
-	if wants_pause and state == State.PLAYING and clock.is_running:
+	if wants_pause and _can_pause():
 		_pause()
 		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_loss and is_node_ready() and state == State.PLAYING and clock.is_running:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_loss and is_node_ready() and _can_pause():
 		_pause()
+
+
+## While the fight runs, and also while the 3-2-1 after a pause counts down.
+func _can_pause() -> bool:
+	return (state == State.PLAYING and clock.is_running) or (state == State.PAUSED and not menu.visible)
 
 
 # --- input
@@ -124,7 +132,7 @@ func _on_link_pressed(player: int) -> void:
 
 ## A gamepad was unplugged, or came back. Stop the fight before the missing buttons cost them anything.
 func _on_scheme_changed(player: int) -> void:
-	if state == State.PLAYING and clock.is_running:
+	if _can_pause():
 		_pause()
 	inputs[player].release_all()
 	inputs[player].scheme = Session.schemes[player]
@@ -156,18 +164,25 @@ func _mix_stems(delta: float) -> void:
 
 func _pause() -> void:
 	state = State.PAUSED
+	_count += 1
 	clock.set_paused(true)
 	menu.show_pause()
 
 
 func _resume() -> void:
 	menu.hide()
+	_count += 1
+	var this_count := _count
 	for count in range(RESUME_COUNT, 0, -1):
 		hud.announce(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
 		Sfx.play("count")
-		await get_tree().create_timer(clock.sec_per_beat).timeout
+		# The song may have stopped anywhere in a beat. The last wait is as long as it takes to be in time with it.
+		var beats := 1.0 if count > 1 else fposmod(clock.song_beat, 1.0)
+		await get_tree().create_timer(beats * clock.sec_per_beat).timeout
+		if this_count != _count:
+			return
 	if pause_on_focus_loss and not get_window().has_focus():
-		menu.show_pause()
+		_pause()
 		return
 	state = State.PLAYING
 	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.

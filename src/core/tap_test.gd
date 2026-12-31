@@ -48,9 +48,17 @@ func counted(row: Row) -> Array:
 	return _taps[row].slice(WARM_UP, WARM_UP + WANTED)
 
 
-## The middle value, so one or two wild taps change nothing.
+## The average of the middle half, so a few wild taps change nothing. The one in the middle would do that too,
+## but at 60 frames per second it moves in steps.
 func delay_ms(row: Row) -> float:
-	return _median(counted(row))
+	var sorted := counted(row)
+	if sorted.is_empty():
+		return 0.0
+	sorted.sort()
+	@warning_ignore("integer_division")
+	var edge := sorted.size() / 4
+	var middle := sorted.slice(edge, sorted.size() - edge)
+	return middle.reduce(func(sum: float, tap: float) -> float: return sum + tap, 0.0) / middle.size()
 
 
 ## How much the taps scatter around that, comparable to a standard deviation.

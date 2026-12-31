@@ -151,9 +151,10 @@ Measured from the exact beat, either side:
 | **Miss** | later than that, or never | 0 | 0 |
 
 - These are slightly generous. Two people swapping roles on one screen have more to read than one person in a solo rhythm game.
+- A press counts for the note it is closest to, so one missed note in a fast run doesn't spoil the next ones.
 - Pressing a lane with nothing in it costs nothing, but it uses up the press, so mashing gives you early Goods and no Windows.
 - Holds only need a good start and to be held. There is no release timing.
-- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The middle value counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned under Options, and the results screen offers to correct whatever error is left.
+- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The average of the middle half counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned under Options, and the results screen offers to correct whatever error is left.
 
 ## 2.7 Combos and score
 

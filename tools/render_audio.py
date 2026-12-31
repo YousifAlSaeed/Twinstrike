@@ -283,7 +283,7 @@ def render_sfx():
 
 # ---------------------------------------------------------------- calibration
 
-def render_calibration(bpm=100, beats=48):
+def render_calibration(bpm=98, beats=48):
     """The beat for the calibration screen. The hats between the beats matter: people tap early
     to a bare metronome, but much closer to the beat when something fills the gaps."""
     spb = SR * 60 // bpm

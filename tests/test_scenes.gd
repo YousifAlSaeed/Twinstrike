@@ -31,6 +31,27 @@ func test_pause_and_resume() -> void:
 	battle.queue_free()
 
 
+func test_a_resume_can_be_called_off() -> void:
+	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.05)
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	battle._pause()
+	battle._resume()
+	check(not battle.menu.visible, "the count runs")
+	battle._unhandled_input(escape)
+	check(battle.menu.visible, "Esc stops the count")
+	battle._resume()
+	battle._on_scheme_changed(0)
+	check(battle.menu.visible and not battle.menu.notice.is_empty(), "so does a gamepad that comes loose")
+	await get_tree().create_timer(battle.clock.sec_per_beat * 3.5).timeout
+	check_equal(battle.state, Battle.State.PAUSED, "and the old counts don't start the fight")
+	battle._resume()
+	await get_tree().create_timer(battle.clock.sec_per_beat * 3.5).timeout
+	check_equal(battle.state, Battle.State.PLAYING, "but a new one does")
+	battle.queue_free()
+
+
 func _files_in(folder: String, ending: String) -> PackedStringArray:
 	var found := PackedStringArray()
 	for file in DirAccess.get_files_at(folder):

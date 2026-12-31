@@ -126,8 +126,10 @@ func _finish_hold(note: ChartNote) -> void:
 	hold_finished.emit(note)
 
 
-## The earliest open note this press could mean.
+## The open note this press was closest to. If it were the earliest one, then after one missed note in a fast
+## run, every press would count for the note before it.
 func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
+	var closest: ChartNote = null
 	for note in _spawner.live:
 		if note.state != ChartNote.State.PENDING or note.jammed:
 			continue
@@ -136,6 +138,7 @@ func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
 		# Any button lands the last hit of the fight.
 		if note.kind != ChartNote.Kind.TWIN_FINISHER and (note.role != role or note.lane != lane):
 			continue
-		if absf(time - note.time) <= reach(note) and _roles.player_for(note.role, note.beat) == player:
-			return note
-	return null
+		var gap := absf(time - note.time)
+		if gap <= reach(note) and (closest == null or gap < absf(time - closest.time)) and _roles.player_for(note.role, note.beat) == player:
+			closest = note
+	return closest

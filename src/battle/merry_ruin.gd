@@ -175,8 +175,10 @@ func _draw_roof(ride: float) -> void:
 		var front := sin(from + PI / STRIPES)
 		var light := 0.55 + 0.45 * front - 0.15 * cos(from + PI / STRIPES)
 		var cloth := _paint(accent, 0.62 * light) if i % 2 == 0 else _paint(Color(0.78, 0.74, 0.82), 0.62 * light)
+		if absf((left - ROOF_TOP).cross(right - ROOF_TOP)) < 40.0:
+			continue  # seen exactly from the side, so there is nothing to draw
 		draw_colored_polygon(PackedVector2Array([ROOF_TOP, left, right]), cloth)
-		if front > -0.1:  # the fringe
+		if front > 0.0 and absf(right.x - left.x) > 6.0:  # the fringe
 			var hang := Vector2(0, 20.0 + 5.0 * sin(_beat * PI + i))
 			_plate(PackedVector2Array([left, right, right.lerp(left, 0.2) + hang * 0.8, right.lerp(left, 0.5) + hang, right.lerp(left, 0.8) + hang * 0.8]), cloth.darkened(0.25), _steel(0.9), 2.0)
 			_draw_bulb(left, i, 6.0)

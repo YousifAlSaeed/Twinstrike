@@ -1,0 +1,108 @@
+extends Node
+## Plays the level with two bots, as fast as it can, and saves a picture at every beat you ask for:
+##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
+## Beats count from 0, so beat 80 is the start of bar 21. Other options:
+##   labels=keys                   show keyboard labels instead of blank bot buttons
+##   screens=title,guide,options,results,pause,severed
+
+const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
+
+var _out: String = "user://snapshots"
+var _beats: Array[float] = []
+var _jitter: float = 0.012
+var _miss: float = 0.0
+var _screens: PackedStringArray = []
+var _darkroom := SubViewport.new()
+
+
+func _ready() -> void:
+	_set_up_darkroom()
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	AudioServer.set_bus_mute(0, true)
+	Session.is_pinned = true
+	var keep_keys := false
+	for argument in OS.get_cmdline_user_args():
+		var parts := argument.split("=")
+		match parts[0]:
+			"out": _out = parts[1]
+			"beats": _beats.assign(Array(parts[1].split(",")).map(func(b: String) -> float: return b.to_float()))
+			"jitter": _jitter = parts[1].to_float()
+			"miss": _miss = parts[1].to_float()
+			"screens": _screens = parts[1].split(",")
+			"labels": keep_keys = true
+	DirAccess.make_dir_recursive_absolute(_out)
+	if not keep_keys:
+		Session.schemes = [ControlScheme.create(ControlScheme.Type.BOT), ControlScheme.create(ControlScheme.Type.BOT)]
+	for screen in _screens:
+		await _take_screen(screen)
+	if not _beats.is_empty():
+		await _take_beats()
+	for voice: AudioStreamPlayer in Sfx.get_children():
+		voice.stop()
+	await get_tree().create_timer(0.15).timeout
+	get_tree().quit()
+
+
+func _take_beats() -> void:
+	var last: float = _beats.max()
+	var chart := Chart.load_from(Session.song_path)
+	var is_near := func(beat: float) -> bool: return _beats.any(func(b: float) -> bool: return beat > b - WARM_UP and beat < b + 0.1)
+	await SceneDriver.play(self, _jitter, _miss, minf(1.0, (last + 0.5) / chart.total_beats), _take, is_near)
+
+
+func _take(battle: Battle) -> void:
+	if not _beats.is_empty() and battle.clock.song_beat >= _beats[0]:
+		await _save("beat_%06.2f" % _beats.pop_front())
+
+
+func _take_screen(screen: String) -> void:
+	var node: Node
+	match screen:
+		"pause":
+			node = await SceneDriver.play(self, _jitter, _miss, 0.12)
+			node._pause()
+		"severed":
+			node = await SceneDriver.play(self, 0.03, 0.4, 1.0, Callable(), func(_beat: float) -> bool: return false)
+			await get_tree().create_timer(1.6).timeout
+		"results":
+			var battle := await SceneDriver.play(self, _jitter, _miss, 1.0, Callable(), func(_beat: float) -> bool: return false)
+			battle.free()
+			node = (load(Session.RESULTS) as PackedScene).instantiate()
+			add_child(node)
+		_:
+			node = (load(Session.TITLE) as PackedScene).instantiate()
+			add_child(node)
+			node._open({ "title": 0, "guide": 1, "options": 2 }[screen])
+	await get_tree().create_timer(1.5).timeout
+	await _save(screen)
+	node.queue_free()
+	await get_tree().process_frame
+
+
+func _save(picture: String) -> void:
+	await RenderingServer.frame_post_draw
+	_darkroom.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var path := _out.path_join(picture + ".png")
+	_darkroom.get_texture().get_image().save_png(path)
+	print("saved ", path)
+
+
+## The game renders in linear light, so a picture taken straight from it looks far too dark.
+## This second viewport converts it to what the screen really shows.
+func _set_up_darkroom() -> void:
+	_darkroom.size = get_viewport().get_texture().get_size()
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+void fragment() {
+	vec3 c = clamp(texture(TEXTURE, UV).rgb, 0.0, 1.0);
+	COLOR = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 1.0);
+}"""
+	var print_out := TextureRect.new()
+	print_out.texture = get_viewport().get_texture()
+	print_out.material = ShaderMaterial.new()
+	(print_out.material as ShaderMaterial).shader = shader
+	_darkroom.add_child(print_out)
+	add_child(_darkroom)

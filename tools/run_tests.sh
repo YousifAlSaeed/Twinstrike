@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Runs every test suite at the same time, each in its own headless Godot.
 #   GODOT=/path/to/godot tools/run_tests.sh [suite ...]
-# Suites: chart roles judge link input playthrough
+# Suites: chart roles judge link input playthrough scenes fullsong keys
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-godot}"
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input playthrough)
+[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input playthrough scenes fullsong keys)
 
 logs=$(mktemp -d)
 pids=()
@@ -17,6 +17,7 @@ done
 failed=0
 for i in "${!suites[@]}"; do
 	wait "${pids[$i]}" || failed=1
+	grep -qE '^(SCRIPT )?ERROR' "$logs/${suites[$i]}" && failed=1
 	grep -vE '^(Godot Engine|ALL PASSED|[0-9]+ FAILED|[[:space:]]*$)' "$logs/${suites[$i]}"
 done
 rm -rf "$logs"

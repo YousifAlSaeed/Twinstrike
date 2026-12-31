@@ -11,16 +11,25 @@ const SUITES := {
 	"link": "res://tests/test_link.gd",
 	"input": "res://tests/test_input.gd",
 	"playthrough": "res://tests/test_playthrough.gd",
+	"scenes": "res://tests/test_scenes.gd",
+	"fullsong": "res://tests/test_fullsong.gd",
+	"keys": "res://tests/test_keys.gd",
 }
 
 
 func _ready() -> void:
+	Engine.max_fps = 0
+	OS.low_processor_usage_mode_sleep_usec = 1  # without a window Godot naps 7 ms after every frame
+	Session.is_pinned = true
 	var wanted := OS.get_cmdline_user_args()
 	var failed := 0
 	for suite_name: String in SUITES:
 		if wanted.is_empty() or suite_name in wanted:
 			failed += await _run(suite_name)
 	print("ALL PASSED" if failed == 0 else "%d FAILED" % failed)
+	for voice: AudioStreamPlayer in Sfx.get_children():
+		voice.stop()  # Godot reports sounds that are still ringing at exit as errors
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(0 if failed == 0 else 1)
 
 

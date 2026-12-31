@@ -84,3 +84,15 @@ func test_every_scheme_has_distinct_buttons() -> void:
 		for code: Key in all:
 			unique[code] = true
 		check_equal(unique.size(), all.size(), "no key is used twice on a shared keyboard")
+
+
+func test_key_labels_fall_back_to_latin_letters() -> void:
+	var arabic_teh := 1578 as Key
+	check_equal(ControlScheme.latin_label([arabic_teh, KEY_J, KEY_J]), "J", "an Arabic layout shows the Latin letter")
+	check_equal(ControlScheme.latin_label([KEY_Q, KEY_Q, KEY_A]), "Q", "a French layout shows its own letter")
+	check_equal(ControlScheme.latin_label([1603 as Key, KEY_SEMICOLON, KEY_SEMICOLON]), ";", "symbols work too")
+	for type: ControlScheme.Type in [ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]:
+		for role in 2:
+			for lane in 4:
+				var label := ControlScheme.create(type).button_label(role, lane)
+				check(VectorFont.SHAPES.has(label), "the lettering can draw '%s'" % label)

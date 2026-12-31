@@ -281,6 +281,27 @@ func test_unplugged_gamepad_pauses_the_fight() -> void:
 	check_equal(Session.schemes[1].type, RIGHT, "player 2 never noticed")
 
 
+func test_start_ends_a_pause() -> void:
+	_use(PAD, RIGHT)
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	await SceneDriver.drive(self, battle, 0.08)
+	await _hold(_pad_button(JOY_BUTTON_START), 1)
+	check(battle.menu.visible, "Start pauses")
+	await _hold(_pad_button(JOY_BUTTON_START), 1)
+	check(battle.menu.visible, "a second press right away is ignored, like every other button")
+	await _wait(MenuList.LONG_LOCK + MenuList.QUIET_TIME + 0.1)
+	await _hold(_pad_button(JOY_BUTTON_START), 1)
+	check(not battle.menu.visible, "later it carries on")
+	Session.last_request = ""
+	battle.menu.show_severed(0.5, "")
+	await _wait(0.8)
+	battle.menu.carry_on()
+	check(battle.menu.visible and Session.last_request.is_empty(), "after a lost fight it does nothing")
+	battle.free()
+
+
 func test_unplugged_gamepad_never_takes_the_partners_keys() -> void:
 	_use(PAD, LEFT)
 	Session._on_pad_changed(0, false)

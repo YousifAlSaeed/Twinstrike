@@ -42,7 +42,7 @@ You use a different set of buttons for each role, so a swap means moving your ha
 | **Alone, keyboard, two hands** | `D` `F` `J` `K` | `E` `R` `U` `I` | `Space` |
 | **Gamepad** | `X` `A` `Y` `B` | `LT` `LB` `RB` `RT` | D-pad |
 
-`Esc` or Start pauses. `F11` switches full screen. The options have four tabs: **GAME**, **DISPLAY**, **AUDIO** and **CALIBRATION**. Switch with `Q` and `E`, with `LB` and `RB`, or click one. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
+`Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there. The options have four tabs: **GAME**, **DISPLAY**, **AUDIO** and **CALIBRATION**. Switch with `Q` and `E`, with `LB` and `RB`, or click one. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
 
 ## How a fight works
 

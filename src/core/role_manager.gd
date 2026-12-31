@@ -28,6 +28,7 @@ var _sec_per_beat: float = 0.5
 var _first_note_beat: float = 0.0
 var _last_note_beat: float = 0.0
 var _called_beat: Array[float] = [-1.0, -1.0]
+var _holds: Array[Vector2] = []     ## from beat, to beat
 
 
 func setup(chart: Chart) -> void:
@@ -37,6 +38,9 @@ func setup(chart: Chart) -> void:
 	if not chart.notes.is_empty():
 		_first_note_beat = chart.notes[0].beat
 		_last_note_beat = chart.notes[-1].beat
+	for note in chart.notes:
+		if note.is_hold():
+			_holds.append(Vector2(note.beat, note.end_beat()))
 
 
 # --- questions anyone can ask
@@ -68,8 +72,15 @@ func is_revealed(at_beat: float) -> bool:
 	return true
 
 
+## True if both players could swap by pressing Link on the next strong beat.
 func tactical_available() -> bool:
-	return beat >= tactical_ready_at and beat >= _first_note_beat and _blocking_swap(beat) == null
+	var late := Judgement.WINDOWS[Judgement.GOOD] / _sec_per_beat
+	return _refusal(ceilf((beat - late) / _strong_every()) * _strong_every()).is_empty()
+
+
+## Link works on beats 1 and 3 of a bar, or only on beat 1 in a waltz.
+func strong_beats() -> String:
+	return "BEAT 1 OR 3" if _beats_per_bar == 4 else "BEAT 1"
 
 
 # --- running the swaps
@@ -102,19 +113,17 @@ func rest_after_swap() -> float:
 ## A player pressed Link. If both do it on the same strong beat, the roles swap at the next bar line.
 ## Returns the new swap, or null.
 func press_link(player: int, at_beat: float) -> RoleSwap:
-	var every := 2.0 if _beats_per_bar % 2 == 0 else float(_beats_per_bar)  # beats 1 and 3, or beat 1 of a waltz
-	var strong := roundf(at_beat / every) * every
+	if swaps.any(func(s: RoleSwap) -> bool: return s.kind == RoleSwap.Kind.TACTICAL and not s.done):
+		return null  # already agreed
+	var strong := roundf(at_beat / _strong_every()) * _strong_every()
 	if absf(at_beat - strong) * _sec_per_beat > Judgement.WINDOWS[Judgement.GOOD]:
 		link_refused.emit(player, "OFF THE BEAT")
 		return null
-	if strong < tactical_ready_at:
-		link_refused.emit(player, "RECHARGING")
+	var refusal := _refusal(strong)
+	if not refusal.is_empty():
+		link_refused.emit(player, refusal)
 		return null
-	var lead := maxf(TACTICAL_LEAD, TACTICAL_LEAD_TIME / _sec_per_beat)
-	var landing := ceilf((strong + lead - EPSILON) / _beats_per_bar) * _beats_per_bar
-	if strong < _first_note_beat or landing > _last_note_beat - _beats_per_bar or _blocking_swap(landing) != null:
-		link_refused.emit(player, "LINK LOCKED")
-		return null
+	var landing := _landing(strong)
 	_called_beat[player] = strong
 	if absf(_called_beat[1 - player] - strong) > EPSILON:
 		link_called.emit(player, strong)
@@ -126,6 +135,31 @@ func press_link(player: int, at_beat: float) -> RoleSwap:
 	swaps.append(swap)
 	swaps.sort_custom(func(a: RoleSwap, b: RoleSwap) -> bool: return a.beat < b.beat)
 	return swap
+
+
+func _strong_every() -> float:
+	return 2.0 if _beats_per_bar % 2 == 0 else float(_beats_per_bar)
+
+
+func _landing(strong: float) -> float:
+	var lead := maxf(TACTICAL_LEAD, TACTICAL_LEAD_TIME / _sec_per_beat)
+	return ceilf((strong + lead - EPSILON) / _beats_per_bar) * _beats_per_bar
+
+
+## Why a tactical swap called on this beat isn't possible. Empty if it is.
+func _refusal(strong: float) -> String:
+	if strong < tactical_ready_at:
+		return "RECHARGING"
+	var landing := _landing(strong)
+	if strong < _first_note_beat or landing > _last_note_beat - _beats_per_bar or _blocking_swap(landing) != null:
+		return "LINK LOCKED"
+	for swap in swaps:  # one swap at a time: not while the next one is already being announced
+		if not swap.done and landing > swap.beat - swap.warn + EPSILON and landing < swap.beat:
+			return "LINK LOCKED"
+	for hold in _holds:  # nobody should have to change hands in the middle of a hold
+		if hold.x < landing - EPSILON and hold.y > landing + EPSILON:
+			return "LINK LOCKED"
+	return ""
 
 
 func _flips_before(at_beat: float) -> int:

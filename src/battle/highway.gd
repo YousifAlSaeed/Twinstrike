@@ -457,6 +457,11 @@ func _draw_banner() -> void:
 	var color := Palette.role(_role)
 	var turn := absf(1.0 - _swap_flash * 2.0) if _swap_flash > 0.0 else 1.0
 	var title := Role.title(_role)
+	var soon := _next_swap_soon()
+	if soon != null:  # the last beats before a swap: who this player is about to be
+		var next_role := _sim.roles.role_at(player, soon.beat)
+		title = "%s IN %d" % [Role.title(next_role), maxi(1, ceili(soon.beat - _beat - 0.01))]
+		color = Palette.role(next_role)
 	var at := Vector2(center_x(), BANNER_Y)
 	draw_set_transform(at, 0.0, Vector2(1.0, maxf(turn, 0.05)))
 	var who := _input.scheme.short_name(player)

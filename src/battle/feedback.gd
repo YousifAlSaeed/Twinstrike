@@ -403,7 +403,7 @@ func _on_swap_warned(swap: RoleSwap) -> void:
 		RoleSwap.Kind.EMERGENCY:
 			_siren_on = true
 			_glitch = 1.0
-			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * 2.0)
+			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * swap.warn)
 			Sfx.play("siren")
 			for player in 2:
 				_rumble(player, 0.7, 0.7, 0.5)
@@ -411,15 +411,16 @@ func _on_swap_warned(swap: RoleSwap) -> void:
 			_hud.announce("TACTICAL SWAP", Palette.SAFE, 44.0, 0.9)
 			Sfx.play("warning", 1.12)
 		_:
-			if swap.warn >= 8.0:
-				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, 1.6)
+			if swap.warn > 4.0:
+				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, minf(1.6, (swap.warn - 4.0) * _clock.sec_per_beat))
 			Sfx.play("warning")
 
 
 func _on_swap_counted(swap: RoleSwap, beats_left: int) -> void:
 	if swap.kind == RoleSwap.Kind.EMERGENCY:
 		return
-	_hud.announce(str(beats_left), Palette.TEXT, 62.0, _clock.sec_per_beat * 0.9)
+	if _hud.is_quiet():  # each player's name plate counts too, so nothing important gets pushed aside
+		_hud.announce(str(beats_left), Palette.TEXT, 62.0, _clock.sec_per_beat * 0.9)
 	Sfx.play("count", 1.0 + 0.06 * (4 - beats_left))
 
 
@@ -451,5 +452,5 @@ func _on_beat(beat: int) -> void:
 		Sfx.play("roar", 0.9)
 		shake(0.3)
 	for phase in _sim.chart.phases:
-		if beat > 16 and is_equal_approx(phase.beat, beat):
+		if beat > 16 and is_equal_approx(phase.beat + 1.0, beat):  # a beat late: most phases start with a swap
 			_hud.announce(phase.name, Palette.TEXT, 46.0, 1.4)

@@ -130,3 +130,50 @@ func test_fast_songs_leave_time_after_a_tactical_swap() -> void:
 	var left := sim.chart.notes.filter(func(n: ChartNote) -> bool: return n.beat >= 12.0 and n.beat < 16.0 and n.state == ChartNote.State.PENDING)
 	check(left.all(func(n: ChartNote) -> bool: return (n.beat - 12.0) * sim.chart.sec_per_beat >= 0.44), "nothing comes within 0.45 seconds: %s" % [left])
 
+
+func test_tactical_swap_never_lands_inside_a_hold() -> void:
+	var rows := [[1, "1s . . .", "1b . . ."], [2, "2s . . .", "2b . . ."], [3, ". . 2R:6 .", ". . 2R:6 ."], [12, "1s . . .", "1b . . ."]]
+	var sim := make_sim(rows)
+	run_to(sim, 10.0)
+	check(not sim.roles.tactical_available(), "and nothing suggests it")
+	for player in 2:
+		sim.press_link(player, 10.0 * sim.chart.sec_per_beat)
+	check_equal(sim.score.tactical_swaps, 0, "beat 12 is in the middle of the hold")
+
+
+## The screen only offers a swap when pressing Link on the next strong beat would really work.
+func test_the_offer_to_swap_is_always_true() -> void:
+	for path: String in Session.SONGS:
+		var chart := Chart.load_from(path)
+		var every := 2.0 if chart.beats_per_bar == 4 else 3.0
+		var wrong := 0
+		var offered := 0
+		for i in int(chart.total_beats / every) - 1:
+			var sim := BattleSim.new()
+			add_child(sim)
+			sim.setup(Chart.load_from(path))
+			sim.link.no_fail = true
+			for beat in range(0, int(i * every) + 1, 4):
+				sim.step(beat * chart.sec_per_beat)
+			sim.step((i * every - 0.5) * chart.sec_per_beat)
+			var offer := sim.roles.tactical_available()
+			for player in 2:
+				sim.press_link(player, i * every * chart.sec_per_beat)
+			offered += 1 if offer else 0
+			wrong += 1 if offer != (sim.score.tactical_swaps == 1) else 0
+			sim.free()
+		check_equal(wrong, 0, "%s: offers that were wrong" % chart.id)
+		check(offered > 10, "%s: there are chances to swap (%d)" % [chart.id, offered])
+
+
+func test_buttons_of_the_next_role_are_forgiven() -> void:
+	var sim := make_sim([[1, "1s . . .", "1b . . ."], [4, "1s . . .", "1b . . ."]], [{ "bar": 3, "beat": 1, "kind": "scheduled", "warn": 4 }])
+	var scolded := [0]
+	sim.judge.wrong_stance.connect(func(_p: int) -> void: scolded[0] += 1)
+	press_at(sim, 0, Role.WARDEN, 1, 7.8)
+	check_equal(scolded[0], 0, "a hair before the swap")
+	press_at(sim, 0, Role.STRIKER, 1, 8.5)
+	check_equal(scolded[0], 0, "or just after it, with the old ones")
+	press_at(sim, 0, Role.STRIKER, 1, 10.5)
+	check_equal(scolded[0], 1, "but not for good")
+

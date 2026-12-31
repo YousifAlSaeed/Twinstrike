@@ -13,7 +13,8 @@ signal pressed_nothing(player: int, role: int, lane: int)
 signal wrong_stance(player: int)                 ## used the other role's buttons
 
 const TICK := 0.5                                ## beats between hold ticks
-const RELEASE_SLACK := 0.3                       ## beats before the end where letting go is fine
+const RELEASE_SLACK := 0.3                       ## beats before the end where letting go is fine...
+const RELEASE_SLACK_TIME := 0.14                 ## ...and at least this many seconds
 const FINISHER_LENIENCY := 1.5                   ## the very last note of a fight is a big moment, not a trap
 const STANCE_GRACE := 1.5                        ## beats after a swap before the wrong buttons are pointed out
 
@@ -46,7 +47,8 @@ func press(player: int, role: int, lane: int, time: float) -> void:
 	var note := _find_target(player, role, lane, time)
 	if note == null:
 		var beat := time / _sec_per_beat
-		if _roles.role_at(player, beat) != role and _roles.role_at(player, beat - STANCE_GRACE) != role:
+		var close := [beat, beat - STANCE_GRACE, beat + 1.0]  # around a swap both sets of buttons are fine
+		if close.all(func(at: float) -> bool: return _roles.role_at(player, at) != role):
 			wrong_stance.emit(player)
 		else:
 			pressed_nothing.emit(player, role, lane)
@@ -66,7 +68,7 @@ func press(player: int, role: int, lane: int, time: float) -> void:
 func release(player: int, role: int, lane: int, time: float) -> void:
 	for note in _spawner.live:
 		if note.state == ChartNote.State.HOLDING and note.player == player and note.role == role and note.lane == lane:
-			if time / _sec_per_beat >= note.end_beat() - RELEASE_SLACK:
+			if time / _sec_per_beat >= note.end_beat() - maxf(RELEASE_SLACK, RELEASE_SLACK_TIME / _sec_per_beat):
 				_finish_hold(note)
 			else:
 				note.state = ChartNote.State.MISSED

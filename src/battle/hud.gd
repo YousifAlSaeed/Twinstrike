@@ -48,6 +48,10 @@ func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0
 	_announcement = { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0 }
 
 
+func is_quiet() -> bool:
+	return _announcement.is_empty()
+
+
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
@@ -136,12 +140,12 @@ func _draw_link_row() -> void:
 		var partner := 1 - _link_caller
 		var pulse := 1.0 + 0.8 * _clock.pulse()
 		VectorFont.draw(self, "%s WANTS TO SWAP" % _input[_link_caller].scheme.short_name(_link_caller), Vector2(MID, 1018), 20.0, Palette.hot(Palette.TEXT, pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-		VectorFont.draw(self, "BOTH PRESS LINK ON BEAT 1 OR 3   P%d: %s" % [partner + 1, _input[partner].scheme.link_label()], Vector2(MID, 1048), 14.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		VectorFont.draw(self, "BOTH PRESS LINK ON %s   P%d: %s" % [_sim.roles.strong_beats(), partner + 1, _input[partner].scheme.link_label()], Vector2(MID, 1048), 14.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	elif _sim.link.pressure > 0 and _sim.roles.tactical_available():
 		var keys := [_input[0].scheme.link_label(), _input[1].scheme.link_label()].filter(func(key: String) -> bool: return not key.is_empty())
 		if keys.size() == 1:  # alone: the CPU follows
 			VectorFont.draw(self, "SWAP TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-			VectorFont.draw(self, "%s ON BEAT 1 OR 3" % keys[0], Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "%s ON %s" % [keys[0], _sim.roles.strong_beats()], Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		elif keys.size() == 2:
 			VectorFont.draw(self, "SWAP TOGETHER TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 			VectorFont.draw(self, "%s + %s" % keys, Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)

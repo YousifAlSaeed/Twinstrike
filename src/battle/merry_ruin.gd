@@ -141,9 +141,8 @@ func _draw_face() -> void:
 		var glow := (1.2 + 0.7 * _clock.pulse()) * _awake
 		if _siren > 0.0:
 			color = Palette.DANGER
-			glow = 2.6 if sin(_time * 26.0) > 0.0 else 0.5
-		if _stagger > 0.0:
-			glow *= 1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15
+			glow = _siren_glow()
+		glow *= _stagger_flicker()
 		draw_colored_polygon(PackedVector2Array([eye + Vector2(-7, 0), eye + Vector2(0, -48), eye + Vector2(7, 0), eye + Vector2(0, 46)]), _paint(accent, 0.55))
 		draw_circle(eye, 25.0, _steel(0.0))
 		draw_circle(eye, 17.0, Palette.hot(color, glow))

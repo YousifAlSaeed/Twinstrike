@@ -53,7 +53,7 @@ func _draw_pipes() -> void:
 	for i in range(-6, 7):
 		var x := i * 45.0
 		var height := 286.0 - absf(i) * 25.0
-		var breath := absf(sin(floorf(_beat * 2.0) * (2.3 + i * 0.77) + i)) * pow(1.0 - fposmod(_beat * 2.0, 1.0), 1.5) * _awake * (1.0 - _stagger)
+		var breath := Settings.steady(absf(sin(floorf(_beat * 2.0) * (2.3 + i * 0.77) + i)) * pow(1.0 - fposmod(_beat * 2.0, 1.0), 1.5), 0.35) * _awake * (1.0 - _stagger)
 		var top := -height - 10.0 * breath
 		var glow := _eye_colors[0].lerp(_eye_colors[1], (i + 6) / 12.0)
 		draw_polygon(
@@ -113,8 +113,7 @@ func _draw_head() -> void:
 		var glow := (1.3 + 0.7 * _clock.pulse()) * _awake
 		if _siren > 0.0:
 			color = Palette.DANGER
-			glow = 2.6 if sin(_time * 26.0) > 0.0 else 0.5
-		if _stagger > 0.0:
-			glow *= 1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15
+			glow = _siren_glow()
+		glow *= _stagger_flicker()
 		draw_colored_polygon(_move(socket, HEAD_AT), Palette.hot(color, glow))
 		_plate(_move(BROW if side == 0 else _mirror(BROW), HEAD_AT - Vector2(0, 6)), _steel(0.40 if side == 0 else 0.24), _steel(0.95), 3.0)

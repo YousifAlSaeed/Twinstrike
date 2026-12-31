@@ -18,6 +18,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed`. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
+| Take those pictures with LESS FLASHING on | add `calm=1` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
@@ -70,6 +71,7 @@ The parts of `BattleSim`:
 - **Time comes from the music.** Only `BeatManager` talks to the audio player. Everything else reads `clock.song_beat`.
 - **On the same beat, press order must not matter.** Two people never press at the same instant. `is_staggered()` and `_is_finisher_beat()` in `link_system.gd` exist for this, and both have tests.
 - **Position is the player, colour is the role, and shape repeats the colour.** Player 1 is always on the left. Orange and pointing up is the Striker, blue and pointing down is the Warden. Gold only means a Window, violet only means Resonance.
+- **Whatever blinks, flickers or shakes listens to LESS FLASHING.** Multiply flashes and shake by `Settings.flash_scale()`, and send blinking through `Settings.steady()`.
 - **A new variable in a rules class belongs in its `copy_from()`** (or `copy()`), and in `BattleSim.fingerprint()` if it can change the result. Online play copies the whole fight every frame. The `shared` tests notice most of what is forgotten.
 - **The rules may not ask for chance, the real time or the frame rate.** Two computers have to get the same answer from the same presses.
 - **Never trust what comes in from the network.** `Wire.unpack()` checks the layout, `Online` checks what it means, and `SharedFight.receive()` checks presses. Refuse a bad message as a whole.

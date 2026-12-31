@@ -5,6 +5,8 @@ extends Node
 ## anything in here can be turned off or restyled without touching a rule.
 
 const SHAKE_DECAY := 6.0
+const SHAKE_REACH := 14.0             ## pixels, at a strength of 1
+const LANE_SHARE := 0.2               ## the lanes get only this much of a shake: people are reading them
 
 var _let_go_by: int = -1              ## who broke the last Resonance Hold, and when
 var _let_go_at: float = 0.0
@@ -44,6 +46,11 @@ func setup(battle: Battle) -> void:
 	_stage = battle.stage
 	_screen = battle.screen_fx.material as ShaderMaterial
 	_backdrop = battle.backdrop.material as ShaderMaterial
+	_screen.set_shader_parameter("road_x", Vector2(Highway.CENTERS[0], Highway.CENTERS[1]))
+	_screen.set_shader_parameter("road_y", Vector2(Highway.TOP_Y, Highway.HIT_Y))
+	_screen.set_shader_parameter("road_half", Highway.LANE_WIDTH * 2.0)
+	_screen.set_shader_parameter("road_top_scale", Highway.TOP_SCALE)
+	_screen.set_shader_parameter("road_lean", Highway.LEAN)
 
 	var judge := _sim.judge
 	judge.note_hit.connect(_on_note_hit)
@@ -92,20 +99,22 @@ func _process(delta: float) -> void:
 	_glitch = maxf(0.0, _glitch - delta * 3.0)
 	_split = maxf(0.0, _split - delta * 3.5)
 	_white = maxf(0.0, _white - delta * 3.0)
-	_stage.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * 14.0
+	var jolt := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake * SHAKE_REACH
+	_stage.position = jolt * LANE_SHARE  # with everything on it, so sparks stay lined up with the buttons
+	_boss.position = Boss.STANDS_AT + jolt * (1.0 - LANE_SHARE)
 
 	var link := _sim.link
 	var low := clampf((0.35 - link.integrity / LinkSystem.INTEGRITY_MAX) * 2.4, 0.0, 0.8)
-	var wanted := maxf(low * (0.6 + 0.4 * _clock.pulse()), link.pressure * 0.12)
-	if _siren_on:  # one pulse per beat, so about two a second. Faster red flashing is a risk for some people.
-		wanted = maxf(wanted, 0.15 + 0.35 * _clock.pulse(1.0))
+	var wanted := maxf(low * (0.6 + 0.4 * Settings.steady(_clock.pulse(), 0.5)), link.pressure * 0.12)
+	if _siren_on:  # one pulse per beat, so never more than three a second. Faster red flashing is a risk for some people.
+		wanted = maxf(wanted, 0.15 + 0.35 * Settings.steady(_clock.pulse(1.0), 0.5))
 	_danger = lerpf(_danger, wanted, minf(1.0, delta * 10.0))
 	_open = move_toward(_open, 1.0 if link.is_window_open() else 0.0, delta * 5.0)
 	_resonance = move_toward(_resonance, 1.0 if link.is_resonating() else 0.0, delta * 2.0)
 
 	var scale := Settings.flash_scale()
 	_screen.set_shader_parameter("time", _time)
-	_screen.set_shader_parameter("glitch", _glitch * scale)
+	_screen.set_shader_parameter("glitch", Settings.steady(_glitch, 0.0))
 	_screen.set_shader_parameter("split", _split * scale)
 	_screen.set_shader_parameter("white", _white * scale)
 	_screen.set_shader_parameter("danger", _danger)
@@ -114,6 +123,8 @@ func _process(delta: float) -> void:
 	var beat := _clock.song_beat
 	_backdrop.set_shader_parameter("beat", beat)
 	_backdrop.set_shader_parameter("pulse", _clock.pulse(2.0) * scale)
+	_backdrop.set_shader_parameter("flash", scale)
+	_backdrop.set_shader_parameter("jolt", jolt / _stage.get_viewport_rect().size)
 	_backdrop.set_shader_parameter("energy", clampf(0.2 + 0.16 * _sim.chart.phase_index_at(beat), 0.2, 1.0))
 	_backdrop.set_shader_parameter("window_open", _open)
 	_backdrop.set_shader_parameter("resonance", _resonance)
@@ -234,8 +245,11 @@ func _on_hold_ticked(note: ChartNote) -> void:
 	var color := Palette.RESONANCE if note.kind == ChartNote.Kind.RESONANCE else Palette.role(note.role)
 	_fx.sparks(at, Palette.hot(color, 1.8), 7, 480.0, Vector2.UP, 0.8)
 	if note.kind == ChartNote.Kind.DRILL:
-		_fx.beam(_operatives.weapon_position(note.player), _boss.core_position(), Palette.hot(Palette.STRIKER, 1.7), 12.0, 0.2)
 		_rumble(note.player, 0.4, 0.0, 0.08)
+	if Settings.reduced_flashing:
+		return  # a beam or a bolt on every half beat is up to six flashes a second
+	if note.kind == ChartNote.Kind.DRILL:
+		_fx.beam(_operatives.weapon_position(note.player), _boss.core_position(), Palette.hot(Palette.STRIKER, 1.7), 12.0, 0.2)
 	elif note.kind == ChartNote.Kind.BRACE:
 		var guard := _operatives.weapon_position(note.player)
 		_fx.beam(_boss.core_position(), guard, Palette.hot(_boss.accent, 1.8), 22.0, 0.24)
@@ -303,7 +317,7 @@ func _on_breaker_fired(player: int) -> void:
 	_fx.sparks(_boss.core_position(), Palette.hot(Palette.STRIKER, 2.2), 70, 1300.0)
 	for size: float in [180.0, 300.0, 440.0]:
 		_fx.ring(_boss.core_position(), Palette.hot(Palette.STRIKER.lightened(0.3), 2.0), 40.0, size, 0.6, 14.0)
-	_hud.announce("STAGGERED: PARRY EVERYTHING", Palette.WARDEN.lightened(0.3), 34.0, 1.6)
+	_hud.announce("STAGGERED: PARRY EVERYTHING", Palette.WARDEN.lightened(0.3), 34.0, 1.6, Hud.Weight.ORDER)
 	Sfx.play("breaker")
 	Sfx.play("stagger")
 	shake(1.0)
@@ -369,7 +383,7 @@ func _on_resonance_broken(player: int) -> void:
 # --- the boss
 
 func _on_core_exposed() -> void:
-	_hud.announce("CORE EXPOSED", Palette.WINDOW, 48.0, 1.4)
+	_hud.announce("CORE EXPOSED", Palette.WINDOW, 48.0, 1.4, Hud.Weight.ORDER)
 	Sfx.play("core")
 	shake(0.5)
 
@@ -378,7 +392,7 @@ func _on_boss_killed() -> void:
 	_white = 0.12
 	_glitch = 0.5
 	shake(1.4)
-	_hud.announce("TWIN STRIKE", Palette.WINDOW, 70.0, 1.6)
+	_hud.announce("TWIN STRIKE", Palette.WINDOW, 70.0, 1.6, Hud.Weight.SWAP)
 	get_tree().create_timer(Boss.COLLAPSE_AT).timeout.connect(func() -> void:
 		Sfx.play("boss_die")
 		_white = 0.45
@@ -389,7 +403,7 @@ func _on_boss_killed() -> void:
 
 
 func boss_survived() -> void:
-	_hud.announce("IT'S STILL RUNNING", Palette.DANGER, 52.0, 2.6)
+	_hud.announce("IT'S STILL RUNNING", Palette.DANGER, 52.0, 2.6, Hud.Weight.SWAP)
 	Sfx.play("roar")
 	shake(0.8)
 
@@ -409,16 +423,16 @@ func _on_swap_warned(swap: RoleSwap) -> void:
 		RoleSwap.Kind.EMERGENCY:
 			_siren_on = true
 			_glitch = 1.0
-			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * swap.warn)
+			_hud.announce("EMERGENCY SWAP", Palette.DANGER, 54.0, _clock.sec_per_beat * swap.warn, Hud.Weight.SWAP)
 			Sfx.play("siren")
 			for player in 2:
 				_rumble(player, 0.7, 0.7, 0.5)
 		RoleSwap.Kind.TACTICAL:
-			_hud.announce("TACTICAL SWAP", Palette.SAFE, 44.0, 0.9)
+			_hud.announce("TACTICAL SWAP", Palette.SAFE, 44.0, 0.9, Hud.Weight.SWAP)
 			Sfx.play("warning", 1.12)
 		_:
 			if swap.warn > 4.0:
-				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, minf(1.6, (swap.warn - 4.0) * _clock.sec_per_beat))
+				_hud.announce("ROLE SWAP COMING", Palette.TEXT, 40.0, minf(1.6, (swap.warn - 4.0) * _clock.sec_per_beat), Hud.Weight.SWAP)
 			Sfx.play("warning")
 
 
@@ -432,7 +446,7 @@ func _on_swap_counted(swap: RoleSwap, beats_left: int) -> void:
 
 func _on_swapped(swap: RoleSwap) -> void:
 	_siren_on = false
-	_hud.announce("SWAP", Color.WHITE, 72.0, 0.55)
+	_hud.announce_over("SWAP", Color.WHITE, 72.0, 0.55)
 	Sfx.play("swap")
 	_split = 1.0
 	if swap.kind == RoleSwap.Kind.EMERGENCY:

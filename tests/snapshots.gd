@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
+##   calm=1                        with LESS FLASHING on
 ##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
@@ -36,6 +37,7 @@ func _ready() -> void:
 			"miss": _miss = parts[1].to_float()
 			"screens": _screens = parts[1].split(",")
 			"labels": keep_keys = true
+			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
 			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)

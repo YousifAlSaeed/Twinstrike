@@ -18,6 +18,8 @@ const CORE_AT := Vector2(0, 150)
 const CORE_RADIUS := 64.0
 const MUZZLES: Array[Vector2] = [Vector2(-438, -238), Vector2(438, -238)]  ## the top end of each highway
 const COLLAPSE_AT := 1.3                      ## seconds from the killing blow to the explosion
+const SPRING_STEP := 1.0 / 60.0               ## the longest step the recoil spring can take without overshooting
+const SPRING_LIMIT := 0.5                     ## seconds: after this long it is back at rest anyway
 const TURN_TIME := 0.5                        ## seconds a boss may take to turn around after a swap
 
 var accent := Color.WHITE                     ## its voice, its core, its beams and its health bar
@@ -106,13 +108,23 @@ func _process(delta: float) -> void:
 		_recoil[side] = maxf(0.0, _recoil[side] - delta * 5.0)
 		_eye_colors[side] = _eye_colors[side].lerp(Palette.role(_sim.roles.role_at(side, _beat)), minf(1.0, delta * 14.0))
 	_turn = minf(1.0, _turn + delta / TURN_TIME)
-	_velocity += (-_offset * 260.0 - _velocity * 17.0) * delta
-	_offset += _velocity * delta
+	_swing_back(delta)
 	var glow := 1.0 + _hurt * 0.55 * Settings.flash_scale()
 	modulate = Color(glow, glow, glow)
 	if _dead_for >= 0.0:
 		_die(delta)
 	queue_redraw()
+
+
+## The spring that pulls the boss back after a hit. A long frame is taken in small steps: in one big one
+## the spring would push harder than it should, and throw the boss across the screen.
+func _swing_back(delta: float) -> void:
+	var left := minf(delta, SPRING_LIMIT)
+	while left > 0.0:
+		var step := minf(left, SPRING_STEP)
+		_velocity += (-_offset * 260.0 - _velocity * 17.0) * step
+		_offset += _velocity * step
+		left -= step
 
 
 func _die(delta: float) -> void:
@@ -133,6 +145,18 @@ func _die(delta: float) -> void:
 
 
 # --- to be drawn by each boss
+
+## How bright the red eyes are during a siren: they blink about four times a second.
+func _siren_glow() -> float:
+	return Settings.steady(2.6 if sin(_time * 26.0) > 0.0 else 0.5, 1.8)
+
+
+## Eyes that cut out like a loose bulb while the boss is staggered. 1 when it isn't.
+func _stagger_flicker() -> float:
+	if _stagger <= 0.0:
+		return 1.0
+	return Settings.steady(1.0 if sin(_time * 37.0) + sin(_time * 23.0) > 0.4 else 0.15, 0.45)
+
 
 ## Whatever stands still behind it.
 func _draw_behind() -> void:
@@ -156,7 +180,7 @@ func _draw() -> void:
 	var sway := Vector2(sin(_beat * PI / 4.0) * 7.0, sin(_beat * PI) * 3.0 + _stagger * 26.0)
 	var tilt := _stagger * 0.07 * sin(_time * 3.0) + sin(_beat * PI / 8.0) * 0.012
 	if _dead_for >= 0.0:
-		sway += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * _dead_for
+		sway += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * 14.0 * _dead_for * Settings.flash_scale()
 	_draw_behind()
 	draw_set_transform(_offset + sway, tilt)
 	_draw_body()

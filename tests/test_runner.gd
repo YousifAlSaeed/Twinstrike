@@ -29,6 +29,7 @@ const SUITES := {
 	"twogames3": "res://tests/test_two_games_3.gd",
 	"twogameslong": "res://tests/test_two_games_long.gd",
 	"scenes": "res://tests/test_scenes.gd",
+	"feedback": "res://tests/test_feedback.gd",
 	"fulllesson": "res://tests/test_fullsong_lesson.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
 	"fullsong2": "res://tests/test_fullsong_2.gd",
@@ -42,13 +43,15 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	OS.low_processor_usage_mode_sleep_usec = 1  # without a window Godot naps 7 ms after every frame
 	Session.is_pinned = true
-	Records.path = "user://test_records.cfg"
+	Records.path = "user://test_records_%d.cfg" % OS.get_process_id()  # suites and other copies of the project run at the same time
 	Session.song_path = Session.SONGS[1]  # a real fight, not the lesson
 	var wanted := OS.get_cmdline_user_args()
 	var failed := 0
 	for suite_name: String in SUITES:
 		if wanted.is_empty() or suite_name in wanted:
 			failed += await _run(suite_name)
+	for ending: String in ["", Records.COPY, Records.DAMAGED]:
+		DirAccess.remove_absolute(Records.path + ending)
 	print("ALL PASSED" if failed == 0 else "%d FAILED" % failed)
 	for voice: AudioStreamPlayer in Sfx.get_children():
 		voice.stop()  # Godot reports sounds that are still ringing at exit as errors

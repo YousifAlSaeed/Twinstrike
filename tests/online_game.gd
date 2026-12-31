@@ -130,7 +130,8 @@ func _finish(end: String) -> void:
 	var file := FileAccess.open(_options.out, FileAccess.WRITE)
 	file.store_string(var_to_str(_told))
 	file.close()
-	DirAccess.remove_absolute(Records.path)
+	for ending: String in ["", Records.COPY]:
+		DirAccess.remove_absolute(Records.path + ending)
 	Online.leave()
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()

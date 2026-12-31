@@ -234,7 +234,7 @@ func _resume() -> void:
 	_count += 1
 	var this_count := _count
 	for count in range(RESUME_COUNT, 0, -1):
-		hud.announce(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
+		hud.announce_over(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
 		Sfx.play("count")
 		# The song may have stopped anywhere in a beat. The last wait is as long as it takes to be in time with it.
 		var beats := 1.0 if count > 1 else fposmod(clock.song_beat, 1.0)
@@ -495,7 +495,7 @@ func _count_in_together(at_usec: int, song_time: float) -> void:
 			continue
 		if not await _wait_until(due):
 			return
-		hud.announce(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
+		hud.announce_over(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
 		Sfx.play("count")
 	if await _wait_until(goes_on):
 		_carry_on()

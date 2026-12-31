@@ -66,11 +66,11 @@ func _draw_gate() -> void:
 				_steel(0.07), _steel(0.55), 3.0)
 		for column in 4:  # the song, as the bars of an equaliser
 			var x := lerpf(m * 206.0, inner, 0.13 + 0.17 * column)
-			var level := absf(sin(floorf(_beat * 2.0) * (2.1 + column * 0.83 + side) + column)) * (0.35 + 0.65 * _clock.pulse(1.2)) * _awake * (1.0 - _stagger)
+			var level := Settings.steady(absf(sin(floorf(_beat * 2.0) * (2.1 + column * 0.83 + side) + column)) * (0.35 + 0.65 * _clock.pulse(1.2)), 0.3 + 0.1 * column) * _awake * (1.0 - _stagger)
 			for block in 11:
 				var lit := block < 1.0 + level * 10.0
 				draw_rect(Rect2(x - 9.0, bottom - 28.0 - block * 36.0, 18.0, 24.0),
-						Palette.hot(accent.lerp(_eye_colors[side], block / 10.0), 0.55 + 0.25 * _clock.pulse()) if lit else _steel(0.16))
+						Palette.hot(accent.lerp(_eye_colors[side], block / 10.0), 0.55 + 0.25 * Settings.steady(_clock.pulse(), 0.5)) if lit else _steel(0.16))
 	# pillars and roof
 	for m: float in [-1.0, 1.0]:
 		draw_rect(Rect2(m * 236.0 - 28.0, -200, 56, 452), _steel(0.13))
@@ -112,9 +112,8 @@ func _pose(way: float) -> Transform2D:
 
 func _eye(side: int, color_scale: float) -> Color:
 	if _siren > 0.0:
-		return Palette.hot(Palette.DANGER, 2.6 if sin(_time * 26.0) > 0.0 else 0.5)
-	var flicker := 0.15 if _stagger > 0.0 and sin(_time * 37.0) + sin(_time * 23.0) <= 0.4 else 1.0
-	return Palette.hot(_eye_colors[side], color_scale * (1.2 + 0.7 * _clock.pulse()) * flicker * _awake)
+		return Palette.hot(Palette.DANGER, _siren_glow())
+	return Palette.hot(_eye_colors[side], color_scale * (1.2 + 0.7 * _clock.pulse()) * _stagger_flicker() * _awake)
 
 
 func _draw_calm_face(pose: Transform2D, side: int) -> void:

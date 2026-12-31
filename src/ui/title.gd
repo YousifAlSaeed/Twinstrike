@@ -62,7 +62,7 @@ const HELP := {
 	&"press_delay_2": "RAISE THIS IF THE GAME KEEPS CALLING PLAYER 2 LATE",
 	&"music": "HOW LOUD THE SONG IS",
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
-	&"flashing": "SOFTER FLASHES, NO GLITCHES, LESS SCREEN SHAKE",
+	&"flashing": "SOFTER FLASHES, NO BLINKING, NO GLITCHES, LESS SHAKE",
 	&"hints": "SHORT TIPS UNDER YOUR LANES WHILE YOU PLAY",
 	&"fullscreen": "ALSO ON F11",
 }
@@ -191,7 +191,8 @@ func _process(delta: float) -> void:
 			_inputs[i].scheme = Session.schemes[i]
 	_beat = (_music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()) * _levels[_level].bpm / 60.0
 	_backdrop.set_shader_parameter("beat", _beat)
-	_backdrop.set_shader_parameter("pulse", _pulse() * 0.6)
+	_backdrop.set_shader_parameter("pulse", _pulse() * 0.6 * Settings.flash_scale())
+	_backdrop.set_shader_parameter("flash", Settings.flash_scale())
 	_backdrop.set_shader_parameter("energy", 0.45)
 	queue_redraw()
 

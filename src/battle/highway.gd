@@ -15,7 +15,8 @@ const CENTERS: Array[float] = [430.0, 1490.0]
 const JUDGEMENT_Y := 912.0
 const BANNER_Y := 966.0
 const HINT_Y := 1028.0
-const INTRO_END := 14.0         ## beats: the "how to play this role" card is gone by now
+const INTRO_END := 14.0         ## beats: the "how to play this role" card is gone by now...
+const INTRO_CLEAR := 1.5        ## ...and at least this many seconds before the first note has to be hit
 
 var player: int = 0
 
@@ -34,6 +35,7 @@ var _hurt: float = 0.0
 var _wrong: float = 0.0
 var _reveal: float = 0.0
 var _collapse: float = 0.0
+var _intro_end: float = INTRO_END
 var _gold: float = 0.0          ## how golden the lanes are right now
 var _bot_held: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
@@ -43,6 +45,8 @@ func setup(for_player: int, sim: BattleSim, clock: BeatManager, input: PlayerInp
 	_sim = sim
 	_clock = clock
 	_input = input
+	if not sim.chart.notes.is_empty():
+		_intro_end = minf(INTRO_END, sim.chart.notes[0].beat - INTRO_CLEAR / sim.chart.sec_per_beat)
 	sim.roles.swapped.connect(func(_s: RoleSwap) -> void: _swap_flash = 1.0)
 	sim.roles.swap_warned.connect(func(s: RoleSwap) -> void: _reveal = 1.0 if s.kind == RoleSwap.Kind.EMERGENCY else 0.0)
 	sim.judge.wrong_stance.connect(func(p: int) -> void: _wrong = 1.0 if p == player else _wrong)
@@ -113,7 +117,7 @@ func _process(delta: float) -> void:
 	_reveal = maxf(0.0, _reveal - delta * 2.4)
 	_collapse = maxf(0.0, _collapse - delta * 2.6)
 	_gold = move_toward(_gold, 1.0 if _sim.link.is_window_open() and _role == Role.STRIKER else 0.0, delta * 7.0)
-	position.x = sin(_time * 90.0) * _hurt * 9.0 * Settings.flash_scale()
+	position.x = sin(_time * 90.0) * _hurt * 4.0 * Settings.flash_scale()
 	queue_redraw()
 
 
@@ -128,9 +132,9 @@ func _draw() -> void:
 	_draw_gates()
 	_draw_jams()
 	_draw_receptors()
+	_draw_intro_card()  # under the notes: it must never hide one
 	_draw_notes()
 	_draw_banner()
-	_draw_intro_card()
 
 
 ## The stretches of road between swaps, nearest first: [from beat, to beat, role].
@@ -239,7 +243,7 @@ func _draw_gates() -> void:
 		var next_role := _sim.roles.role_at(player, swap.beat)
 		var color := Palette.role(next_role)
 		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
-		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * sin(_time * 22.0))
+		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
 		_strip(0, 4, y + 26.0, y, Color(color, 0.0), Color(color, 0.5 * fade))
 		_strip(0, 4, y, y - 70.0, Color(color, 0.42 * fade), Color(color, 0.0))
 		draw_line(point(-0.12, y), point(4.12, y), Palette.fade(glow, fade), 7.0)
@@ -260,7 +264,7 @@ func _draw_jams() -> void:
 		var y := BED_END
 		while y > far:
 			var fade := _distance_fade(y)
-			var wobble := sin(y * 12.9 + _time * 40.0) * 0.08
+			var wobble := sin(y * 12.9 + Settings.steady(_time, 0.0) * 40.0) * 0.08
 			draw_line(point(lane + 0.12, y), point(lane + 0.88 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.55 * fade), 4.0)
 			draw_line(point(lane + 0.88, y), point(lane + 0.12 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.3 * fade), 3.0)
 			y -= 38.0
@@ -295,7 +299,7 @@ func _draw_note(note: ChartNote) -> void:
 			is_lost = true
 			alpha *= clampf(1.0 - since / 0.25, 0.0, 1.0)
 	if _reveal > 0.0 and note.beat > _beat + 1.0:  # an emergency swap has just thrown these at you
-		alpha *= 1.0 if sin(_time * 70.0 + note.id) > _reveal * 1.6 - 0.8 else 0.25
+		alpha *= Settings.steady(1.0 if sin(_time * 70.0 + note.id) > _reveal * 1.6 - 0.8 else 0.25, 1.0 - 0.6 * _reveal)
 	if alpha <= 0.01:
 		return
 
@@ -322,7 +326,7 @@ func _draw_note_face(note: ChartNote, alpha: float) -> void:
 	var link := _sim.link
 	match note.kind:
 		ChartNote.Kind.HEAVY:
-			NoteArt.heavy(self, link.is_breaker(note), _time, alpha)
+			NoteArt.heavy(self, link.is_breaker(note), Settings.steady(_time, 0.0), alpha)
 		ChartNote.Kind.FINISHER:
 			var is_open := link.is_in_window(note)
 			var is_sealed := not is_open and not _could_still_open(note)
@@ -400,7 +404,7 @@ func _draw_throw_line(catch_note: ChartNote, alpha: float) -> void:
 
 
 func _draw_twin_finisher(y: float, alpha: float) -> void:
-	var glow := Palette.hot(Palette.WINDOW, 1.6 + 0.5 * sin(_time * 16.0))
+	var glow := Palette.hot(Palette.WINDOW, 1.6 + 0.5 * Settings.steady(sin(_time * 16.0), 0.0))
 	_strip(0, 4, y + 30.0, y - 30.0, Color(Palette.WINDOW.darkened(0.4), 0.95 * alpha), Color(Palette.WINDOW.darkened(0.4), 0.95 * alpha))
 	for edge: float in [-30.0, 30.0]:
 		draw_line(point(0, y + edge), point(4, y + edge), Palette.fade(glow, alpha), 6.0)
@@ -422,7 +426,7 @@ func _draw_receptors() -> void:
 		draw_set_transform(at, 0.0, Vector2(1.06, 1.06 * maxf(turn, 0.05)))
 		draw_colored_polygon(shape, Color(Palette.INK.lerp(color, 0.45 if held else 0.08), 0.92))
 		if _lane_flash[lane] > 0.0:
-			draw_colored_polygon(shape, Palette.fade(Palette.hot(_lane_flash_color[lane], 1.5), _lane_flash[lane] * 0.8))
+			draw_colored_polygon(shape, Palette.fade(Palette.hot(_lane_flash_color[lane], 1.5), _lane_flash[lane] * 0.8 * Settings.flash_scale()))
 		NoteArt.outline(self, shape, Palette.hot(line, 1.7 if held else 0.95 + 0.35 * _clock.pulse(4.0)), 5.0)
 		draw_set_transform(Vector2.ZERO)
 		var label := _input.scheme.button_label(_role, lane)
@@ -496,7 +500,7 @@ func _draw_plate_text(text: String, y: float, color: Color, alpha: float) -> voi
 
 ## Before the first note: who you are, which buttons are yours, and what to do.
 func _draw_intro_card() -> void:
-	var alpha := clampf(INTRO_END - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
+	var alpha := clampf(_intro_end - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
 	var color := Palette.role(_role)

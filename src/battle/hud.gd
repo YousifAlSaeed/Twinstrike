@@ -3,8 +3,13 @@ extends Node2D
 ## Everything both players share a view of: boss health at the top, Integrity and Pressure at the
 ## bottom, each player's combo on the outer edge, and the announcer in the middle.
 
+## How much an announcement matters. A lighter one never takes the place of a heavier one.
+enum Weight { NEWS, ORDER, SWAP }
+
 const MID := 960.0
 const ANNOUNCER_Y := 606.0
+const ASIDE_Y := 552.0           ## the small line above the announcer, for what had to make room
+const ASIDE_SIZE := 26.0
 const BOSS_BAR := Rect2(400, 10, 1120, 14)
 const INTEGRITY_BAR := Rect2(770, 886, 380, 16)
 const MARGIN_X: Array[float] = [98.0, 1822.0]
@@ -22,6 +27,7 @@ var _combo_pop: Array[float] = [0.0, 0.0]
 var _link_call: float = 0.0
 var _link_caller: int = -1
 var _announcement: Dictionary = {}
+var _aside: Dictionary = {}
 
 
 func setup(sim: BattleSim, clock: BeatManager, input: Array[PlayerInput], accent: Color) -> void:
@@ -43,9 +49,30 @@ func _on_link_called(player: int, beat: float) -> void:
 	_link_caller = player
 
 
-## Big text in the middle of the screen. A new announcement replaces the old one.
-func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0.8) -> void:
-	_announcement = { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0 }
+## Big text in the middle of the screen. A new announcement replaces the old one, unless the old one matters
+## more: then the new one is shown small, above it. An order that is pushed aside moves up there too.
+func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0.8, weight: Weight = Weight.NEWS) -> void:
+	var said := { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0, "weight": weight }
+	if not _announcement.is_empty() and weight < _announcement.weight:
+		if _aside.is_empty() or weight >= _aside.weight:
+			_aside = said
+		return
+	if weight > Weight.ORDER:
+		_move_order_aside()
+	_announcement = said
+
+
+## Replaces whatever is there, however much it mattered, but doesn't stop what comes next. For the end of a
+## warning: SWAP has the last word, and the name of the next part may follow at once.
+func announce_over(text: String, color: Color, size: float, seconds: float) -> void:
+	_move_order_aside()
+	_announcement = {}
+	announce(text, color, size, seconds)
+
+
+func _move_order_aside() -> void:
+	if not _announcement.is_empty() and _announcement.weight == Weight.ORDER:
+		_aside = _announcement
 
 
 func is_quiet() -> bool:
@@ -64,11 +91,18 @@ func _process(delta: float) -> void:
 	_link_call = maxf(0.0, _link_call - delta / (_clock.sec_per_beat * 6.0))
 	for p in 2:
 		_combo_pop[p] = maxf(0.0, _combo_pop[p] - delta * 4.0)
-	if not _announcement.is_empty():
-		_announcement.age += delta
-		if _announcement.age >= _announcement.life:
-			_announcement = {}
+	_announcement = _older(_announcement, delta)
+	_aside = _older(_aside, delta)
 	queue_redraw()
+
+
+## The same announcement a moment later, or nothing once its time is up.
+func _older(said: Dictionary, delta: float) -> Dictionary:
+	if not said.is_empty():
+		said.age += delta
+		if said.age >= said.life:
+			return {}
+	return said
 
 
 func _draw() -> void:
@@ -79,7 +113,10 @@ func _draw() -> void:
 	_draw_link_row()
 	for player in 2:
 		_draw_player_margin(player)
-	_draw_announcement()
+	if not _announcement.is_empty():
+		_draw_announcement(_announcement, ANNOUNCER_Y, _announcement.size)
+	if not _aside.is_empty():
+		_draw_announcement(_aside, ASIDE_Y, minf(ASIDE_SIZE, _aside.size))
 
 
 func _bar(area: Rect2, value: float, shown: float, color: Color, lag_color: Color) -> void:
@@ -93,9 +130,9 @@ func _draw_boss_bar() -> void:
 	var link := _sim.link
 	var value := link.boss_hp / link.boss_hp_max
 	var exposed := link.is_core_exposed()
-	var color := Palette.hot(_accent, 1.25 + 0.8 * _boss_flash)
+	var color := Palette.hot(_accent, 1.25 + 0.8 * _boss_flash * Settings.flash_scale())
 	if exposed:
-		color = Palette.hot(Palette.WINDOW, 1.3 + 0.8 * absf(sin(_time * 7.0)))
+		color = Palette.hot(Palette.WINDOW, 1.3 + 0.8 * Settings.steady(absf(sin(_time * 7.0)), 0.6))
 	_bar(BOSS_BAR, value, _shown_boss_hp, color, Color(1, 1, 1, 0.85))
 	var mark := BOSS_BAR.position.x + BOSS_BAR.size.x * LinkSystem.CORE_THRESHOLD
 	draw_line(Vector2(mark, 6), Vector2(mark, 28), Palette.hot(Palette.WINDOW, 1.2), 3.0)
@@ -114,8 +151,8 @@ func _draw_integrity() -> void:
 	var value := link.integrity / LinkSystem.INTEGRITY_MAX
 	var low := value < 0.3
 	var color := Palette.SAFE.lerp(Palette.DANGER, clampf((0.55 - value) * 3.0, 0.0, 1.0))
-	color = Palette.hot(color, 1.1 + (0.9 * absf(sin(_time * 8.0)) if low else 0.0))
-	_bar(INTEGRITY_BAR, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6), Palette.DANGER)
+	color = Palette.hot(color, 1.1 + (0.9 * Settings.steady(absf(sin(_time * 8.0)), 0.6) if low else 0.0))
+	_bar(INTEGRITY_BAR, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6 * Settings.flash_scale()), Palette.DANGER)
 	VectorFont.draw(self, "INTEGRITY", Vector2(INTEGRITY_BAR.position.x, 868), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_LEFT, 0.14)
 	for i in LinkSystem.PRESSURE_MAX:
 		var at := Vector2(INTEGRITY_BAR.end.x - 14.0 - i * 32.0, 868)
@@ -169,12 +206,9 @@ func _draw_player_margin(player: int) -> void:
 	VectorFont.draw(self, "SCORE", Vector2(at.x, 728), 12.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
 
 
-func _draw_announcement() -> void:
-	if _announcement.is_empty():
-		return
-	var t: float = _announcement.age / _announcement.life
-	var pop := 1.0 + 0.6 * maxf(0.0, 1.0 - _announcement.age * 9.0)
+func _draw_announcement(said: Dictionary, y: float, size: float) -> void:
+	var t: float = said.age / said.life
+	var pop := 1.0 + 0.6 * maxf(0.0, 1.0 - said.age * 9.0)
 	var alpha := clampf((1.0 - t) * 4.0, 0.0, 1.0)
-	var size: float = _announcement.size * pop
-	VectorFont.draw(self, _announcement.text, Vector2(MID, ANNOUNCER_Y), size, Palette.fade(Palette.hot(_announcement.color, 1.6), alpha),
+	VectorFont.draw(self, said.text, Vector2(MID, y), size * pop, Palette.fade(Palette.hot(said.color, 1.6), alpha),
 			HORIZONTAL_ALIGNMENT_CENTER, 0.13, 6.0)

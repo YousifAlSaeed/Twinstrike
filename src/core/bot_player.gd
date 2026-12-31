@@ -22,6 +22,13 @@ func setup(sim: BattleSim, for_player: int, timing_spread: float, chance_to_miss
 	jitter = timing_spread
 	miss_chance = chance_to_miss
 	_rng.seed = seed_value
+	sim.roles.link_called.connect(_on_link_called)
+
+
+## A bot always agrees to a tactical swap.
+func _on_link_called(caller: int, at_beat: float) -> void:
+	if caller != player:
+		_sim.press_link(player, at_beat * _sim.chart.sec_per_beat)
 
 
 func update(now: float) -> void:

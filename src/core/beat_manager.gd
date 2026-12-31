@@ -73,7 +73,6 @@ func _process(delta: float) -> void:
 	if not is_running:
 		return
 	_last_frame = delta
-	_last_update_usec = Time.get_ticks_usec()
 	_latency_timer += delta
 	if _latency_timer > LATENCY_CHECK_EVERY:
 		_latency_timer = 0.0
@@ -86,9 +85,18 @@ func _process(delta: float) -> void:
 			heard += minf(AudioServer.get_time_since_last_mix(), 0.1)
 		var error := heard - next
 		next += error if absf(error) > SNAP else error * minf(1.0, delta * PULL)
-	song_time = maxf(song_time, next)
-	song_beat = song_time / sec_per_beat
+	move_to(next)
+	if not _music.playing:
+		is_running = false
+		song_ended.emit()
 
+
+## Moves the song forward and announces the beat. Happens every frame. The tests also call it
+## directly, to play a song faster than real time.
+func move_to(time: float) -> void:
+	_last_update_usec = Time.get_ticks_usec()
+	song_time = maxf(song_time, time)
+	song_beat = song_time / sec_per_beat
 	var whole := floori(song_beat)
 	if whole > _last_beat:
 		_last_beat = whole
@@ -97,6 +105,3 @@ func _process(delta: float) -> void:
 			if whole % _beats_per_bar == 0:
 				@warning_ignore("integer_division")
 				bar_passed.emit(whole / _beats_per_bar + 1)
-	if not _music.playing:
-		is_running = false
-		song_ended.emit()

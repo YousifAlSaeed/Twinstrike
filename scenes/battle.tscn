@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/battle/battle.gd" id="battle"]
+[ext_resource type="Script" path="res://src/core/beat_manager.gd" id="beat_manager"]
+[ext_resource type="Script" path="res://src/core/battle_sim.gd" id="battle_sim"]
+[ext_resource type="Script" path="res://src/core/player_input.gd" id="player_input"]
+[ext_resource type="Script" path="res://src/battle/feedback.gd" id="feedback"]
+[ext_resource type="Script" path="res://src/battle/iron_cantor.gd" id="iron_cantor"]
+[ext_resource type="Script" path="res://src/battle/operatives.gd" id="operatives"]
+[ext_resource type="Script" path="res://src/battle/highway.gd" id="highway"]
+[ext_resource type="Script" path="res://src/battle/fx_layer.gd" id="fx_layer"]
+[ext_resource type="Script" path="res://src/battle/hud.gd" id="hud"]
+[ext_resource type="Script" path="res://src/battle/battle_menu.gd" id="battle_menu"]
+[ext_resource type="Script" path="res://src/ui/menu_list.gd" id="menu_list"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
+[ext_resource type="Shader" path="res://shaders/screen_fx.gdshader" id="screen_fx"]
+[ext_resource type="Environment" path="res://scenes/glow.tres" id="glow"]
+
+[sub_resource type="ShaderMaterial" id="backdrop_material"]
+shader = ExtResource("backdrop")
+
+[sub_resource type="ShaderMaterial" id="screen_fx_material"]
+shader = ExtResource("screen_fx")
+
+[node name="Battle" type="Node"]
+script = ExtResource("battle")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("glow")
+
+[node name="BeatManager" type="Node" parent="."]
+script = ExtResource("beat_manager")
+
+[node name="BattleSim" type="Node" parent="."]
+script = ExtResource("battle_sim")
+
+[node name="Input1" type="Node" parent="."]
+script = ExtResource("player_input")
+
+[node name="Input2" type="Node" parent="."]
+script = ExtResource("player_input")
+player = 1
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+bus = &"Music"
+
+[node name="Feedback" type="Node" parent="."]
+script = ExtResource("feedback")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+material = SubResource("backdrop_material")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="Boss" type="Node2D" parent="Stage"]
+position = Vector2(960, 330)
+script = ExtResource("iron_cantor")
+
+[node name="Operatives" type="Node2D" parent="Stage"]
+script = ExtResource("operatives")
+
+[node name="Highway1" type="Node2D" parent="Stage"]
+script = ExtResource("highway")
+
+[node name="Highway2" type="Node2D" parent="Stage"]
+script = ExtResource("highway")
+
+[node name="Fx" type="Node2D" parent="Stage"]
+script = ExtResource("fx_layer")
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="Hud" type="Node2D" parent="HudLayer"]
+script = ExtResource("hud")
+
+[node name="ScreenLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="ScreenFx" type="ColorRect" parent="ScreenLayer"]
+material = SubResource("screen_fx_material")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MenuLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="BattleMenu" type="Node2D" parent="MenuLayer"]
+script = ExtResource("battle_menu")
+
+[node name="List" type="Node2D" parent="MenuLayer/BattleMenu"]
+script = ExtResource("menu_list")

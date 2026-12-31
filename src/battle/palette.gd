@@ -28,9 +28,19 @@ static func role(which: int) -> Color:
 	return STRIKER if which == Role.STRIKER else WARDEN
 
 
-## Brighter than white can be. The glow effect picks up anything above 1.0.
+## Brighter than the screen can show. The glow effect picks up anything above 1.0.
+## A plain multiply would turn orange into yellow and blue into cyan once a channel is full, and here
+## those colours mean different things. So past full brightness only the strongest channel grows.
 static func hot(color: Color, strength: float = 1.8) -> Color:
-	return Color(color.r * strength, color.g * strength, color.b * strength, color.a)
+	var peak := maxf(color.r, maxf(color.g, color.b))
+	var bright := peak * strength
+	if bright <= 1.0:
+		return Color(color.r * strength, color.g * strength, color.b * strength, color.a)
+	return Color(_grow(color.r / peak, bright), _grow(color.g / peak, bright), _grow(color.b / peak, bright), color.a)
+
+
+static func _grow(channel: float, bright: float) -> float:
+	return channel * lerpf(1.0, bright, pow(channel, 16.0))
 
 
 static func fade(color: Color, alpha: float) -> Color:

@@ -1,0 +1,218 @@
+class_name Battle
+extends Node
+## One song from start to finish. It connects the song clock, the players' buttons and the
+## simulation, and decides when the fight is paused, lost or over.
+
+enum State { PLAYING, PAUSED, SEVERED, OVER }
+
+const STEMS := ["backing", "striker", "warden"]
+const STEM_MUTED_DB := -26.0         ## a role's part of the music drops out when they miss...
+const STEM_RETURN_SPEED := 14.0      ## ...and comes straight back on their next hit
+const RESUME_COUNT := 3
+const SOLO_BOT_JITTER := 0.022
+const SOLO_BOT_MISS := 0.015
+const ADVICE := {                    ## what to tell a team that lost, by what hurt them most
+	"attacks": "MOST DAMAGE: ATTACKS THE WARDEN MISSED",
+	"windows": "MOST DAMAGE: WINDOWS THE STRIKER LOST",
+	"beams": "MOST DAMAGE: BEAMS THAT WERE LET GO",
+	"redirects": "MOST DAMAGE: REDIRECTS THAT WERE DROPPED",
+	"covers": "MOST DAMAGE: PARTNERS LEFT UNCOVERED",
+}
+
+@export var pause_on_focus_loss: bool = true
+
+var state: State = State.PLAYING
+var chart: Chart
+
+@onready var clock: BeatManager = $BeatManager
+@onready var sim: BattleSim = $BattleSim
+@onready var music: AudioStreamPlayer = $Music
+@onready var feedback: Feedback = $Feedback
+@onready var inputs: Array[PlayerInput] = [$Input1, $Input2]
+@onready var backdrop: ColorRect = $Backdrop
+@onready var stage: Node2D = $Stage
+@onready var boss: IronCantor = $Stage/Boss
+@onready var operatives: Operatives = $Stage/Operatives
+@onready var highways: Array[Highway] = [$Stage/Highway1, $Stage/Highway2]
+@onready var fx: FxLayer = $Stage/Fx
+@onready var hud: Hud = $HudLayer/Hud
+@onready var screen_fx: ColorRect = $ScreenLayer/ScreenFx
+@onready var menu: BattleMenu = $MenuLayer/BattleMenu
+
+var _stream: AudioStreamSynchronized
+var _stem_level: Array[float] = [1.0, 1.0]    ## per role
+var _stem_wanted: Array[float] = [1.0, 1.0]
+var _hurt_by := { "attacks": 0.0, "windows": 0.0, "beams": 0.0, "redirects": 0.0, "covers": 0.0 }
+
+
+func _ready() -> void:
+	chart = Chart.load_from(Session.song_path)
+	sim.setup(chart, Settings.no_fail)
+	for player in 2:
+		inputs[player].player = player
+		inputs[player].scheme = Session.schemes[player]
+		highways[player].setup(player, sim, clock, inputs[player])
+		inputs[player].button_pressed.connect(_on_button_pressed)
+		inputs[player].button_released.connect(_on_button_released)
+		inputs[player].link_pressed.connect(_on_link_pressed)
+		if inputs[player].scheme.is_bot():
+			sim.add_bot(player, SOLO_BOT_JITTER, SOLO_BOT_MISS, randi())
+	boss.setup(sim, clock)
+	operatives.setup(sim, clock)
+	hud.setup(sim, clock, inputs)
+	feedback.setup(self)
+
+	sim.judge.note_hit.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 1.0)
+	sim.judge.note_missed.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 0.0)
+	sim.judge.hold_dropped.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 0.0)
+	sim.link.team_hurt.connect(_remember_damage)
+	sim.link.severed.connect(_on_severed)
+	menu.resume_pressed.connect(_resume)
+	menu.retry_pressed.connect(func() -> void: Session.go_to(Session.BATTLE))
+	menu.quit_pressed.connect(func() -> void: Session.go_to(Session.TITLE))
+
+	_load_music()
+	clock.song_ended.connect(_finish)
+	await get_tree().create_timer(0.4).timeout  # let the scene settle before the clock starts
+	clock.start(music, chart)
+
+
+func _process(delta: float) -> void:
+	if state != State.PLAYING or not clock.is_running:
+		return
+	sim.step(clock.song_time)
+	_mix_stems(delta)
+	if clock.song_beat >= chart.total_beats - 1.0:
+		_finish()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var wants_pause := event.is_action_pressed("ui_cancel")
+	if event is InputEventJoypadButton and event.is_pressed():
+		wants_pause = (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
+	if wants_pause and state == State.PLAYING and clock.is_running:
+		_pause()
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and pause_on_focus_loss and is_node_ready() and state == State.PLAYING and clock.is_running:
+		_pause()
+
+
+# --- input
+
+func _on_button_pressed(player: int, role: int, lane: int) -> void:
+	if state == State.PLAYING and clock.is_running:
+		sim.press(player, role, lane, clock.input_time())
+
+
+func _on_button_released(player: int, role: int, lane: int) -> void:
+	if state == State.PLAYING and clock.is_running:
+		sim.release(player, role, lane, clock.input_time())
+
+
+func _on_link_pressed(player: int) -> void:
+	if state == State.PLAYING and clock.is_running:
+		sim.press_link(player, clock.input_time())
+
+
+# --- music
+
+## The three stems play as one stream, so they can never drift apart.
+func _load_music() -> void:
+	_stream = AudioStreamSynchronized.new()
+	_stream.stream_count = STEMS.size()
+	for i in STEMS.size():
+		_stream.set_sync_stream(i, load(chart.stems[STEMS[i]]))
+	music.stream = _stream
+
+
+func _mix_stems(delta: float) -> void:
+	for role in 2:
+		if _stem_level[role] != _stem_wanted[role]:
+			_stem_level[role] = move_toward(_stem_level[role], _stem_wanted[role], delta * STEM_RETURN_SPEED)
+			_stream.set_sync_stream_volume(role + 1, lerpf(STEM_MUTED_DB, 0.0, _stem_level[role]))
+
+
+# --- pausing and ending
+
+func _pause() -> void:
+	state = State.PAUSED
+	clock.set_paused(true)
+	menu.show_pause()
+
+
+func _resume() -> void:
+	menu.hide()
+	for count in range(RESUME_COUNT, 0, -1):
+		hud.announce(str(count), Palette.TEXT, 80.0, clock.sec_per_beat)
+		Sfx.play("count")
+		await get_tree().create_timer(clock.sec_per_beat).timeout
+	state = State.PLAYING
+	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.
+	clock.set_paused(false)
+
+
+func _on_severed() -> void:
+	state = State.SEVERED
+	clock.stop()
+	var dying := create_tween().set_parallel()
+	dying.tween_property(music, "pitch_scale", 0.05, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	dying.tween_property(music, "volume_db", -36.0, 1.5)
+	await dying.finished
+	music.stop()
+	var worst: String = _hurt_by.keys().reduce(func(a: String, b: String) -> String: return a if _hurt_by[a] >= _hurt_by[b] else b)
+	menu.show_severed(clampf(sim.beat / chart.total_beats, 0.0, 1.0), ADVICE[worst])
+
+
+func _remember_damage(amount: float, note: ChartNote) -> void:
+	var cause := "windows"
+	if note != null:
+		match note.kind:
+			ChartNote.Kind.BRACE: cause = "beams"
+			ChartNote.Kind.CATCH, ChartNote.Kind.THROW: cause = "redirects"
+			ChartNote.Kind.COVER: cause = "covers"
+			_: cause = "attacks"
+	_hurt_by[cause] += amount
+
+
+func _finish() -> void:
+	if state == State.OVER or state == State.SEVERED:
+		return
+	state = State.OVER
+	clock.stop()
+	if not sim.link.is_boss_dead:
+		feedback.boss_survived()
+		await get_tree().create_timer(2.4).timeout
+	Session.result = _summary()
+	Session.go_to(Session.RESULTS)
+
+
+func _summary() -> Dictionary:
+	var score := sim.score
+	var players := []
+	for p in 2:
+		var s := score.players[p]
+		players.append({
+			"score": s.score,
+			"best_combo": s.best_combo,
+			"counts": s.counts.duplicate(),
+			"striker": score.accuracy(p, Role.STRIKER),
+			"warden": score.accuracy(p, Role.WARDEN),
+			"mastery": score.mastery(p),
+			"error_ms": score.average_error_ms(p),
+			"is_bot": inputs[p].scheme.is_bot(),
+		})
+	return {
+		"title": chart.title,
+		"boss": chart.boss_name,
+		"won": sim.link.is_boss_dead,
+		"rank": score.rank(sim.link.is_boss_dead),
+		"link_score": score.link_score(),
+		"parts": score.link_parts(),
+		"best_link_combo": score.best_link_combo,
+		"overkill": sim.link.overkill,
+		"players": players,
+		"no_fail": Settings.no_fail,
+	}

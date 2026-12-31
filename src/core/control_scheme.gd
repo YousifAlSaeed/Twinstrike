@@ -76,13 +76,25 @@ func link_label() -> String:
 
 
 ## Shows what is printed on the player's own keyboard. The key is still chosen by position.
+## On Arabic, Russian, Greek and similar layouts it falls back to the Latin letter on the same key,
+## because the game's lettering only has Latin letters.
 func _key_label(physical: Key) -> String:
-	var key := DisplayServer.keyboard_get_label_from_physical(physical) as Key
-	if key == KEY_NONE:
-		key = physical
-	if KEY_SYMBOLS.has(key):
-		return KEY_SYMBOLS[key]
-	return OS.get_keycode_string(key).to_upper()
+	if DisplayServer.get_name() == "headless":
+		return latin_label([physical])  # there is no keyboard to ask about in the tests
+	return latin_label([
+		DisplayServer.keyboard_get_label_from_physical(physical),
+		DisplayServer.keyboard_get_keycode_from_physical(physical),
+		physical,
+	])
+
+
+## The first of these keys whose name is a single plain character.
+static func latin_label(keys: Array) -> String:
+	for key: Key in keys:
+		var text: String = KEY_SYMBOLS.get(key, OS.get_keycode_string(key).to_upper())
+		if text.length() == 1 and text.unicode_at(0) < 128:
+			return text
+	return "?"
 
 
 func _pad_family() -> String:

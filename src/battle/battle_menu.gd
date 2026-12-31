@@ -1,0 +1,69 @@
+class_name BattleMenu
+extends Node2D
+## The panel that stops the fight: paused, or Link severed.
+
+signal resume_pressed
+signal retry_pressed
+signal quit_pressed
+
+const MIDDLE := Vector2(960, 540)
+
+var _title: String = ""
+var _lines: Array[String] = []
+var _color: Color = Color.WHITE
+var _can_resume: bool = false
+var _age: float = 0.0
+
+@onready var _list: MenuList = $List
+
+
+func _ready() -> void:
+	hide()
+	_list.position = MIDDLE + Vector2(0, 70)
+	_list.chosen.connect(_on_chosen)
+
+
+func show_pause() -> void:
+	_open("PAUSED", [], Palette.TEXT, true, 0.15)
+
+
+## `progress` is how far into the song they got, from 0 to 1.
+func show_severed(progress: float, advice: String) -> void:
+	_open("LINK SEVERED", ["YOU GOT %d%% OF THE WAY" % floori(progress * 100.0), advice], Palette.DANGER, false, 0.7)
+
+
+func _open(title: String, lines: Array[String], color: Color, can_resume: bool, lock: float) -> void:
+	_title = title
+	_lines = lines
+	_color = color
+	_can_resume = can_resume
+	_age = 0.0
+	var rows := [[&"retry", "TRY AGAIN"], [&"quit", "QUIT TO TITLE"]]
+	if can_resume:
+		rows = [[&"resume", "CARRY ON"], [&"retry", "START AGAIN"], [&"quit", "QUIT TO TITLE"]]
+	_list.open(rows, lock)
+	show()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_age += delta
+	if _age > 0.2 and Input.is_action_just_pressed("ui_cancel"):
+		_on_chosen(&"resume" if _can_resume else &"quit")
+	queue_redraw()
+
+
+func _on_chosen(id: StringName) -> void:
+	match id:
+		&"resume": resume_pressed.emit()
+		&"retry": retry_pressed.emit()
+		&"quit": quit_pressed.emit()
+
+
+func _draw() -> void:
+	var appear := clampf(_age * 5.0, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, 1920, 1080), Color(Palette.INK, 0.80 * appear))
+	VectorFont.draw(self, _title, MIDDLE - Vector2(0, 170), 92.0 + 20.0 * (1.0 - appear), Palette.fade(_color, appear), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	for i in _lines.size():
+		VectorFont.draw(self, _lines[i], MIDDLE + Vector2(0, -72 + 40 * i), 24.0 if i == 0 else 19.0, Palette.fade(Palette.TEXT if i == 0 else Palette.DIM, appear))

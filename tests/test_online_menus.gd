@@ -204,6 +204,30 @@ func test_the_page_notices_that_tailscale_was_turned_on() -> void:
 	await _put_away(title)
 
 
+## Changes scenes for real, so this test steps out of the way first.
+func test_a_partner_who_leaves_while_the_screen_goes_dark() -> void:
+	var title := _title()
+	check(await _host_with_a_guest(title), "a guest comes in")
+	var tests := get_tree().current_scene
+	get_tree().current_scene = null  # so that the tests stay
+	Session.is_pinned = false
+	title._on_chosen(&"start")
+	check(Session._is_changing, "the fight is on its way")
+	Online._fail(Online.End.LEFT)
+	title.free()
+	check(await _until(func() -> bool: return get_tree().current_scene != null and not Session._is_changing), "the scene changes")
+	var scene := get_tree().current_scene
+	Session.is_pinned = true
+	check(scene is Title and scene._page == Title.Page.ONLINE, "to the online page, not to a fight without a partner (%s)" % scene.name)
+	check_equal(Online.notice, Online.MESSAGES[Online.End.LEFT], "which says what happened")
+	scene.free()
+	get_tree().current_scene = tests
+	Online.leave()
+	_hang_up()
+	Session.schemes = [ControlScheme.create(LEFT), ControlScheme.create(RIGHT)]
+	await _wait(Session.FADE + 0.1)
+
+
 func test_results_with_and_without_the_partner() -> void:
 	var title := _title()
 	check(await _host_with_a_guest(title), "a guest comes in")

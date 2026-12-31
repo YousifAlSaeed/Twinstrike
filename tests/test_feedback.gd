@@ -79,6 +79,9 @@ func test_the_siren_is_always_named() -> void:
 	Session.song_path = Session.SONGS[3]
 	var seen := { "frames": 0, "wrong": 0, "aside": false }
 	var look := func(battle: Battle) -> void:
+		# On a slow computer the text would age faster than the song goes, so tell it what time it is.
+		battle.hud.set_process(false)
+		battle.hud._process(SceneDriver.FRAME)
 		if battle.clock.song_beat > 149.2 and battle.clock.song_beat < 151.8:
 			seen.frames += 1
 			seen.wrong += int(battle.hud._announcement.get("text", "") != "EMERGENCY SWAP")
@@ -117,10 +120,11 @@ func _watch_siren(calm: bool) -> Dictionary:
 	var peak := { "danger": 0.0, "glitch": 0.0, "eyes": 0.0 }
 	var fall := { "danger": 0.0, "glitch": 0.0, "eyes": 0.0 }
 	var look := func(battle: Battle) -> void:
+		# Tests draw frames at another speed than the song goes, so tell the effects what time it is.
+		battle.feedback.set_process(false)
+		battle.feedback._process(SceneDriver.FRAME)
 		if battle.clock.song_beat < 149.1 or battle.clock.song_beat > 151.8:
 			return
-		# Tests draw frames at another speed than the song goes, so tell the effects what time it is.
-		battle.feedback._process(SceneDriver.FRAME)
 		battle.boss._time = battle.clock.song_time
 		var screen := battle.screen_fx.material as ShaderMaterial
 		var now := {

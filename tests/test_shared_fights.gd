@@ -98,12 +98,18 @@ func _summary(sim: BattleSim) -> Array:
 func _check_case(label: String, seed_value: int, spread: float, skip: float, no_fail: bool, lag: Array, apart: float) -> void:
 	var events := _hands(seed_value, spread, skip)
 	var sides := [Seat.new(self, 0, level, no_fail, 0.02), Seat.new(self, 1, level, no_fail, -0.03)]
+	var told := [[0, 0], [0, 0]]
+	for i in 2:
+		sides[i].stage.link.severed.connect(func() -> void: told[i][0] += 1)
+		sides[i].stage.link.boss_killed.connect(func() -> void: told[i][1] += 1)
 	_play(sides, events, [LagLine.new(seed_value, lag[0], lag[1], lag[2]), LagLine.new(seed_value + 1, lag[0], lag[1], lag[2])], apart)
 	var alone := _alone(events, no_fail)
 	check(sides[0].fight.is_complete() and sides[1].fight.is_complete(), "%s: both reached the end" % label)
 	check(not sides[0].fight.is_apart and not sides[1].fight.is_apart, "%s: no comparison failed" % label)
 	check_equal(sides[1].fight.truth.fingerprint(), sides[0].fight.truth.fingerprint(), "%s: both have the same result" % label)
 	check_equal(_summary(sides[0].fight.truth), _summary(alone), "%s: it is what one computer would say" % label)
+	for i in 2:
+		check_equal(told[i], [int(alone.link.is_severed), int(alone.link.is_boss_dead)], "%s: the end is announced once" % label)
 	for side: Seat in sides:
 		check_equal(_summary(side.stage), _summary(side.fight.truth), "%s: and it is what the screen says" % label)
 		side.free_all()

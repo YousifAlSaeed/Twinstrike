@@ -59,6 +59,7 @@ var _newest_check: int = -1
 var _their_tick: int = -1                   ## their newest comparison waits here if my truth isn't that far yet
 var _their_check: int = 0
 var _told_dead: bool = false
+var _told_severed: bool = false
 
 
 ## `load_chart` returns a fresh copy of the chart, because every fight writes into its own notes.
@@ -119,8 +120,8 @@ func advance(now: float) -> void:
 	_line_up(now)
 	if truth.link.is_boss_dead and not _told_dead:
 		stage.link.boss_killed.emit()
-	if truth.link.is_severed and not stage.link.is_severed:
-		stage.link.is_severed = true
+	if truth.link.is_severed and not _told_severed:  # the stage already is: it has just become a copy
+		_told_severed = true
 		stage.link.severed.emit()
 
 

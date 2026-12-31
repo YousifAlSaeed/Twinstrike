@@ -443,7 +443,7 @@ func _on_swap_counted(swap: RoleSwap, beats_left: int) -> void:
 
 func _on_swapped(swap: RoleSwap) -> void:
 	_siren_on = false
-	_hud.announce("SWAP", Color.WHITE, 72.0, 0.55, Hud.Weight.SWAP)
+	_hud.announce_over("SWAP", Color.WHITE, 72.0, 0.55)
 	Sfx.play("swap")
 	_split = 1.0
 	if swap.kind == RoleSwap.Kind.EMERGENCY:

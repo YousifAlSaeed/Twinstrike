@@ -51,8 +51,10 @@ func test_nothing_pushes_a_swap_warning_aside() -> void:
 	hud.announce("FINISHER X2", Color.WHITE)
 	check_equal(hud._announcement.text, "EMERGENCY SWAP", "the warning stays")
 	check_equal(hud._aside.text, "FINISHER X2", "the news is still shown, but small")
-	hud.announce("SWAP", Color.WHITE, 72.0, 0.55, Hud.Weight.SWAP)
-	check_equal(hud._announcement.text, "SWAP", "the next step of the swap replaces it")
+	hud.announce_over("SWAP", Color.WHITE, 72.0, 0.55)
+	check_equal(hud._announcement.text, "SWAP", "the swap itself replaces it")
+	hud.announce("CASCADE", Color.WHITE)
+	check_equal(hud._announcement.text, "CASCADE", "and the name of the next part is shown in full")
 	hud.free()
 
 
@@ -65,6 +67,8 @@ func test_an_order_makes_room_for_a_swap_warning() -> void:
 	hud.announce("EMERGENCY SWAP", Color.RED, 54.0, 1.0, Hud.Weight.SWAP)
 	check_equal(hud._announcement.text, "EMERGENCY SWAP", "a warning replaces an order")
 	check_equal(hud._aside.text, "PARRY EVERYTHING", "but the order can still be read")
+	hud.announce("WINDOW X2", Color.WHITE)
+	check_equal(hud._aside.text, "PARRY EVERYTHING", "and news doesn't take its place")
 	hud._aside = hud._older(hud._aside, 5.0)
 	check(hud._aside.is_empty(), "until its time is up")
 	hud.free()
@@ -78,14 +82,29 @@ func test_the_siren_is_always_named() -> void:
 		if battle.clock.song_beat > 149.2 and battle.clock.song_beat < 151.8:
 			seen.frames += 1
 			seen.wrong += int(battle.hud._announcement.get("text", "") != "EMERGENCY SWAP")
-			seen.aside = seen.aside or battle.hud._aside.get("text", "").begins_with("FINISHER")
+			seen.aside = seen.aside or not battle.hud._aside.is_empty()
 	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.6, look, func(beat: float) -> bool: return beat > 145.0 and beat < 153.0)
 	check(battle.clock.song_beat > 152.0, "the song got that far")
 	check(seen.frames > 20, "the warning was watched for %d frames" % seen.frames)
 	check_equal(seen.wrong, 0, "and it was on screen in every one")
-	check(seen.aside, "with the Finisher above it")
+	check(seen.aside, "with the other news above it")
 	battle.free()
 	Session.song_path = Session.SONGS[1]
+
+
+## Most parts of a song start with a swap, and their name comes one beat later.
+func test_the_name_of_a_new_part_is_shown_in_full() -> void:
+	var seen := { "main": false, "aside": false }
+	var chart := Chart.load_from(Session.SONGS[1])
+	var part: Dictionary = chart.phases.filter(func(p: Dictionary) -> bool: return p.name == "CASCADE")[0]
+	var look := func(battle: Battle) -> void:
+		seen.main = seen.main or battle.hud._announcement.get("text", "") == "CASCADE"
+		seen.aside = seen.aside or battle.hud._aside.get("text", "") == "CASCADE"
+	var battle := await SceneDriver.play(self, 0.012, 0.0, (part.beat + 3.0) / chart.total_beats, look,
+			func(beat: float) -> bool: return beat > part.beat - 2.0)
+	check(seen.main, "it is in the middle of the screen")
+	check(not seen.aside, "and not in the small line")
+	battle.free()
 
 
 # --- LESS FLASHING

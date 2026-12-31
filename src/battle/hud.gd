@@ -54,11 +54,25 @@ func _on_link_called(player: int, beat: float) -> void:
 func announce(text: String, color: Color, size: float = 44.0, seconds: float = 0.8, weight: Weight = Weight.NEWS) -> void:
 	var said := { "text": text, "color": color, "size": size, "life": seconds, "age": 0.0, "weight": weight }
 	if not _announcement.is_empty() and weight < _announcement.weight:
-		_aside = said
+		if _aside.is_empty() or weight >= _aside.weight:
+			_aside = said
 		return
-	if not _announcement.is_empty() and _announcement.weight == Weight.ORDER and weight > Weight.ORDER:
-		_aside = _announcement
+	if weight > Weight.ORDER:
+		_move_order_aside()
 	_announcement = said
+
+
+## Replaces whatever is there, however much it mattered, but doesn't stop what comes next. For the end of a
+## warning: SWAP has the last word, and the name of the next part may follow at once.
+func announce_over(text: String, color: Color, size: float, seconds: float) -> void:
+	_move_order_aside()
+	_announcement = {}
+	announce(text, color, size, seconds)
+
+
+func _move_order_aside() -> void:
+	if not _announcement.is_empty() and _announcement.weight == Weight.ORDER:
+		_aside = _announcement
 
 
 func is_quiet() -> bool:

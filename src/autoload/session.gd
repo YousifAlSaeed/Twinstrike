@@ -2,22 +2,32 @@ extends CanvasLayer
 ## What has to survive a scene change: who is playing on what, which song, and the last result.
 ## Also fades between scenes. Autoloaded as `Session`.
 
+signal scheme_changed(player: int)     ## a gamepad was unplugged or came back, so this player has other buttons now
+
 const TITLE := "res://scenes/title.tscn"
+const CALIBRATE := "res://scenes/calibrate.tscn"
 const BATTLE := "res://scenes/battle.tscn"
 const RESULTS := "res://scenes/results.tscn"
 const FADE := 0.22
+
+## Every level, in the order they are offered.
+const SONGS := [
+	"res://songs/iron_cantor.json",
+]
 
 var schemes: Array[ControlScheme] = [
 	ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT),
 	ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT),
 ]
-var song_path: String = "res://songs/iron_cantor.json"
+var song_path: String = SONGS[0]
 var result: Dictionary = {}
+var opens_lobby: bool = false      ## the title scene starts at the level select, for example after a fight
 var is_pinned: bool = false        ## tests set this, so nothing can change the scene under them
 var last_request: String = ""      ## the scene that was asked for most recently
 
 var _curtain := ColorRect.new()
 var _is_changing: bool = false
+var _lost_pad: Array[bool] = [false, false]    ## per player: their gamepad was unplugged
 
 
 func _ready() -> void:
@@ -47,16 +57,39 @@ func go_to(scene: String) -> void:
 	fade.tween_property(_curtain, "color:a", 0.0, FADE)
 
 
-## Every control scheme this player could switch to. The other player's is left out.
+# --- who plays
+
+## True when one person plays with the CPU.
+func is_solo() -> bool:
+	return schemes[0].is_cpu() != schemes[1].is_cpu()
+
+
+## Alone with the CPU, on whatever this person just used: a gamepad's number, or -1 for the keyboard.
+func start_solo(device: int) -> void:
+	if is_solo():
+		var mine := schemes[1] if schemes[0].is_cpu() else schemes[0]
+		if mine.device == device:
+			return  # keep the side and the keys they picked earlier
+	var type := ControlScheme.Type.KEYBOARD_BOTH if device < 0 else ControlScheme.Type.GAMEPAD
+	schemes = [ControlScheme.create(type, device), ControlScheme.create(ControlScheme.Type.CPU)]
+
+
+## Two people. Gamepads that are plugged in are handed out first, then the two halves of the keyboard.
+func start_duo() -> void:
+	if not schemes[0].is_cpu() and not schemes[1].is_cpu():
+		return
+	schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
+	_claim_connected_pads()
+
+
+## Every control scheme this player could switch to without getting in the other player's way.
 func available_schemes(player: int) -> Array[ControlScheme]:
-	var all: Array[ControlScheme] = [
-		ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT),
-		ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT),
-	]
+	var all: Array[ControlScheme] = []
+	for type: ControlScheme.Type in ControlScheme.KEYS:
+		all.append(ControlScheme.create(type))
 	for pad in Input.get_connected_joypads():
 		all.append(ControlScheme.create(ControlScheme.Type.GAMEPAD, pad))
-	all.append(ControlScheme.create(ControlScheme.Type.BOT))
-	return all.filter(func(s: ControlScheme) -> bool: return not s.same_as(schemes[1 - player]))
+	return all.filter(func(s: ControlScheme) -> bool: return not s.conflicts_with(schemes[1 - player]))
 
 
 func cycle_scheme(player: int, direction: int) -> void:
@@ -68,14 +101,18 @@ func cycle_scheme(player: int, direction: int) -> void:
 	schemes[player] = options[posmod(current + direction, options.size())]
 
 
-## Gives a pad to the first player who isn't using one yet.
+## Someone pressed a button on this pad. If nobody has it yet, it goes to the first player without a pad,
+## or to the only person there is. Returns who has it now, or -1.
 func claim_pad(pad: int) -> int:
 	for player in 2:
 		if schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad:
 			return player
 	for player in 2:
-		if schemes[player].type != ControlScheme.Type.GAMEPAD:
+		if schemes[player].is_cpu():
+			continue
+		if schemes[player].type != ControlScheme.Type.GAMEPAD or is_solo():
 			schemes[player] = ControlScheme.create(ControlScheme.Type.GAMEPAD, pad)
+			_lost_pad[player] = false
 			return player
 	return -1
 
@@ -85,10 +122,27 @@ func _claim_connected_pads() -> void:
 		claim_pad(pad)
 
 
+## An unplugged pad leaves its player on the keyboard. The next pad that is plugged in goes back to them.
 func _on_pad_changed(pad: int, connected: bool) -> void:
-	if connected:
-		return
 	for player in 2:
-		if schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad:
-			var fallback := ControlScheme.Type.KEYBOARD_LEFT if player == 0 else ControlScheme.Type.KEYBOARD_RIGHT
-			schemes[player] = ControlScheme.create(fallback)
+		var had_it := schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad
+		if connected and _lost_pad[player]:
+			_lost_pad[player] = false
+			schemes[player] = ControlScheme.create(ControlScheme.Type.GAMEPAD, pad)
+			scheme_changed.emit(player)
+			return
+		if not connected and had_it:
+			_lost_pad[player] = true
+			schemes[player] = _keyboard_for(player)
+			scheme_changed.emit(player)
+			return
+
+
+func _keyboard_for(player: int) -> ControlScheme:
+	var own_side := ControlScheme.Type.KEYBOARD_LEFT if player == 0 else ControlScheme.Type.KEYBOARD_RIGHT
+	var wanted := [ControlScheme.Type.KEYBOARD_BOTH if is_solo() else own_side, ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]
+	for type: ControlScheme.Type in wanted:
+		var scheme := ControlScheme.create(type)
+		if not scheme.conflicts_with(schemes[1 - player]):
+			return scheme
+	return ControlScheme.create(own_side)

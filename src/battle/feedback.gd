@@ -356,7 +356,7 @@ func _on_resonance_started(in_sync: bool) -> void:
 
 
 func _on_resonance_broken(player: int) -> void:
-	_hud.announce("P%d LET GO" % (player + 1), Palette.DANGER, 36.0, 1.0)
+	_hud.announce("%s LET GO" % _inputs[player].scheme.short_name(player), Palette.DANGER, 36.0, 1.0)
 	Sfx.play("resonance_break")
 
 

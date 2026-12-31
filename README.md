@@ -16,7 +16,7 @@ You need [Godot 4.8](https://godotengine.org/download) or newer, the standard ve
 2. Open Godot, choose **Import**, and pick `project.godot`.
 3. Press **F5**.
 
-It is made for two people on one computer. If you are alone, set the other player to **PRACTICE BOT** on the title screen.
+It is made for two people on one computer. If nobody is around, choose **PLAY WITH CPU** on the title screen: the computer takes the other side, plays both roles and swaps with you. Pick how good it is: Rookie, Solid or Ace.
 
 ## Controls
 
@@ -26,9 +26,10 @@ You use a different set of buttons for each role, so a swap means moving your ha
 |---|---|---|---|
 | **Player 1, keyboard** | `A` `S` `D` `F` | `Q` `W` `E` `R` | `Space` |
 | **Player 2, keyboard** | `J` `K` `L` `;` | `U` `I` `O` `P` | `Enter` |
+| **Alone, keyboard, two hands** | `D` `F` `J` `K` | `E` `R` `U` `I` | `Space` |
 | **Gamepad** | `X` `A` `Y` `B` | `LT` `LB` `RB` `RT` | D-pad |
 
-`Esc` or Start pauses. `F11` switches full screen. To use a gamepad, press any button on it at the title screen. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
+`Esc` or Start pauses. `F11` switches full screen. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
 
 ## How a fight works
 
@@ -40,7 +41,7 @@ You use a different set of buttons for each role, so a swap means moving your ha
 
 **HOW TO PLAY** on the title screen shows every note. Playing for the first time? Turn on **NO-FAIL** in the options.
 
-If your hits keep reading as early or late, the results screen tells you by how much and can fix it for you. If the picture and the sound don't line up, which is common on TVs and Bluetooth headphones, change **SOUND DELAY** in the options.
+**Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. If your hits still read as early or late, the results screen says by how much and can fix it for you.
 
 ![A role swap coming down the lanes](docs/images/swap.jpg)
 

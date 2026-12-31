@@ -448,7 +448,7 @@ func _next_swap_soon() -> RoleSwap:
 
 
 func _is_held(lane: int) -> bool:
-	if _input.scheme.is_bot():
+	if _input.scheme.is_cpu():
 		return _bot_held[lane] > 0.0
 	return _input.held[_role][lane]
 
@@ -459,11 +459,13 @@ func _draw_banner() -> void:
 	var title := Role.title(_role)
 	var at := Vector2(center_x(), BANNER_Y)
 	draw_set_transform(at, 0.0, Vector2(1.0, maxf(turn, 0.05)))
-	var width := VectorFont.width(title, 34.0) + 130.0
+	var who := _input.scheme.short_name(player)
+	var who_width := VectorFont.width(who, 24.0)
+	var width := VectorFont.width(title, 34.0) + who_width + 98.0
 	draw_rect(Rect2(-width * 0.5, -29.0, width, 58.0), Color(Palette.INK.lerp(color, 0.10), 0.9))
 	draw_line(Vector2(-width * 0.5, 29.0), Vector2(width * 0.5, 29.0), Palette.hot(color, 1.4), 4.0)
-	VectorFont.draw(self, "P%d" % (player + 1), Vector2(-width * 0.5 + 40.0, 0), 24.0, Palette.TEXT)
-	VectorFont.draw(self, title, Vector2(34.0, 0), 34.0, Palette.hot(color, 1.5))
+	VectorFont.draw(self, who, Vector2(-width * 0.5 + 24.0, 0), 24.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	VectorFont.draw(self, title, Vector2(width * 0.5 - 34.0, 0), 34.0, Palette.hot(color, 1.5), HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_set_transform(Vector2.ZERO)
 
 	if _wrong > 0.0:
@@ -497,7 +499,7 @@ func _draw_intro_card() -> void:
 	var card := Rect2(x - 205.0, 226.0, 410.0, 444.0)
 	draw_rect(card, Color(Palette.INK, 0.93 * alpha))
 	draw_line(card.position, card.position + Vector2(card.size.x, 0), Palette.fade(Palette.hot(color, 1.4), alpha), 4.0)
-	VectorFont.draw(self, "PLAYER %d" % (player + 1), Vector2(x, 268.0), 26.0, Palette.fade(Palette.TEXT, alpha))
+	VectorFont.draw(self, _input.scheme.player_name(player), Vector2(x, 268.0), 26.0, Palette.fade(Palette.TEXT, alpha))
 	VectorFont.draw(self, Role.title(_role), Vector2(x, 330.0), 62.0, Palette.fade(Palette.hot(color, 1.6), alpha))
 	var lines := ["HIT THE MACHINE.", "WHEN YOUR LANES TURN GOLD", "EVERY HIT COUNTS DOUBLE"] if _role == Role.STRIKER \
 			else ["STOP ITS ATTACKS.", "A CLEAN HIT ON THIS OPENS", "A WINDOW FOR YOUR STRIKER"]
@@ -509,5 +511,5 @@ func _draw_intro_card() -> void:
 	else:
 		NoteArt.parry(self, _time, alpha)
 	draw_set_transform(Vector2.ZERO)
-	if _input.scheme.is_bot():
-		VectorFont.draw(self, "PRACTICE BOT", Vector2(x, 638.0), 20.0, Palette.fade(Palette.DIM, alpha))
+	if _input.scheme.is_cpu():
+		VectorFont.draw(self, "%s PARTNER" % BotPlayer.SKILLS[Settings.cpu_skill].title, Vector2(x, 638.0), 20.0, Palette.fade(Palette.DIM, alpha))

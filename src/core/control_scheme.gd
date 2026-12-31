@@ -5,16 +5,19 @@ extends RefCounted
 ## Lanes go left to right. On a pad the Striker uses the face buttons (left, down, up, right, like a
 ## dance game) and the Warden uses the triggers and bumpers. On a keyboard the Striker is on the
 ## home row and the Warden is the row above, so swapping roles means moving your hand up a row.
+## Two people share the keyboard, half each. Someone playing alone can use both hands instead.
 
-enum Type { KEYBOARD_LEFT, KEYBOARD_RIGHT, GAMEPAD, BOT }
+enum Type { KEYBOARD_LEFT, KEYBOARD_RIGHT, KEYBOARD_BOTH, GAMEPAD, CPU }
 
 const KEYS := {
 	Type.KEYBOARD_LEFT: [[KEY_A, KEY_S, KEY_D, KEY_F], [KEY_Q, KEY_W, KEY_E, KEY_R]],
 	Type.KEYBOARD_RIGHT: [[KEY_J, KEY_K, KEY_L, KEY_SEMICOLON], [KEY_U, KEY_I, KEY_O, KEY_P]],
+	Type.KEYBOARD_BOTH: [[KEY_D, KEY_F, KEY_J, KEY_K], [KEY_E, KEY_R, KEY_U, KEY_I]],
 }
 const LINK_KEYS := {
 	Type.KEYBOARD_LEFT: [KEY_SPACE],
 	Type.KEYBOARD_RIGHT: [KEY_ENTER, KEY_KP_ENTER],
+	Type.KEYBOARD_BOTH: [KEY_SPACE],
 }
 const PAD_STRIKER := [JOY_BUTTON_X, JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_B]
 const PAD_WARDEN := { JOY_BUTTON_LEFT_SHOULDER: 1, JOY_BUTTON_RIGHT_SHOULDER: 2 }
@@ -42,34 +45,51 @@ static func create(of_type: Type, joypad: int = -1) -> ControlScheme:
 	return scheme
 
 
-func is_bot() -> bool:
-	return type == Type.BOT
+func is_cpu() -> bool:
+	return type == Type.CPU
 
 
-func same_as(other: ControlScheme) -> bool:
-	return type == other.type and device == other.device and type != Type.BOT
+func is_keyboard() -> bool:
+	return KEYS.has(type)
+
+
+## True if two players can't use these at the same time.
+func conflicts_with(other: ControlScheme) -> bool:
+	if type == Type.KEYBOARD_BOTH or other.type == Type.KEYBOARD_BOTH:
+		return is_keyboard() and other.is_keyboard()
+	return type == other.type and device == other.device and not is_cpu()
 
 
 func title() -> String:
 	match type:
 		Type.KEYBOARD_LEFT: return "KEYBOARD, LEFT SIDE"
 		Type.KEYBOARD_RIGHT: return "KEYBOARD, RIGHT SIDE"
+		Type.KEYBOARD_BOTH: return "KEYBOARD, TWO HANDS"
 		Type.GAMEPAD: return "GAMEPAD %d" % (device + 1)
-	return "PRACTICE BOT"
+	return "CPU"
+
+
+## What to call this player on screen.
+func player_name(player: int) -> String:
+	return "CPU" if is_cpu() else "PLAYER %d" % (player + 1)
+
+
+func short_name(player: int) -> String:
+	return "CPU" if is_cpu() else "P%d" % (player + 1)
 
 
 func button_label(role: int, lane: int) -> String:
 	match type:
 		Type.GAMEPAD:
 			return PAD_LABELS[_pad_family()][role][lane]
-		Type.BOT:
+		Type.CPU:
 			return ""
 	return _key_label(KEYS[type][role][lane])
 
 
 func link_label() -> String:
 	match type:
-		Type.KEYBOARD_LEFT: return "SPACE"
+		Type.KEYBOARD_LEFT, Type.KEYBOARD_BOTH: return "SPACE"
 		Type.KEYBOARD_RIGHT: return "ENTER"
 		Type.GAMEPAD: return "D-PAD"
 	return ""

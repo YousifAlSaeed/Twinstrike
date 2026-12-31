@@ -153,7 +153,7 @@ Measured from the exact beat, either side:
 - These are slightly generous. Two people swapping roles on one screen have more to read than one person in a solo rhythm game.
 - Pressing a lane with nothing in it costs nothing, but it uses up the press, so mashing gives you early Goods and no Windows.
 - Holds only need a good start and to be held. There is no release timing.
-- Audio and input offsets can be adjusted on the title screen, because a TV and a laptop differ by more than a whole Perfect window.
+- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The middle value counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned under Options, and the results screen offers to correct whatever error is left.
 
 ## 2.7 Combos and score
 
@@ -183,7 +183,19 @@ S needs 95, A 86, B 75, C 60, and anything lower is a D. Accuracy alone is only 
 
 The boss cannot die before the finale. Once its health drops under the last 12% its core is exposed, and the final Twin Strike is the only thing that can kill it. Each half of that hit takes 6%, any button lands it, and its timing is 50% wider, because it should be a celebration and not a trap. Damage you deal after the boss is already on its last point is counted as **overkill**. Everybody gets the ending.
 
-## 2.9 Interdependent patterns
+## 2.9 Playing alone
+
+**PLAY WITH CPU** gives one side to the computer. The rules, the level and the score are exactly the same: it plays its notes as well as its skill allows, changes roles at every swap, and always agrees when you call a tactical swap. You choose which role you start in, and on a keyboard you can use both hands.
+
+| Partner | Spread of its timing | Notes it doesn't press |
+|---|---|---|
+| **Rookie** | 45 ms | 7% |
+| **Solid** | 27 ms | 2% |
+| **Ace** | 12 ms | none |
+
+Best results with the CPU are kept apart from the ones two people earned.
+
+## 2.10 Interdependent patterns
 
 `S` is the Striker and `W` is the Warden. Each column is one beat. All of these are in the first level, at the bars shown.
 

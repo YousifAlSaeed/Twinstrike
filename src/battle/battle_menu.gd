@@ -8,6 +8,8 @@ signal quit_pressed
 
 const MIDDLE := Vector2(960, 540)
 
+var notice: String = ""          ## one line under the title of the pause menu, e.g. about a lost gamepad
+
 var _title: String = ""
 var _lines: Array[String] = []
 var _color: Color = Color.WHITE
@@ -24,6 +26,7 @@ func _ready() -> void:
 
 
 func show_pause() -> void:
+	notice = ""
 	_open("PAUSED", [], Palette.TEXT, true, 0.15)
 
 
@@ -38,9 +41,9 @@ func _open(title: String, lines: Array[String], color: Color, can_resume: bool, 
 	_color = color
 	_can_resume = can_resume
 	_age = 0.0
-	var rows := [[&"retry", "TRY AGAIN"], [&"quit", "QUIT TO TITLE"]]
+	var rows := [[&"retry", "TRY AGAIN"], [&"quit", "LEAVE"]]
 	if can_resume:
-		rows = [[&"resume", "CARRY ON"], [&"retry", "START AGAIN"], [&"quit", "QUIT TO TITLE"]]
+		rows = [[&"resume", "CARRY ON"], [&"retry", "START AGAIN"], [&"quit", "LEAVE"]]
 	_list.open(rows, lock)
 	show()
 
@@ -65,5 +68,7 @@ func _draw() -> void:
 	var appear := clampf(_age * 5.0, 0.0, 1.0)
 	draw_rect(Rect2(0, 0, 1920, 1080), Color(Palette.INK, 0.80 * appear))
 	VectorFont.draw(self, _title, MIDDLE - Vector2(0, 170), 92.0 + 20.0 * (1.0 - appear), Palette.fade(_color, appear), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	if not notice.is_empty():
+		VectorFont.draw(self, notice, MIDDLE - Vector2(0, 60), 19.0, Palette.fade(Palette.hot(Palette.WINDOW, 1.1), appear), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	for i in _lines.size():
 		VectorFont.draw(self, _lines[i], MIDDLE + Vector2(0, -72 + 40 * i), 24.0 if i == 0 else 19.0, Palette.fade(Palette.TEXT if i == 0 else Palette.DIM, appear))

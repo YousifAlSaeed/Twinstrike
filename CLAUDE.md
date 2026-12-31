@@ -1,6 +1,6 @@
 # TwinStrike: notes for the next developer
 
-A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. There is one complete level, Iron Cantor, from title screen to results.
+A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. Someone alone can play with a CPU partner. There is one complete level, Iron Cantor, from title screen to results.
 
 Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason for it, and it is meant to match the code exactly. [`docs/CHARTING.md`](docs/CHARTING.md) covers writing levels. [`README.md`](README.md) has the controls.
 
@@ -15,7 +15,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | All tests, in parallel, about 15 seconds | `GODOT=/path/to/godot tools/run_tests.sh` |
 | Some of them | `tools/run_tests.sh link judge` |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys` |
-| Take pictures of the menus | the same with `screens=title,guide,options,results,pause,severed` |
+| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed` |
 | Render the music and sounds again | `python tools/render_audio.py` (needs numpy, and ffmpeg on PATH) |
 
 The snapshot tool plays the level with bots, much faster than real time. Use it after any visual change: it is the quickest way to see the climax of the song.
@@ -33,8 +33,8 @@ songs/*.json -> Chart -> BattleSim (all the rules) -> signals -> Feedback (spark
 |---|---|
 | `src/core/` | The rules. No drawing and no sound |
 | `src/battle/` | Everything on screen during a fight. `battle.gd` connects it all |
-| `src/ui/` | Title, results, menus |
-| `src/autoload/` | `Settings` (saved options), `Sfx` (sounds by name), `Session` (who plays on what, scene changes) |
+| `src/ui/` | Title and lobby, calibration, results, menus |
+| `src/autoload/` | `Settings` (saved options), `Sfx` (sounds by name), `Session` (who plays on what, level list, scene changes) |
 | `tests/` | Test suites, robots that play the level, and the snapshot tool |
 
 The parts of `BattleSim`:
@@ -64,10 +64,12 @@ The parts of `BattleSim`:
 | Timing windows | `judgement.gd` |
 | Ranks and score weights | constants at the top of `score_keeper.gd` |
 | Boss health, notes, swaps, hints | `songs/iron_cantor.json`, then **render the music again** if notes changed |
-| Buttons | `control_scheme.gd` |
+| Buttons in a fight | `control_scheme.gd` |
+| Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
 | Colours | `palette.gd` |
 | How a hit looks and sounds | `feedback.gd` |
-| How strong the bot partner is | `SOLO_BOT_*` in `battle.gd` |
+| How strong the CPU partner is | `SKILLS` in `bot_player.gd` |
+| What calibration measures | `tap_test.gd` for the arithmetic, `calibrate.gd` for the screen |
 
 After a balance change, run `tools/run_tests.sh playthrough`. It prints how bots of different skill do. Change the numbers in `docs/DESIGN.md` too.
 
@@ -76,6 +78,8 @@ After a balance change, run `tools/run_tests.sh playthrough`. It prints how bots
 - **2D HDR is on**, so colours in shaders are linear: 0.01 is already a visible grey. `Palette.hot()` makes a colour glow. Don't multiply colours yourself: orange turns yellow, and yellow means something else here.
 - **The lettering is drawn in code** (`VectorFont`): capitals, digits and some symbols. Any other character is skipped, which is why key labels fall back to Latin letters on other keyboard layouts.
 - **Commit the `.uid` files.** Godot uses them to find scripts.
+- **Some fight buttons also mean "accept"**: A on a gamepad, Space and Enter. That is why START in the lobby has to be held (`MenuList.hold_row`), and why menus after a fight ignore input for a moment.
+- **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, and both tools point `Records.path` somewhere else.
 - **Losing window focus pauses the fight.** When you automate the game, set `battle.pause_on_focus_loss = false`.
 - **Tests must not change scenes under themselves**: `Session.is_pinned` stops that, and `Session.last_request` tells you what was asked for.
 - **Headless Godot sleeps between frames.** The test runner turns that down, or the scene tests would take minutes.

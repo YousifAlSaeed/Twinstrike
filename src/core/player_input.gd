@@ -17,7 +17,7 @@ var held: Array[Array] = [[false, false, false, false], [false, false, false, fa
 
 
 func _input(event: InputEvent) -> void:
-	if scheme == null or scheme.is_bot():
+	if scheme == null or scheme.is_cpu():
 		return
 	if scheme.type == ControlScheme.Type.GAMEPAD:
 		if event.device != scheme.device:

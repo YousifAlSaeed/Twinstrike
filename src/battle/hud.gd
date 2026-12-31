@@ -36,7 +36,7 @@ func setup(sim: BattleSim, clock: BeatManager, input: Array[PlayerInput]) -> voi
 
 func _on_link_called(player: int, beat: float) -> void:
 	if beat < _sim.roles.tactical_ready_at:
-		return  # a practice bot has already said yes
+		return  # the CPU partner has already said yes
 	_link_call = 1.0
 	_link_caller = player
 
@@ -133,11 +133,16 @@ func _draw_link_row() -> void:
 	if _link_call > 0.0:
 		var partner := 1 - _link_caller
 		var pulse := 1.0 + 0.8 * _clock.pulse()
-		VectorFont.draw(self, "P%d WANTS TO SWAP" % (_link_caller + 1), Vector2(MID, 1018), 20.0, Palette.hot(Palette.TEXT, pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		VectorFont.draw(self, "%s WANTS TO SWAP" % _input[_link_caller].scheme.short_name(_link_caller), Vector2(MID, 1018), 20.0, Palette.hot(Palette.TEXT, pulse), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		VectorFont.draw(self, "BOTH PRESS LINK ON BEAT 1 OR 3   P%d: %s" % [partner + 1, _input[partner].scheme.link_label()], Vector2(MID, 1048), 14.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	elif _sim.link.pressure > 0 and _sim.roles.tactical_available():
-		VectorFont.draw(self, "SWAP TOGETHER TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-		VectorFont.draw(self, "%s + %s" % [_input[0].scheme.link_label(), _input[1].scheme.link_label()], Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		var keys := [_input[0].scheme.link_label(), _input[1].scheme.link_label()].filter(func(key: String) -> bool: return not key.is_empty())
+		if keys.size() == 1:  # alone: the CPU follows
+			VectorFont.draw(self, "SWAP TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "%s ON BEAT 1 OR 3" % keys[0], Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		elif keys.size() == 2:
+			VectorFont.draw(self, "SWAP TOGETHER TO CLEAR PRESSURE", Vector2(MID, 1020), 15.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			VectorFont.draw(self, "%s + %s" % keys, Vector2(MID, 1046), 15.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
 func _draw_player_margin(player: int) -> void:

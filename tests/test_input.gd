@@ -74,11 +74,18 @@ func test_losing_focus_lets_go() -> void:
 	check_equal(_log, ["S1", "-S1"] as Array[String], "released")
 
 
+func test_two_hands_on_one_keyboard() -> void:
+	var input := _make(ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH))
+	for code: Key in [KEY_D, KEY_F, KEY_J, KEY_K, KEY_E, KEY_R, KEY_U, KEY_I, KEY_SPACE, KEY_A, KEY_L]:
+		input._input(_key(code))
+	check_equal(_log, ["S1", "S2", "S3", "S4", "W1", "W2", "W3", "W4", "LINK"] as Array[String], "two fingers per hand")
+
+
 func test_every_scheme_has_distinct_buttons() -> void:
 	for type: ControlScheme.Type in ControlScheme.KEYS:
 		var all: Array = ControlScheme.KEYS[type][0] + ControlScheme.KEYS[type][1] + ControlScheme.LINK_KEYS[type]
 		for other: ControlScheme.Type in ControlScheme.KEYS:
-			if other != type:
+			if other != type and not ControlScheme.create(type).conflicts_with(ControlScheme.create(other)):
 				all += ControlScheme.KEYS[other][0] + ControlScheme.KEYS[other][1] + ControlScheme.LINK_KEYS[other]
 		var unique := {}
 		for code: Key in all:
@@ -91,7 +98,7 @@ func test_key_labels_fall_back_to_latin_letters() -> void:
 	check_equal(ControlScheme.latin_label([arabic_teh, KEY_J, KEY_J]), "J", "an Arabic layout shows the Latin letter")
 	check_equal(ControlScheme.latin_label([KEY_Q, KEY_Q, KEY_A]), "Q", "a French layout shows its own letter")
 	check_equal(ControlScheme.latin_label([1603 as Key, KEY_SEMICOLON, KEY_SEMICOLON]), ";", "symbols work too")
-	for type: ControlScheme.Type in [ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]:
+	for type: ControlScheme.Type in ControlScheme.KEYS:
 		for role in 2:
 			for lane in 4:
 				var label := ControlScheme.create(type).button_label(role, lane)

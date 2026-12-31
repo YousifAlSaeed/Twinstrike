@@ -8,16 +8,21 @@ signal adjusted(id: StringName, direction: int)   ## left or right on a row that
 
 const REPEAT_DELAY := 0.38
 const REPEAT_EVERY := 0.07
+const HOLD_TIME := 0.4
 
 @export var row_height: float = 60.0
 @export var width: float = 600.0
 @export var text_size: float = 26.0
 
 var selected: int = 0
+## Keys and gamepad buttons have to hold this row down to choose it. For a menu that is open while people
+## try their buttons, because some of those also mean "accept". A mouse click is always enough.
+var hold_row: StringName = &""
 
 var _rows: Array[Dictionary] = []   ## { id, label, value } where value is a Callable returning text, or empty
 var _locked_for: float = 0.0
 var _held_for: float = 0.0
+var _accept_for: float = -1.0       ## how long accept has been held on `hold_row`, below 0 when it isn't
 var _time: float = 0.0
 
 
@@ -28,8 +33,15 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 	for row: Array in rows:
 		_rows.append({ "id": row[0], "label": row[1], "value": row[2] if row.size() > 2 else Callable() })
 	selected = clampi(start_at, 0, _rows.size() - 1)
+	hold_row = &""
+	_accept_for = -1.0
 	_locked_for = lock
 	queue_redraw()
+
+
+## Ignores input for a moment, for example after a button press that meant something else.
+func lock(seconds: float) -> void:
+	_locked_for = maxf(_locked_for, seconds)
 
 
 func selected_id() -> StringName:
@@ -59,8 +71,22 @@ func _read_buttons(delta: float) -> void:
 			_held_for = minf(_held_for, REPEAT_DELAY)
 			_adjust(sideways)
 		_held_for += delta
-	if Input.is_action_just_pressed("ui_accept"):
+	if selected_id() == hold_row:
+		_read_hold(delta)
+	elif Input.is_action_just_pressed("ui_accept"):
 		_choose()
+
+
+func _read_hold(delta: float) -> void:
+	if Input.is_action_just_pressed("ui_accept"):
+		_accept_for = 0.0
+	elif not Input.is_action_pressed("ui_accept"):
+		_accept_for = -1.0
+	elif _accept_for >= 0.0:
+		_accept_for += delta
+		if _accept_for >= HOLD_TIME:
+			_accept_for = -1.0
+			_choose()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -107,6 +133,8 @@ func _draw() -> void:
 			plate[corner].y += y
 		draw_colored_polygon(plate, Color(Palette.INK.lerp(Palette.WARDEN, 0.20), 0.94) if is_on else Color(Palette.PANEL, 0.90))
 		if is_on:
+			if row.id == hold_row and _accept_for > 0.0:
+				draw_rect(Rect2(-half + 14.0, y - tall + 3.0, (width - 28.0) * _accept_for / HOLD_TIME, tall * 2.0 - 6.0), Palette.fade(Palette.WARDEN, 0.55))
 			NoteArt.outline(self, plate, Palette.hot(Palette.TEXT, 1.05 + 0.2 * sin(_time * 6.0)), 3.0)
 		var color := Palette.TEXT if is_on else Palette.DIM
 		if not row.value.is_valid():

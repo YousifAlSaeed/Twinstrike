@@ -19,6 +19,7 @@ var song_time: float = 0.0       ## seconds into the song that the players are h
 var song_beat: float = 0.0
 var sec_per_beat: float = 0.5
 var is_running: bool = false
+var is_raw: bool = false         ## ignores the player's timing settings. Calibration measures with this on
 
 var _music: AudioStreamPlayer
 var _beats_per_bar: int = 4
@@ -64,9 +65,10 @@ func pulse(sharpness: float = 3.0) -> float:
 
 ## The song time to use for a button press that is being handled right now.
 ## Input is read once per frame, so on average a press is already half a frame old when we see it.
-func input_time() -> float:
+func input_time(player: int) -> float:
 	var since_update := 0.0 if _movie else (Time.get_ticks_usec() - _last_update_usec) / 1_000_000.0
-	return song_time + since_update - _last_frame * 0.5 - Settings.input_offset_ms / 1000.0
+	var delay := 0.0 if is_raw else Settings.press_delay_ms(player) / 1000.0
+	return song_time + since_update - _last_frame * 0.5 - delay
 
 
 func _process(delta: float) -> void:
@@ -80,7 +82,9 @@ func _process(delta: float) -> void:
 
 	var next := song_time + delta * _music.pitch_scale
 	if _music.playing:
-		var heard := _music.get_playback_position() - _latency - Settings.audio_offset_ms / 1000.0
+		var heard := _music.get_playback_position() - _latency
+		if not is_raw:
+			heard -= Settings.sound_delay_ms / 1000.0
 		if not _movie:
 			heard += minf(AudioServer.get_time_since_last_mix(), 0.1)
 		var error := heard - next

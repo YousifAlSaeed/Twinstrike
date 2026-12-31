@@ -1,11 +1,15 @@
+class_name Title
 extends Node2D
-## The title screen: who plays on what, a live test of every button, options, and a guide to the notes.
+## The title screen and the pages behind it: the lobby (which level, who plays on what, a live test of
+## every button), options, and a guide to the notes.
 
-enum Page { MAIN, GUIDE, OPTIONS }
+enum Page { MAIN, LOBBY, GUIDE, OPTIONS }
 
 const CARD := Vector2(500, 424)
-const CARD_AT: Array[Vector2] = [Vector2(48, 404), Vector2(1372, 404)]
-const BPM := 126.0
+const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
+const LEVEL_CARD := Rect2(615, 176, 690, 262)
+const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
+const RANK_COLORS := { "S": Palette.WINDOW, "A": Palette.SAFE, "B": Palette.WARDEN, "C": Palette.RESONANCE, "D": Palette.STATIC }
 
 const LOOP := [
 	["parry", "1  THE WARDEN PARRIES", "A WINDOW OPENS"],
@@ -35,10 +39,22 @@ const GUIDE_BOTH := [
 ]
 
 const HELP := {
+	&"duo": "TWO PEOPLE ON ONE COMPUTER: GAMEPADS, OR HALF THE KEYBOARD EACH",
+	&"solo": "NOBODY AROUND? THE COMPUTER TAKES THE OTHER SIDE",
+	&"guide": "THE RULES AND EVERY NOTE ON ONE PAGE",
+	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. TAKES HALF A MINUTE",
+	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
+	&"quit": "SEE YOU NEXT TIME",
+	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
+	&"level": "LEFT AND RIGHT TO CHOOSE",
+	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
+	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
+	&"side": "THE STRIKER STARTS ON THE LEFT, THE WARDEN ON THE RIGHT. YOU WILL SWAP ANYWAY",
 	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
-	&"audio_offset": "RAISE THIS IF YOU SEE THE BEAT BEFORE YOU HEAR IT. BLUETOOTH AND SOME TVS",
-	&"input_offset": "RAISE THIS IF THE GAME KEEPS CALLING YOUR HITS LATE",
+	&"sound_delay": "RAISE THIS IF YOU SEE THE BEAT BEFORE YOU HEAR IT. CALIBRATE SETS IT FOR YOU",
+	&"press_delay_1": "RAISE THIS IF THE GAME KEEPS CALLING PLAYER 1 LATE",
+	&"press_delay_2": "RAISE THIS IF THE GAME KEEPS CALLING PLAYER 2 LATE",
 	&"music": "HOW LOUD THE SONG IS",
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
 	&"flashing": "SOFTER FLASHES, NO GLITCHES, LESS SCREEN SHAKE",
@@ -49,6 +65,9 @@ const HELP := {
 var _page: Page = Page.MAIN
 var _time: float = 0.0
 var _beat: float = 0.0
+var _device: int = KEYBOARD          ## what was used last
+var _levels: Array[Dictionary] = []  ## see Chart.peek()
+var _level: int = 0
 
 @onready var _menu: MenuList = $Menu
 @onready var _inputs: Array[PlayerInput] = [$Input1, $Input2]
@@ -59,8 +78,18 @@ var _beat: float = 0.0
 func _ready() -> void:
 	_menu.chosen.connect(_on_chosen)
 	_menu.adjusted.connect(_on_adjusted)
-	_open(Page.MAIN)
+	for path: String in Session.SONGS:
+		_levels.append(Chart.peek(path))
+	_level = maxi(0, Session.SONGS.find(Session.song_path))
+	_open(Page.LOBBY if Session.opens_lobby else Page.MAIN)
+	Session.opens_lobby = false
 	_music.finished.connect(_music.play)
+	_play_music()
+
+
+## The chosen level's own music, heard through a wall.
+func _play_music() -> void:
+	_music.stream = load(_levels[_level].music)
 	_music.play()
 
 
@@ -68,25 +97,43 @@ func _open(page: Page, start_at: int = 0) -> void:
 	_page = page
 	match page:
 		Page.MAIN:
-			_menu.position = Vector2(960, 444)
+			_menu.position = Vector2(960, 470)
 			_menu.open([
-				[&"play", "FIGHT IRON CANTOR"],
-				[&"player_1", "PLAYER 1", func() -> String: return Session.schemes[0].title()],
-				[&"player_2", "PLAYER 2", func() -> String: return Session.schemes[1].title()],
+				[&"duo", "TWO PLAYERS"],
+				[&"solo", "PLAY WITH CPU"],
 				[&"guide", "HOW TO PLAY"],
+				[&"calibrate", "CALIBRATE"],
 				[&"options", "OPTIONS"],
 				[&"quit", "QUIT"],
 			], 0.15, start_at)
+		Page.LOBBY:
+			var rows := [
+				[&"start", "HOLD TO START"],
+				[&"level", "LEVEL", func() -> String: return _levels[_level].boss],
+			]
+			if Session.is_solo():
+				var me := 1 if Session.schemes[0].is_cpu() else 0
+				rows.append([&"player_%d" % (me + 1), "YOU PLAY ON", func() -> String: return Session.schemes[me].title()])
+				rows.append([&"side", "YOU START AS", func() -> String: return Role.title(me)])
+				rows.append([&"skill", "CPU PARTNER", func() -> String: return BotPlayer.SKILLS[Settings.cpu_skill].title])
+			else:
+				for player in 2:
+					rows.append([&"player_%d" % (player + 1), "PLAYER %d" % (player + 1), func() -> String: return Session.schemes[player].title()])
+			rows.append([&"back", "BACK"])
+			_menu.position = Vector2(960, 506)
+			_menu.open(rows, 0.15, start_at)
+			_menu.hold_row = &"start"
 		Page.GUIDE:
 			_menu.position = Vector2(960, 1018)
 			_menu.open([[&"back", "BACK"]])
 		Page.OPTIONS:
-			_menu.position = Vector2(960, 330)
+			_menu.position = Vector2(960, 290)
 			_menu.open([
 				[&"no_fail", "NO-FAIL", func() -> String: return _on_off(Settings.no_fail)],
 				[&"note_speed", "NOTE SPEED", func() -> String: return "%d" % Settings.note_speed],
-				[&"audio_offset", "SOUND DELAY", func() -> String: return "%+d MS" % Settings.audio_offset_ms],
-				[&"input_offset", "PRESS DELAY", func() -> String: return "%+d MS" % Settings.input_offset_ms],
+				[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
+				[&"press_delay_1", "PRESS DELAY P1", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p1_ms)],
+				[&"press_delay_2", "PRESS DELAY P2", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p2_ms)],
 				[&"music", "MUSIC", func() -> String: return "%d%%" % roundi(Settings.music_volume * 100.0)],
 				[&"sfx", "EFFECTS", func() -> String: return "%d%%" % roundi(Settings.sfx_volume * 100.0)],
 				[&"flashing", "LESS FLASHING", func() -> String: return _on_off(Settings.reduced_flashing)],
@@ -100,9 +147,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	for i in 2:
 		_inputs[i].scheme = Session.schemes[i]
-	if _page != Page.MAIN and Input.is_action_just_pressed("ui_cancel"):
-		_go_back()
-	_beat = (_music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()) * BPM / 60.0
+	_beat = (_music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()) * _levels[_level].bpm / 60.0
 	_backdrop.set_shader_parameter("beat", _beat)
 	_backdrop.set_shader_parameter("pulse", _pulse() * 0.6)
 	_backdrop.set_shader_parameter("energy", 0.45)
@@ -113,43 +158,81 @@ func _pulse() -> float:
 	return pow(1.0 - fposmod(_beat, 1.0), 2.0)
 
 
-## A pad that nobody is using joins by pressing any button.
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.is_pressed():
+		_device = event.device
+		# In the lobby, a pad that nobody is using joins by pressing any button.
 		var before := Session.schemes.duplicate()
-		Session.claim_pad(event.device)
-		if Session.schemes != before:
+		if _page == Page.LOBBY and Session.claim_pad(event.device) >= 0 and Session.schemes != before:
 			Sfx.play("ui_ok")
-			get_viewport().set_input_as_handled()
+			_open(Page.LOBBY, _menu.selected)
+			_menu.lock(0.3)  # that press meant "I'm in", nothing else
+	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
+		_device = KEYBOARD
+
+
+## B goes back, except in the lobby: there it is one of the buttons people are trying out.
+func _unhandled_input(event: InputEvent) -> void:
+	if _page == Page.MAIN or not event.is_action_pressed("ui_cancel"):
+		return
+	if _page == Page.LOBBY and event is InputEventJoypadButton:
+		return
+	get_viewport().set_input_as_handled()
+	Sfx.play("ui_move")
+	_go_back()
 
 
 func _on_chosen(id: StringName) -> void:
 	match id:
-		&"play": Session.go_to(Session.BATTLE)
+		&"duo":
+			Session.start_duo()
+			_open(Page.LOBBY)
+		&"solo":
+			Session.start_solo(_device)
+			_open(Page.LOBBY)
+		&"start": Session.go_to(Session.BATTLE)
 		&"guide": _open(Page.GUIDE)
+		&"calibrate": Session.go_to(Session.CALIBRATE)
 		&"options": _open(Page.OPTIONS)
 		&"back": _go_back()
 		&"quit": get_tree().quit()
 
 
 func _go_back() -> void:
-	_open(Page.MAIN, 3 if _page == Page.GUIDE else 4)
+	match _page:
+		Page.LOBBY: _open(Page.MAIN, 1 if Session.is_solo() else 0)
+		Page.GUIDE: _open(Page.MAIN, 2)
+		Page.OPTIONS: _open(Page.MAIN, 4)
 
 
 func _on_adjusted(id: StringName, direction: int) -> void:
 	match id:
+		&"level": _choose_level(posmod(_level + direction, _levels.size()))
 		&"player_1": Session.cycle_scheme(0, direction)
 		&"player_2": Session.cycle_scheme(1, direction)
+		&"side":
+			Session.schemes.reverse()
+			_open(Page.LOBBY, _menu.selected)
+		&"skill": Settings.cpu_skill = posmod(Settings.cpu_skill + direction, BotPlayer.SKILLS.size())
 		&"no_fail": Settings.no_fail = not Settings.no_fail
-		&"note_speed": Settings.note_speed = clampf(Settings.note_speed + 5.0 * direction, 110.0, 320.0)
-		&"audio_offset": Settings.audio_offset_ms = clampf(Settings.audio_offset_ms + 5.0 * direction, -100.0, 400.0)
-		&"input_offset": Settings.input_offset_ms = clampf(Settings.input_offset_ms + direction, -100.0, 100.0)
+		&"note_speed": Settings.nudge("note_speed", 5.0 * direction)
+		&"sound_delay": Settings.nudge("sound_delay_ms", 5.0 * direction)
+		&"press_delay_1": Settings.nudge("press_delay_p1_ms", direction)
+		&"press_delay_2": Settings.nudge("press_delay_p2_ms", direction)
 		&"music": Settings.music_volume = clampf(snappedf(Settings.music_volume + 0.05 * direction, 0.05), 0.0, 1.0)
 		&"sfx": Settings.sfx_volume = clampf(snappedf(Settings.sfx_volume + 0.05 * direction, 0.05), 0.0, 1.0)
 		&"flashing": Settings.reduced_flashing = not Settings.reduced_flashing
 		&"hints": Settings.show_hints = not Settings.show_hints
 		&"fullscreen": Settings.fullscreen = not Settings.fullscreen
 	Settings.commit()
+
+
+func _choose_level(index: int) -> void:
+	if index == _level:
+		return
+	_level = index
+	Session.song_path = Session.SONGS[index]
+	_play_music()
 
 
 func _on_off(value: bool) -> String:
@@ -161,16 +244,53 @@ func _on_off(value: bool) -> String:
 func _draw() -> void:
 	match _page:
 		Page.MAIN:
-			_draw_logo(Vector2(960, 196), 150.0)
-			VectorFont.draw(self, "ONE STRIKES. ONE GUARDS. THEN YOU SWAP.", Vector2(960, 346), 24.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
+			_draw_logo(Vector2(960, 210), 150.0)
+			VectorFont.draw(self, "ONE STRIKES. ONE GUARDS. THEN YOU SWAP.", Vector2(960, 366), 24.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
+			if Settings.calibrated_on.is_empty():
+				VectorFont.draw(self, "FIRST TIME HERE? CALIBRATE ONCE, THE GAME REMEMBERS IT", Vector2(960, 924), 17.0, Palette.hot(Palette.WINDOW, 1.1), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			_draw_help(980.0)
+		Page.LOBBY:
+			_draw_logo(Vector2(960, 84), 64.0)
+			_draw_level(LEVEL_CARD)
 			for player in 2:
 				_draw_card(player)
+			_draw_help(924.0)
 			VectorFont.draw(self, "GOT A GAMEPAD? PRESS ANY BUTTON TO JOIN", Vector2(960, 1010), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 		Page.GUIDE:
 			_draw_guide()
 		Page.OPTIONS:
-			_draw_logo(Vector2(960, 130), 84.0)
-			VectorFont.draw(self, HELP.get(_menu.selected_id(), ""), Vector2(960, 1000), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+			_draw_logo(Vector2(960, 116), 84.0)
+			_draw_help(1016.0)
+
+
+func _draw_help(y: float) -> void:
+	var id := _menu.selected_id()
+	var text: String = BotPlayer.SKILLS[Settings.cpu_skill].about if id == &"skill" else HELP.get(id, "")
+	VectorFont.draw(self, text, Vector2(960, y), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+
+
+func _draw_level(area: Rect2) -> void:
+	var level := _levels[_level]
+	var middle := area.get_center().x
+	var top := area.position.y
+	UiArt.panel(self, area, Palette.WINDOW)
+	VectorFont.draw(self, "LEVEL %d OF %d" % [_level + 1, _levels.size()], Vector2(middle, top + 34), 15.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+	VectorFont.draw(self, level.boss, Vector2(middle, top + 84), 48.0, Palette.hot(Palette.TEXT, 1.2))
+	VectorFont.draw(self, level.title, Vector2(middle, top + 130), 20.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	var seconds := roundi(level.seconds)
+	@warning_ignore("integer_division")
+	VectorFont.draw(self, "%d BPM     %d:%02d     HOW HARD" % [level.bpm, seconds / 60, seconds % 60], Vector2(middle - 70.0, top + 172), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	for i in 5:
+		var at := Vector2(middle + 134.0 + i * 24.0, top + 172)
+		var pip := PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0), at + Vector2(0, 9), at + Vector2(-9, 0)])
+		draw_colored_polygon(pip, Palette.hot(Palette.STRIKER, 1.3) if i < level.difficulty else Color(Palette.STEEL, 0.9))
+	var best := Records.best(level.id, Session.is_solo())
+	var with := " WITH THE CPU" if Session.is_solo() else ""
+	if best.is_empty():
+		VectorFont.draw(self, "NOT BEATEN YET" + with, Vector2(middle, top + 220), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	else:
+		var line := "BEST%s: %s   LINK SCORE %d%%" % [with, best.rank, roundi(best.link_score * 100.0)]
+		VectorFont.draw(self, line, Vector2(middle, top + 220), 19.0, Palette.hot(RANK_COLORS.get(best.rank, Palette.TEXT), 1.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
 func _draw_logo(at: Vector2, size: float) -> void:
@@ -195,12 +315,11 @@ func _draw_card(player: int) -> void:
 	var area := Rect2(CARD_AT[player], CARD)
 	var middle := area.get_center().x
 	UiArt.panel(self, area, Palette.TEXT)
-	VectorFont.draw(self, "PLAYER %d" % (player + 1), Vector2(middle, area.position.y + 48), 34.0, Palette.TEXT)
-	VectorFont.draw(self, scheme.title(), Vector2(middle, area.position.y + 94), 18.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-	if scheme.is_bot():
-		VectorFont.draw(self, "PLAYS THIS SIDE FOR YOU,", Vector2(middle, area.position.y + 210), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
-		VectorFont.draw(self, "BOTH ROLES, ALMOST NO MISSES", Vector2(middle, area.position.y + 246), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	if scheme.is_cpu():
+		_draw_cpu_card(middle, area.position.y, player)
 		return
+	VectorFont.draw(self, "YOU" if Session.is_solo() else "PLAYER %d" % (player + 1), Vector2(middle, area.position.y + 48), 34.0, Palette.TEXT)
+	VectorFont.draw(self, scheme.title(), Vector2(middle, area.position.y + 94), 18.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	for role in 2:
 		var y := area.position.y + (184.0 if role == Role.STRIKER else 290.0)
 		VectorFont.draw(self, "WHEN YOU ARE THE %s" % Role.title(role), Vector2(middle, y - 38.0), 14.0, Palette.role(role), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
@@ -208,6 +327,19 @@ func _draw_card(player: int) -> void:
 			UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, y), role, scheme.button_label(role, lane), _inputs[player].held[role][lane])
 	VectorFont.draw(self, "LINK: %s" % scheme.link_label(), Vector2(middle, area.position.y + 366), 19.0, Palette.hot(Palette.RESONANCE, 1.1), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	VectorFont.draw(self, "TRY YOUR BUTTONS NOW", Vector2(middle, area.position.y + 398), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+
+
+func _draw_cpu_card(middle: float, top: float, player: int) -> void:
+	VectorFont.draw(self, "CPU PARTNER", Vector2(middle, top + 48), 34.0, Palette.TEXT)
+	VectorFont.draw(self, BotPlayer.SKILLS[Settings.cpu_skill].title, Vector2(middle, top + 98), 26.0, Palette.hot(Palette.RESONANCE, 1.3))
+	for i in BotPlayer.SKILLS.size():
+		draw_rect(Rect2(middle - 66.0 + i * 46.0, top + 122, 38, 7), Palette.hot(Palette.RESONANCE, 1.2) if i <= Settings.cpu_skill else Color(Palette.STEEL, 0.9))
+	for lane in 4:
+		var beat := floori(_beat) % 4
+		UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, top + 206), player, "", lane == beat and _pulse() > 0.35)
+	var lines := ["STARTS AS THE %s" % Role.title(player), "AND SWAPS ROLES WHEN YOU DO.", "WANT TO SWAP EARLY? PRESS LINK,", "IT ALWAYS AGREES"]
+	for i in lines.size():
+		VectorFont.draw(self, lines[i], Vector2(middle, top + 284 + i * 36), 16.0, Palette.TEXT if i == 0 else Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
 func _draw_guide() -> void:

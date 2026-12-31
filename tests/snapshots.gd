@@ -3,7 +3,8 @@ extends Node
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
-##   screens=title,guide,options,results,pause,severed
+##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed
+##   level=1                       which level, counted from 0
 
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	AudioServer.set_bus_mute(0, true)
 	Session.is_pinned = true
+	Records.path = "user://snapshot_records.cfg"
 	var keep_keys := false
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.split("=")
@@ -32,8 +34,9 @@ func _ready() -> void:
 			"miss": _miss = parts[1].to_float()
 			"screens": _screens = parts[1].split(",")
 			"labels": keep_keys = true
+			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
 	DirAccess.make_dir_recursive_absolute(_out)
-	Session.schemes = [ControlScheme.create(ControlScheme.Type.BOT), ControlScheme.create(ControlScheme.Type.BOT)]
+	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
 	if keep_keys:
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
 	for screen in _screens:
@@ -42,7 +45,7 @@ func _ready() -> void:
 		await _take_beats()
 	for voice: AudioStreamPlayer in Sfx.get_children():
 		voice.stop()
-	await get_tree().create_timer(0.15).timeout
+	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
 
 
@@ -72,14 +75,37 @@ func _take_screen(screen: String) -> void:
 			battle.free()
 			node = (load(Session.RESULTS) as PackedScene).instantiate()
 			add_child(node)
+		"calibrate", "hear", "see", "measured":
+			node = (load(Session.CALIBRATE) as PackedScene).instantiate()
+			add_child(node)
+			_pose_calibration(node, screen)
+		"solo":
+			Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH), ControlScheme.create(ControlScheme.Type.CPU)]
+			node = (load(Session.TITLE) as PackedScene).instantiate()
+			add_child(node)
+			node._open(Title.Page.LOBBY, 4)
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open({ "title": 0, "guide": 1, "options": 2 }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "options": Title.Page.OPTIONS }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()
 	await get_tree().process_frame
+
+
+## Fills the calibration screen with believable taps.
+func _pose_calibration(node: Node, screen: String) -> void:
+	if screen == "calibrate":
+		return
+	node._begin(1 if screen == "hear" else 2)
+	node._devices.assign([-1, 0])
+	for player in 2:
+		for i in 20 if screen == "measured" else 9 + 3 * player:
+			node._tests[player].add(TapTest.Row.HEARD, 96.0 + randfn(0.0, 11.0))
+			node._tests[player].add(TapTest.Row.SEEN, 31.0 + randfn(0.0, 9.0) - 40.0 * player)
+	if screen == "measured":
+		node._show_result()
 
 
 func _save(picture: String) -> void:

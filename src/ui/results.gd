@@ -4,7 +4,7 @@ extends Node2D
 const CARD := Vector2(470, 620)
 const CARD_AT: Array[Vector2] = [Vector2(60, 230), Vector2(1390, 230)]
 const NOTICEABLE_MS := 8.0        ## average timing errors smaller than this aren't worth mentioning
-const BPM := 126.0
+const BEATS_PER_SECOND := 1.05    ## how fast the background breathes
 
 const PARTS := [
 	["opened", "PARRIES THAT OPENED A WINDOW", Palette.WARDEN],
@@ -19,7 +19,7 @@ const RANK_COLORS := {
 
 var _result: Dictionary
 var _time: float = 0.0
-var _suggested_ms: int = 0
+var _is_best: bool = false
 
 @onready var _menu: MenuList = $Menu
 @onready var _backdrop: ShaderMaterial = ($Backdrop as ColorRect).material
@@ -27,45 +27,52 @@ var _suggested_ms: int = 0
 
 func _ready() -> void:
 	_result = Session.result
-	_suggested_ms = _suggest_offset()
-	var rows := [[&"again", "PLAY AGAIN"], [&"title", "TITLE SCREEN"]]
-	if _suggested_ms != 0:
-		rows.append([&"timing", "FIX TIMING BY %+d MS" % _suggested_ms])
-	_menu.position = Vector2(960, 922 - 30 * (rows.size() - 2))
-	_menu.open(rows, 0.8)
+	_is_best = Records.submit(_result.id, not _result.cpu.is_empty(), _result)
+	_menu.position = Vector2(960, 922 - (30 if _can_fix_timing() else 0))
+	_menu.open(_rows(), 0.8)
 	_menu.chosen.connect(_on_chosen)
 
 
-## If every human pressed late (or early) by about the same amount, it's the machine, not them.
-func _suggest_offset() -> int:
-	var total := 0.0
-	var humans := 0
-	for player: Dictionary in _result.players:
-		if player.is_bot:
-			continue
-		humans += 1
-		total += player.error_ms
-		if absf(player.error_ms) < NOTICEABLE_MS or signf(player.error_ms) != signf(total):
-			return 0
-	return roundi(total / humans) if humans > 0 else 0
+func _rows() -> Array:
+	var rows := [[&"again", "PLAY AGAIN"], [&"levels", "PICK A LEVEL"]]
+	if _can_fix_timing():
+		rows.append([&"timing", "FIX TIMING FOR NEXT TIME"])
+	return rows
+
+
+func _is_off(player: Dictionary) -> bool:
+	return not player.is_cpu and absf(player.error_ms) >= NOTICEABLE_MS
+
+
+## Everybody has their own press delay, so each player's average error can be taken out of theirs.
+func _can_fix_timing() -> bool:
+	return _result.players.any(_is_off)
 
 
 func _on_chosen(id: StringName) -> void:
 	match id:
 		&"again": Session.go_to(Session.BATTLE)
-		&"title": Session.go_to(Session.TITLE)
+		&"levels": _leave()
 		&"timing":
-			Settings.input_offset_ms = clampf(Settings.input_offset_ms + _suggested_ms, -100.0, 100.0)
+			for i in 2:
+				var player: Dictionary = _result.players[i]
+				if _is_off(player):
+					Settings.nudge("press_delay_p%d_ms" % (i + 1), roundf(player.error_ms))
+					player.error_ms = 0.0  # it's in the settings now, so it can't be added twice
 			Settings.commit()
-			_suggested_ms = 0
-			_menu.open([[&"again", "PLAY AGAIN"], [&"title", "TITLE SCREEN"]])
+			_menu.open(_rows())
+
+
+func _leave() -> void:
+	Session.opens_lobby = true
+	Session.go_to(Session.TITLE)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	if _time > 1.0 and Input.is_action_just_pressed("ui_cancel"):
-		Session.go_to(Session.TITLE)
-	var beat := _time * BPM / 120.0
+		_leave()
+	var beat := _time * BEATS_PER_SECOND
 	_backdrop.set_shader_parameter("beat", beat)
 	_backdrop.set_shader_parameter("pulse", pow(1.0 - fposmod(beat, 1.0), 2.0) * 0.5)
 	_backdrop.set_shader_parameter("energy", 0.5)
@@ -79,7 +86,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var headline: String = "%s IS SILENT" % _result.boss if _result.won else "IT'S STILL RUNNING"
 	VectorFont.draw(self, headline, Vector2(960, 84), 62.0, Palette.hot(Palette.WINDOW if _result.won else Palette.DANGER, 1.4))
-	var note: String = _result.title + ("   NO-FAIL" if _result.no_fail else "")
+	var note: String = _result.title
+	if not _result.cpu.is_empty():
+		note += "   WITH %s CPU" % _result.cpu
+	if _result.no_fail:
+		note += "   NO-FAIL"
+	elif _is_best:
+		note += "   NEW BEST"
 	VectorFont.draw(self, note, Vector2(960, 150), 20.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	_draw_team()
 	for i in 2:
@@ -111,7 +124,7 @@ func _draw_player(i: int) -> void:
 	var right := area.end.x - 34.0
 	var top := area.position.y
 	UiArt.panel(self, area, Palette.TEXT)
-	VectorFont.draw(self, "PLAYER %d" % (i + 1), Vector2(area.get_center().x, top + 46), 32.0, Palette.TEXT)
+	VectorFont.draw(self, "CPU" if p.is_cpu else "PLAYER %d" % (i + 1), Vector2(area.get_center().x, top + 46), 32.0, Palette.TEXT)
 	VectorFont.draw(self, str(p.score), Vector2(area.get_center().x, top + 106), 44.0, Palette.hot(Palette.TEXT, 1.2))
 
 	for role in 2:
@@ -128,6 +141,6 @@ func _draw_player(i: int) -> void:
 	var timing := "RIGHT ON THE BEAT"
 	if absf(p.error_ms) >= NOTICEABLE_MS:
 		timing = "USUALLY %d MS %s" % [absi(roundi(p.error_ms)), "LATE" if p.error_ms > 0.0 else "EARLY"]
-	if p.is_bot:
-		timing = "PRACTICE BOT"
+	if p.is_cpu:
+		timing = "%s PARTNER" % _result.cpu if not _result.cpu.is_empty() else "CPU"
 	VectorFont.draw(self, timing, Vector2(area.get_center().x, top + 576), 16.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)

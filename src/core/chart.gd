@@ -58,6 +58,20 @@ static func load_from(path: String) -> Chart:
 	return chart
 
 
+## What the level select shows, without building the whole chart.
+static func peek(path: String) -> Dictionary:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary:
+		return {}
+	var beats: float = data.get("bars", 1) * data.get("beats_per_bar", 4)
+	return {
+		"path": path, "id": data.get("id", ""), "title": str(data.get("title", "")).to_upper(), "boss": data.get("boss", ""),
+		"bpm": float(data.get("bpm", 120)), "seconds": beats * 60.0 / float(data.get("bpm", 120)),
+		"difficulty": int(data.get("difficulty", 1)), "about": data.get("about", ""),
+		"music": data.get("stems", {}).get("backing", ""),
+	}
+
+
 func beat_of(bar: float, beat_in_bar: float = 1.0) -> float:
 	return (bar - 1.0) * beats_per_bar + beat_in_bar - 1.0
 

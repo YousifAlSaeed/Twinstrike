@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/calibrate.gd" id="calibrate"]
+[ext_resource type="Script" path="res://src/ui/menu_list.gd" id="menu_list"]
+[ext_resource type="Script" path="res://src/core/beat_manager.gd" id="beat_manager"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
+[ext_resource type="Environment" path="res://scenes/glow.tres" id="glow"]
+[ext_resource type="AudioStream" path="res://audio/music/calibration.ogg" id="beat"]
+
+[sub_resource type="ShaderMaterial" id="backdrop_material"]
+shader = ExtResource("backdrop")
+
+[node name="Calibrate" type="Node2D"]
+script = ExtResource("calibrate")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("glow")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -1
+material = SubResource("backdrop_material")
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+
+[node name="BeatManager" type="Node" parent="."]
+script = ExtResource("beat_manager")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("beat")
+bus = &"Music"
+
+[node name="Menu" type="Node2D" parent="."]
+script = ExtResource("menu_list")
+width = 620.0

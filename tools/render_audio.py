@@ -4,6 +4,7 @@
     python tools/render_audio.py          everything
     python tools/render_audio.py music    just the song
     python tools/render_audio.py sfx      just the effects
+    python tools/render_audio.py calibration   just the beat of the calibration screen
 
 Needs Python 3.10+, numpy, and ffmpeg on PATH (for Ogg Vorbis).
 
@@ -1027,6 +1028,24 @@ def render_sfx():
     print(f"sfx: {len(makers)} files")
 
 
+# ---------------------------------------------------------------- calibration
+
+def render_calibration(bpm=100, beats=48):
+    """The beat for the calibration screen. The hats between the beats matter: people tap early
+    to a bare metronome, but much closer to the beat when something fills the gaps."""
+    spb = SR * 60 // bpm
+    bus = np.zeros((2, spb * beats))
+    for beat in range(beats):
+        place(bus, beat * spb, kick(), 0.75)
+        place(bus, beat * spb, fade(sfx_count(), 0.0005, 0.012), 0.45)
+        place(bus, (beat + 0.5) * spb, hat(0.02), 0.22, 0.15)
+        for quarter in (0.25, 0.75):
+            place(bus, (beat + quarter) * spb, hat(0.012), 0.10, -0.15)
+    MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+    save_ogg(MUSIC_DIR / "calibration.ogg", bus * (0.7 / np.max(np.abs(bus))))
+    print("calibration: 1 file")
+
+
 # ---------------------------------------------------------------- files
 
 def save_wav(path, audio):
@@ -1055,3 +1074,5 @@ if __name__ == "__main__":
         render_music()
     if what in ("all", "sfx"):
         render_sfx()
+    if what in ("all", "calibration"):
+        render_calibration()

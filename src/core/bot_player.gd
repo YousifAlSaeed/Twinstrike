@@ -1,7 +1,15 @@
 class_name BotPlayer
 extends Node
-## Plays one side of the fight. Used for solo practice, and by the tests to play the whole level.
+## Plays one side of the fight. This is the CPU partner when someone plays alone, and the tests use
+## it to play whole levels.
 
+## How good the CPU partner can be. `jitter` is the spread of its timing in seconds, `miss` how often
+## it doesn't press at all.
+const SKILLS := [
+	{ "title": "ROOKIE", "jitter": 0.045, "miss": 0.07, "about": "MAKES MISTAKES. YOU CARRY THE FIGHT" },
+	{ "title": "SOLID", "jitter": 0.027, "miss": 0.02, "about": "A GOOD PARTNER WHO SLIPS NOW AND THEN" },
+	{ "title": "ACE", "jitter": 0.012, "miss": 0.0, "about": "NEVER MISSES. THE REST IS UP TO YOU" },
+]
 const PLAN_AHEAD := 0.3    ## seconds before a note when the bot decides how it will hit it
 const TAP_LENGTH := 0.07
 

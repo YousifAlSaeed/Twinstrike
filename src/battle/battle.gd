@@ -9,8 +9,6 @@ const STEMS := ["backing", "striker", "warden"]
 const STEM_MUTED_DB := -26.0         ## a role's part of the music drops out when they miss...
 const STEM_RETURN_SPEED := 14.0      ## ...and comes straight back on their next hit
 const RESUME_COUNT := 3
-const SOLO_BOT_JITTER := 0.022
-const SOLO_BOT_MISS := 0.015
 const ADVICE := {                    ## what to tell a team that lost, by what hurt them most
 	"attacks": "MOST DAMAGE: ATTACKS THE WARDEN MISSED",
 	"windows": "MOST DAMAGE: WINDOWS THE STRIKER LOST",
@@ -55,8 +53,10 @@ func _ready() -> void:
 		inputs[player].button_pressed.connect(_on_button_pressed)
 		inputs[player].button_released.connect(_on_button_released)
 		inputs[player].link_pressed.connect(_on_link_pressed)
-		if inputs[player].scheme.is_bot():
-			sim.add_bot(player, SOLO_BOT_JITTER, SOLO_BOT_MISS, randi())
+		if inputs[player].scheme.is_cpu():
+			var skill: Dictionary = BotPlayer.SKILLS[Settings.cpu_skill]
+			sim.add_bot(player, skill.jitter, skill.miss, randi())
+	Session.scheme_changed.connect(_on_scheme_changed)
 	boss.setup(sim, clock)
 	operatives.setup(sim, clock)
 	hud.setup(sim, clock, inputs)
@@ -69,7 +69,7 @@ func _ready() -> void:
 	sim.link.severed.connect(_on_severed)
 	menu.resume_pressed.connect(_resume)
 	menu.retry_pressed.connect(func() -> void: Session.go_to(Session.BATTLE))
-	menu.quit_pressed.connect(func() -> void: Session.go_to(Session.TITLE))
+	menu.quit_pressed.connect(_leave)
 
 	_load_music()
 	clock.song_ended.connect(_finish)
@@ -104,17 +104,29 @@ func _notification(what: int) -> void:
 
 func _on_button_pressed(player: int, role: int, lane: int) -> void:
 	if state == State.PLAYING and clock.is_running:
-		sim.press(player, role, lane, clock.input_time())
+		sim.press(player, role, lane, clock.input_time(player))
 
 
 func _on_button_released(player: int, role: int, lane: int) -> void:
 	if state == State.PLAYING and clock.is_running:
-		sim.release(player, role, lane, clock.input_time())
+		sim.release(player, role, lane, clock.input_time(player))
 
 
 func _on_link_pressed(player: int) -> void:
 	if state == State.PLAYING and clock.is_running:
-		sim.press_link(player, clock.input_time())
+		sim.press_link(player, clock.input_time(player))
+
+
+## A gamepad was unplugged, or came back. Stop the fight before the missing buttons cost them anything.
+func _on_scheme_changed(player: int) -> void:
+	if state == State.PLAYING and clock.is_running:
+		_pause()
+	inputs[player].release_all()
+	inputs[player].scheme = Session.schemes[player]
+	if state == State.PAUSED:
+		var has_pad := inputs[player].scheme.type == ControlScheme.Type.GAMEPAD
+		menu.notice = "%s'S GAMEPAD IS BACK" % inputs[player].scheme.short_name(player) if has_pad \
+				else "%s'S GAMEPAD IS GONE. PLUG IT BACK IN, OR CARRY ON WITH THE KEYBOARD" % inputs[player].scheme.short_name(player)
 
 
 # --- music
@@ -155,6 +167,11 @@ func _resume() -> void:
 	state = State.PLAYING
 	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.
 	clock.set_paused(false)
+
+
+func _leave() -> void:
+	Session.opens_lobby = true
+	Session.go_to(Session.TITLE)
 
 
 func _on_severed() -> void:
@@ -205,13 +222,16 @@ func _summary() -> Dictionary:
 			"warden": score.accuracy(p, Role.WARDEN),
 			"mastery": score.mastery(p),
 			"error_ms": score.average_error_ms(p),
-			"is_bot": inputs[p].scheme.is_bot(),
+			"is_cpu": inputs[p].scheme.is_cpu(),
 		})
 	return {
+		"id": chart.id,
 		"title": chart.title,
 		"boss": chart.boss_name,
 		"won": sim.link.is_boss_dead,
 		"rank": score.rank(sim.link.is_boss_dead),
+		"value": score.rank_value(),
+		"cpu": BotPlayer.SKILLS[Settings.cpu_skill].title if Session.is_solo() else "",
 		"link_score": score.link_score(),
 		"parts": score.link_parts(),
 		"best_link_combo": score.best_link_combo,

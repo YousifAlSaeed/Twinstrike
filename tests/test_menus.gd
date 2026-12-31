@@ -1,0 +1,281 @@
+extends TestSuite
+## The title screen and its lobby, playing alone with the CPU, results, saved settings and records.
+
+const LEFT := ControlScheme.Type.KEYBOARD_LEFT
+const RIGHT := ControlScheme.Type.KEYBOARD_RIGHT
+const BOTH := ControlScheme.Type.KEYBOARD_BOTH
+const PAD := ControlScheme.Type.GAMEPAD
+const CPU := ControlScheme.Type.CPU
+
+
+func _use(first: ControlScheme.Type, second: ControlScheme.Type) -> void:
+	Session.schemes = [ControlScheme.create(first, 0 if first == PAD else -1), ControlScheme.create(second, 1 if second == PAD else -1)]
+
+
+func _title() -> Title:
+	var title: Title = (load(Session.TITLE) as PackedScene).instantiate()
+	add_child(title)
+	return title
+
+
+func _key(code: Key, down: bool = true) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = down
+	return event
+
+
+func _pad_button(button: JoyButton, down: bool = true, device: int = 0) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = down
+	return event
+
+
+## Holds a key or button for a number of frames, the way a person would.
+func _hold(event: InputEvent, frames: int) -> void:
+	await get_tree().process_frame
+	Input.parse_input_event(event)
+	for i in frames:
+		await get_tree().process_frame
+	var up := event.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+# --- playing alone
+
+func test_solo_gives_one_side_to_the_cpu() -> void:
+	_use(LEFT, RIGHT)
+	Session.start_solo(-1)
+	check(Session.is_solo(), "one person, one CPU")
+	check_equal(Session.schemes[0].type, BOTH, "the keyboard is all theirs")
+	Session.schemes.reverse()
+	Session.start_solo(-1)
+	check_equal(Session.schemes[1].type, BOTH, "coming back keeps the side they picked")
+	Session.start_solo(2)
+	check_equal(Session.schemes[0].type, PAD, "picking it with a gamepad means playing on that gamepad")
+	check_equal(Session.schemes[0].device, 2, "the right one")
+	Session.start_duo()
+	check(not Session.schemes[0].is_cpu() and not Session.schemes[1].is_cpu(), "two players means no CPU")
+
+
+func test_two_people_never_share_keys() -> void:
+	_use(LEFT, RIGHT)
+	for step in 12:
+		for player in 2:
+			Session.cycle_scheme(player, 1 if step % 3 else -1)
+			check(not Session.schemes[0].conflicts_with(Session.schemes[1]), "%s and %s" % [Session.schemes[0].title(), Session.schemes[1].title()])
+	_use(CPU, CPU)
+	check(not Session.schemes[0].conflicts_with(Session.schemes[1]), "two CPUs are fine, the tests do that")
+
+
+func test_cpu_partner_plays_in_a_real_fight() -> void:
+	_use(BOTH, CPU)
+	for skill in BotPlayer.SKILLS.size():
+		Settings.cpu_skill = skill
+		var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+		battle.pause_on_focus_loss = false
+		add_child(battle)
+		check_equal(battle.sim.bots.size(), 1, "one bot")
+		check_equal(battle.sim.bots[0].player, 1, "on the right side")
+		check_near(battle.sim.bots[0].jitter, BotPlayer.SKILLS[skill].jitter, "with the chosen skill")
+		if skill == 1:
+			await SceneDriver.drive(self, battle, 0.25)
+			var cpu := battle.sim.score.players[1].counts
+			check(cpu[0] + cpu[1] + cpu[2] > 20, "it plays its notes (%s)" % [cpu])
+			check_equal(battle.sim.score.players[0].counts[0], 0, "and leaves the person's alone")
+		battle.free()
+	Settings.cpu_skill = 1
+
+
+func test_cpu_agrees_to_every_swap() -> void:
+	var sim := make_sim([[1, "1s 2s 3s 4s", "1b 2b 3b 4b"], [2, "1s . . .", "1b . . ."], [12, "1s . . .", "1b . . ."]])
+	sim.add_bot(1, 0.0, 0.0)
+	run_to(sim, 2.0)
+	sim.press_link(0, 1.0)
+	check_equal(sim.score.tactical_swaps, 1, "the swap was agreed at once")
+	check_equal(sim.roles.role_at(0, 5.0), Role.WARDEN, "and roles change at the next bar")
+
+
+# --- the title screen
+
+func test_pages_open_and_go_back() -> void:
+	_use(LEFT, RIGHT)
+	var title := _title()
+	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"guide", Title.Page.GUIDE, 2], [&"options", Title.Page.OPTIONS, 4]]:
+		title._on_chosen(step[0])
+		check_equal(title._page, step[1], "%s opens" % step[0])
+		title._go_back()
+		check_equal(title._page, Title.Page.MAIN, "and closes")
+		check_equal(title._menu.selected, step[2], "with the cursor where it was")
+	title.free()
+	Session.opens_lobby = true
+	title = _title()
+	check_equal(title._page, Title.Page.LOBBY, "after a fight it opens at the level select")
+	check(not Session.opens_lobby, "once")
+	title.free()
+
+
+func test_menus_work_with_a_gamepad() -> void:
+	_use(LEFT, RIGHT)
+	check(InputMap.event_is_action(_pad_button(JOY_BUTTON_A), "ui_accept"), "A picks")
+	check(InputMap.event_is_action(_pad_button(JOY_BUTTON_B), "ui_cancel"), "B goes back")
+	var title := _title()
+	await _wait(0.2)
+	await _hold(_pad_button(JOY_BUTTON_DPAD_DOWN), 1)
+	await _hold(_pad_button(JOY_BUTTON_A), 1)
+	check_equal(title._page, Title.Page.LOBBY, "down and A open the CPU lobby")
+	check_equal(Session.schemes[0].type, PAD, "and whoever pressed A plays on that gamepad")
+	title.free()
+
+
+## In the lobby people try their buttons. Some of them also mean "accept".
+func test_trying_buttons_does_not_start_the_fight() -> void:
+	_use(LEFT, RIGHT)
+	Session.last_request = ""
+	var title := _title()
+	title._on_chosen(&"duo")
+	await _wait(0.2)
+	for event: InputEvent in [_key(KEY_ENTER), _key(KEY_SPACE), _key(KEY_A)]:
+		await _hold(event, 1)
+	check_equal(Session.last_request, "", "short taps do nothing")
+	Input.parse_input_event(_key(KEY_ENTER))
+	await _wait(MenuList.HOLD_TIME + 0.15)
+	Input.parse_input_event(_key(KEY_ENTER, false))
+	check_equal(Session.last_request, Session.BATTLE, "holding it starts the fight")
+	title.free()
+
+
+func test_a_new_gamepad_joins_in_the_lobby() -> void:
+	_use(LEFT, RIGHT)
+	Session.last_request = ""
+	var title := _title()
+	title._on_chosen(&"duo")
+	await _wait(0.2)
+	await _hold(_pad_button(JOY_BUTTON_A, true, 5), 1)
+	check_equal(Session.schemes[0].type, PAD, "player 1 has it")
+	check_equal(Session.schemes[0].device, 5, "the one that was pressed")
+	check_equal(title._page, Title.Page.LOBBY, "and that press did nothing else")
+	check_equal(Session.last_request, "", "not even start")
+	title.free()
+
+
+# --- losing a gamepad
+
+func test_unplugged_gamepad_pauses_the_fight() -> void:
+	_use(PAD, RIGHT)
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	await SceneDriver.drive(self, battle, 0.08)
+	battle.inputs[0]._input(_pad_button(JOY_BUTTON_X))
+	Session._on_pad_changed(0, false)
+	check_equal(battle.state, Battle.State.PAUSED, "the fight stops")
+	check_equal(battle.inputs[0].scheme.type, LEFT, "player 1 can carry on with the keyboard")
+	check(not battle.inputs[0].held[0][0], "nothing stays held down")
+	check(not battle.menu.notice.is_empty(), "and the game says why")
+	Session._on_pad_changed(3, true)
+	check_equal(battle.inputs[0].scheme.device, 3, "the pad works again when it comes back, whatever number it gets")
+	battle.free()
+	check_equal(Session.schemes[1].type, RIGHT, "player 2 never noticed")
+
+
+func test_unplugged_gamepad_never_takes_the_partners_keys() -> void:
+	_use(PAD, LEFT)
+	Session._on_pad_changed(0, false)
+	check(not Session.schemes[0].conflicts_with(Session.schemes[1]), "%s and %s" % [Session.schemes[0].title(), Session.schemes[1].title()])
+	Session._lost_pad = [false, false]
+
+
+# --- settings, records and results
+
+func test_damaged_settings_are_survived() -> void:
+	var path := "user://test_settings.cfg"
+	var normal := { "note_speed": Settings.note_speed, "cpu_skill": Settings.cpu_skill, "music_volume": Settings.music_volume, "no_fail": Settings.no_fail, "sound_delay_ms": Settings.sound_delay_ms }
+	for text: String in ["", "not a settings file", "[settings]\nnote_speed=\"fast\"\ncpu_skill=99\nmusic_volume=inf\nno_fail=3\nsound_delay_ms=-9999.0\n", "[settings]\nnote_speed=9e99\ncpu_skill=-4\nmusic_volume=nan\n"]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		Settings.load_from(path)
+		check(Settings.note_speed >= 110.0 and Settings.note_speed <= 320.0, "note speed stays playable (%s)" % Settings.note_speed)
+		check(Settings.cpu_skill >= 0 and Settings.cpu_skill < BotPlayer.SKILLS.size(), "CPU skill exists")
+		check(is_finite(Settings.music_volume) and Settings.music_volume <= 1.0, "volume is a volume")
+		check(Settings.sound_delay_ms >= -200.0, "the delay is limited")
+		for key: String in normal:
+			Settings.set(key, normal[key])
+	Settings.note_speed = 200.0
+	Settings.save_to(path)
+	Settings.note_speed = 175.0
+	Settings.load_from(path)
+	check_near(Settings.note_speed, 200.0, "a good file loads")
+	Settings.note_speed = 175.0
+	DirAccess.remove_absolute(path)
+
+
+func _result(value: float, won: bool = true) -> Dictionary:
+	var player := { "score": 1000, "best_combo": 10, "counts": [5, 4, 3, 2], "striker": 0.8, "warden": 0.7, "mastery": 0.75, "error_ms": 0.0, "is_cpu": false }
+	return {
+		"id": "test_level", "title": "Test", "boss": "TEST", "won": won, "rank": "B" if won else "D", "value": value, "cpu": "",
+		"link_score": 0.8, "parts": { "opened": 0.5, "cleared": 0.5, "twins": 0.5, "resonance": 0.5, "swaps": 0.5 },
+		"best_link_combo": 20, "overkill": 0.0, "players": [player.duplicate(true), player.duplicate(true)], "no_fail": false,
+	}
+
+
+func test_records_keep_the_best_win() -> void:
+	check(Records.path != "user://records.cfg", "the tests leave the player's own records alone")
+	DirAccess.remove_absolute(Records.path)
+	check(Records.best("test_level", false).is_empty(), "nothing yet")
+	check(not Records.submit("test_level", false, _result(0.9, false)), "a loss is no record")
+	check(Records.submit("test_level", false, _result(0.8)), "a win is")
+	check(not Records.submit("test_level", false, _result(0.7)), "a worse one isn't")
+	check_near(Records.best("test_level", false).value, 0.8, "the best one stays")
+	check(Records.best("test_level", true).is_empty(), "playing with the CPU is counted separately")
+	var no_fail := _result(0.99)
+	no_fail.no_fail = true
+	check(not Records.submit("test_level", false, no_fail), "no-fail doesn't count")
+	var only_cpus := _result(0.99)
+	for player: Dictionary in only_cpus.players:
+		player.is_cpu = true
+	check(not Records.submit("test_level", false, only_cpus), "and neither do two CPUs")
+	DirAccess.remove_absolute(Records.path)
+
+
+func test_results_fix_each_players_timing_once() -> void:
+	var result := _result(0.8)
+	result.players[0].error_ms = 21.0
+	result.players[1].error_ms = -13.0
+	Session.result = result
+	var results: Node2D = (load(Session.RESULTS) as PackedScene).instantiate()
+	add_child(results)
+	check_equal(results._rows().size(), 3, "it offers to fix the timing")
+	for i in 2:
+		results._on_chosen(&"timing")
+	check_near(Settings.press_delay_p1_ms, 21.0, "player 1 pressed late, so their presses are moved earlier")
+	check_near(Settings.press_delay_p2_ms, -13.0, "player 2 the other way, and only once")
+	check_equal(results._rows().size(), 2, "then there is nothing left to fix")
+	Settings.press_delay_p1_ms = 0.0
+	Settings.press_delay_p2_ms = 0.0
+	results.free()
+	DirAccess.remove_absolute(Records.path)
+
+
+## The press delay really moves the judgement, and by the right amount.
+func test_press_delay_is_per_player() -> void:
+	var clock := BeatManager.new()
+	add_child(clock)
+	clock.set_process(false)
+	clock.move_to(10.0)
+	Settings.press_delay_p1_ms = 50.0
+	check_near(clock.input_time(1) - clock.input_time(0), 0.05, "player 1's presses count 50 ms earlier", 0.002)
+	clock.is_raw = true
+	check_near(clock.input_time(1), clock.input_time(0), "calibration ignores it", 0.002)
+	Settings.press_delay_p1_ms = 0.0
+	clock.free()

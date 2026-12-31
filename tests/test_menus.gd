@@ -299,7 +299,7 @@ func test_changing_a_gamepad_button() -> void:
 
 func test_changing_a_key() -> void:
 	var title := _title()
-	title._layout = &"keyboard_both"
+	title._layout = &"keyboard"
 	title._open(Title.Page.BUTTONS)
 	ControlScheme.share(BOTH, false)
 	title._on_chosen(&"bind_1_2")
@@ -322,7 +322,8 @@ func _values(title: Title) -> Array:
 func test_picking_a_layout() -> void:
 	var title := _title()
 	title._open_tab(OptionsList.Tab.CONTROLS)
-	check_equal(_values(title).slice(0, 4), ["MODERN", "MODERN", "MODERN", "MODERN"], "the tab says what is in use")
+	check_equal(_values(title).slice(0, 2), ["MODERN", "MODERN"], "the tab says what is in use")
+	check_equal(title._menu._rows.size(), 4, "with one row for each kind of device, rumble and BACK")
 	title._on_chosen(&"gamepad")
 	check_equal(_values(title), ["MODERN", "LB", "→", "X", "RB", "LT / RT", "SAME BUTTONS"], "every lane has one button")
 	await _wait(0.2)
@@ -342,6 +343,24 @@ func test_picking_a_layout() -> void:
 	ControlScheme.pick(PAD, ControlScheme.Preset.MODERN)
 	title._on_adjusted(&"shared", 1)
 	check_equal([_values(title)[0], title._menu._rows.size(), title._menu.selected_id()], ["CUSTOM", 12, &"shared"], "four more buttons for the other role make it their own")
+	ControlScheme.load_bound({})
+	title.free()
+
+
+## One page for the whole keyboard: the layout is for everybody, the keys are for whoever is picked.
+func test_the_keyboard_has_one_page() -> void:
+	var title := _title()
+	title._on_chosen(&"keyboard")
+	var keys: Array = []
+	for i in 3:
+		keys.append(_values(title).slice(1, 6))
+		check_equal(title._menu.selected_id(), &"keys_for" if i > 0 else &"layout", "the cursor stays")
+		title._on_adjusted(&"keys_for", 1)
+	check_equal(keys, [["D", "F", "J", "K", "SPACE"], ["A", "S", "D", "F", "SPACE"], ["J", "K", "L", ";", "ENTER"]], "one player, or the left or right one of two")
+	check_equal(_values(title)[-1], "ONE PLAYER", "and around")
+	title._on_adjusted(&"layout", 1)
+	title._on_adjusted(&"keys_for", -1)
+	check_equal(_values(title).slice(0, 6), ["CLASSIC", "←", "↓", "↑", "→", "ENTER"], "a layout is for everybody")
 	ControlScheme.load_bound({})
 	title.free()
 
@@ -376,6 +395,8 @@ func test_rows_with_their_own_places() -> void:
 	ControlScheme.pick(PAD, ControlScheme.Preset.CLASSIC)
 	title._open(Title.Page.BUTTONS)
 	_check_places(title, "CLASSIC")
+	title._on_chosen(&"keyboard")
+	_check_places(title, "keyboard")
 	_use(LEFT, RIGHT)
 	title._open(Title.Page.LOBBY)
 	_check_places(title, "two players")

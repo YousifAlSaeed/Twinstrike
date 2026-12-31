@@ -5,12 +5,10 @@ extends RefCounted
 
 enum Tab { GAME, DISPLAY, AUDIO, CONTROLS, CALIBRATION }   ## their names are on the screen
 
-## [the layout, how it is called on its row and on its page]
+## [one of its layouts, how it is called on its row and on its page]
 const LAYOUTS := {
 	&"gamepad": [ControlScheme.Type.GAMEPAD, "GAMEPAD BUTTONS"],
-	&"keyboard_left": [ControlScheme.Type.KEYBOARD_LEFT, "KEYBOARD, LEFT SIDE"],
-	&"keyboard_right": [ControlScheme.Type.KEYBOARD_RIGHT, "KEYBOARD, RIGHT SIDE"],
-	&"keyboard_both": [ControlScheme.Type.KEYBOARD_BOTH, "KEYBOARD, TWO HANDS"],
+	&"keyboard": [ControlScheme.Type.KEYBOARD_BOTH, "KEYBOARD BUTTONS"],
 }
 
 const HELP := {
@@ -30,9 +28,8 @@ const HELP := {
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
 	&"mute": "NO SOUND WHILE YOU ARE IN ANOTHER WINDOW",
 	&"gamepad": "SEE AND CHANGE THE BUTTONS. THEY ARE THE SAME ON EVERY GAMEPAD",
-	&"keyboard_left": "SEE AND CHANGE THE KEYS OF PLAYER 1, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_right": "SEE AND CHANGE THE KEYS OF PLAYER 2, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_both": "SEE AND CHANGE THE KEYS FOR PLAYING ALONE",
+	&"keyboard": "SEE AND CHANGE THE KEYS, FOR ONE PLAYER OR FOR TWO",
+	&"keys_for": "TWO PEOPLE CAN SHARE THE KEYBOARD, EACH WITH KEYS OF THEIR OWN",
 	&"shared": "WHETHER YOUR HANDS STAY OR MOVE WHEN THE SONG SWAPS YOUR ROLES",
 	&"rumble": "HOW STRONG GAMEPADS SHAKE IN YOUR HANDS",
 	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. ONE PERSON IS ENOUGH, HALF A MINUTE",

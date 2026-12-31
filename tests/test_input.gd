@@ -127,17 +127,39 @@ func test_two_hands_on_one_keyboard() -> void:
 	check_equal(_log, ["E1", "E2", "E3", "E4", "LINK"] as Array[String], "two fingers per hand")
 
 
-## Whatever each half of the keyboard picks, two people never need the same key.
+## Two people on one keyboard never need the same key.
 func test_every_layout_has_distinct_buttons() -> void:
-	var halves := [ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_RIGHT]
-	for first: ControlScheme.Preset in [ControlScheme.Preset.MODERN, ControlScheme.Preset.CLASSIC]:
-		for second: ControlScheme.Preset in [ControlScheme.Preset.MODERN, ControlScheme.Preset.CLASSIC]:
-			ControlScheme.pick(halves[0], first)
-			ControlScheme.pick(halves[1], second)
-			_check_all_different(halves)
-		for type: ControlScheme.Type in [ControlScheme.Type.KEYBOARD_BOTH, ControlScheme.Type.GAMEPAD]:
-			ControlScheme.pick(type, first)
-			_check_all_different([type])
+	for preset: ControlScheme.Preset in [ControlScheme.Preset.MODERN, ControlScheme.Preset.CLASSIC]:
+		for type: ControlScheme.Type in [ControlScheme.Type.KEYBOARD_LEFT, ControlScheme.Type.KEYBOARD_BOTH, ControlScheme.Type.GAMEPAD]:
+			ControlScheme.pick(type, preset)
+			_check_all_different(ControlScheme._together(type))
+	_forget()
+
+
+func _picked_keyboards() -> Array:
+	return ControlScheme.KEYBOARDS.map(func(type: ControlScheme.Type) -> int: return ControlScheme.picked(type))
+
+
+func test_the_keyboard_has_one_layout() -> void:
+	var left := ControlScheme.Type.KEYBOARD_LEFT
+	var right := ControlScheme.Type.KEYBOARD_RIGHT
+	var both := ControlScheme.Type.KEYBOARD_BOTH
+	ControlScheme.pick(right, ControlScheme.Preset.CLASSIC)
+	check_equal(_picked_keyboards(), [1, 1, 1], "for one player and for two")
+	check_equal(ControlScheme.picked(ControlScheme.Type.GAMEPAD), ControlScheme.Preset.MODERN, "gamepads have their own")
+	ControlScheme.bind(both, Role.STRIKER, 0, KEY_F5)
+	check_equal(_picked_keyboards(), [2, 2, 2], "one changed key makes it CUSTOM")
+	check_equal([ControlScheme.inputs_of(left), ControlScheme.inputs_of(right)], [ControlScheme.PRESETS[left][1], ControlScheme.PRESETS[right][1]], "with the same keys as before everywhere else")
+	_forget()
+	# What older files can say:
+	var mine := [[KEY_Z, KEY_S, KEY_D, KEY_F], [KEY_Q, KEY_W, KEY_E, KEY_R], [KEY_SPACE]]
+	ControlScheme.load_bound({ "keyboard_left": mine })
+	check_equal(_picked_keyboards(), [2, 2, 2], "someone who changed one part has CUSTOM")
+	check_equal([ControlScheme.inputs_of(left), ControlScheme.inputs_of(both)], [mine, ControlScheme.PRESETS[both][0]], "with their keys, and MODERN where they changed nothing")
+	ControlScheme.load_bound({ "picked": { "keyboard_left": "modern", "keyboard_right": "classic" } })
+	check_equal(_picked_keyboards(), [2, 2, 2], "so has someone with different layouts")
+	check_equal([ControlScheme.inputs_of(left), ControlScheme.inputs_of(right)], [ControlScheme.PRESETS[left][0], ControlScheme.PRESETS[right][1]], "and every key stays")
+	_check_all_different([left, right])
 	_forget()
 
 

@@ -15,7 +15,7 @@ enum Preset { MODERN, CLASSIC, CUSTOM }
 const PAD_LINK := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 
 ## [the Striker's four, the Warden's four, every button that means Link]. What is really used is in `inputs()`.
-## The two halves of the keyboard may never use the same key, whichever of these each of them picks.
+## The two halves of the keyboard may never use the same key.
 const PRESETS := {
 	Type.KEYBOARD_LEFT: {
 		Preset.MODERN: [[KEY_A, KEY_S, KEY_D, KEY_F], [KEY_A, KEY_S, KEY_D, KEY_F], [KEY_SPACE]],
@@ -122,14 +122,13 @@ static func picked(of_type: Type) -> Preset:
 	return _picked.get(of_type, Preset.MODERN)
 
 
+## For the whole gamepad or the whole keyboard, whichever part of it this is.
 ## CUSTOM is what somebody made of it the last time. If nobody did, it starts as a copy of what is in use.
 static func pick(of_type: Type, preset: Preset) -> void:
 	if preset == Preset.CUSTOM and not _own.has(of_type):
-		_own[of_type] = inputs_of(of_type).duplicate(true)
-	_picked[of_type] = preset
-	for other: Type in _together(of_type):
-		if other != of_type:
-			_make_room(of_type if preset == Preset.CUSTOM else other)
+		_make_own(of_type)
+	for part: Type in _device_of(of_type):
+		_picked[part] = preset
 
 
 ## Don't write into this one: see _make_own().
@@ -160,8 +159,9 @@ static func is_allowed(of_type: Type, input: int) -> bool:
 ## The layout becomes CUSTOM, still with the same buttons, and can be changed. MODERN and CLASSIC stay as they are.
 static func _make_own(of_type: Type) -> Array:
 	if picked(of_type) != Preset.CUSTOM:
-		_own[of_type] = inputs_of(of_type).duplicate(true)
-		_picked[of_type] = Preset.CUSTOM
+		for part: Type in _device_of(of_type):
+			_own[part] = inputs_of(part).duplicate(true)
+			_picked[part] = Preset.CUSTOM
 	return _own[of_type]
 
 
@@ -237,19 +237,13 @@ static func _all_inputs(of_type: Type) -> Array:
 	return all
 
 
+## The keyboard has one layout, with other keys for two people than for one.
+static func _device_of(of_type: Type) -> Array:
+	return KEYBOARDS if of_type in KEYBOARDS else [of_type]
+
+
 static func _together(of_type: Type) -> Array:
 	return HALVES if of_type in HALVES else [of_type]
-
-
-## One half of the keyboard has picked another layout. If people's own one on this half has some of those keys,
-## it gets others for them.
-static func _make_room(of_type: Type) -> void:
-	if picked(of_type) != Preset.CUSTOM:
-		return
-	var other: Type = HALVES[1 - HALVES.find(of_type)]
-	for part: Array in inputs_of(other):
-		for input: int in part:
-			_trade(of_type, input, _free_input(of_type, SPARE_KEYS))
 
 
 ## For the settings file: people's own layouts, and which one is picked. Empty if nobody ever changed anything.
@@ -281,12 +275,24 @@ static func load_bound(saved: Dictionary) -> void:
 		if preset < 0:
 			preset = Preset.CUSTOM
 		_picked[of_type] = preset if preset != Preset.CUSTOM or _own.has(of_type) else Preset.MODERN
-	var left := inputs_of(HALVES[0])
-	var right := inputs_of(HALVES[1])
-	if left.any(func(part: Array) -> bool: return part.any(func(input: int) -> bool: return right.any(func(other: Array) -> bool: return input in other))):
-		for half: Type in HALVES:
-			_own.erase(half)
-			_picked.erase(half)
+	_make_keyboard_one()
+
+
+## An older file can say something else for every part of the keyboard. Then all of it is CUSTOM, with the same keys
+## as before. If two people would need the same key, the file is damaged and the keyboard starts over.
+static func _make_keyboard_one() -> void:
+	var is_mixed := KEYBOARDS.any(func(part: Type) -> bool: return picked(part) != picked(KEYBOARDS[0]))
+	if is_mixed or KEYBOARDS.any(func(part: Type) -> bool: return _own.has(part)):
+		for part: Type in KEYBOARDS:
+			if is_mixed or not _own.has(part):
+				_own[part] = inputs_of(part).duplicate(true)
+		for part: Type in KEYBOARDS:
+			_picked[part] = Preset.CUSTOM if is_mixed else picked(part)
+		var left: Array = _own[HALVES[0]][0] + _own[HALVES[0]][1] + _own[HALVES[0]][2]
+		if _own[HALVES[1]].any(func(places: Array) -> bool: return places.any(func(input: int) -> bool: return input in left)):
+			for part: Type in KEYBOARDS:
+				_own.erase(part)
+				_picked.erase(part)
 
 
 static func _is_layout(of_type: Type, layout: Variant) -> bool:

@@ -50,7 +50,7 @@ There are three layouts for every gamepad and keyboard: **MODERN**, which is the
 
 You keep the same buttons when you swap roles. Only CLASSIC on a gamepad has four buttons for each role, so there a swap means moving your hands.
 
-Pick a layout under **OPTIONS > CONTROLS**. A picture of your gamepad or keyboard shows where the buttons are, and lights up when you press them. Change a button there and the layout becomes CUSTOM. MODERN and CLASSIC always stay as they are. If you would rather have other buttons for each role, change **AFTER A SWAP** in the same place.
+Pick a layout under **OPTIONS > CONTROLS**. A picture of your gamepad or keyboard shows where the buttons are, and lights up when you press them. Change a button there and the layout becomes CUSTOM. MODERN and CLASSIC always stay as they are. If you would rather have other buttons for each role, change **AFTER A SWAP** in the same place. **KEYS FOR** on the keyboard page switches between the keys for one player and for two.
 
 `Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there.
 
@@ -61,7 +61,7 @@ The options have five tabs. Switch with `Q` and `E`, with `LB` and `RB`, or clic
 | **GAME** | No-fail, note speed, hints |
 | **DISPLAY** | Window, borderless or full screen, resolution of the window, V-Sync, FPS limit and counter, screen shake, less flashing |
 | **AUDIO** | Where the sound comes out, how loud everything is, mute in the background |
-| **CONTROLS** | MODERN, CLASSIC or CUSTOM for the gamepad and each part of the keyboard, every single button, rumble |
+| **CONTROLS** | MODERN, CLASSIC or CUSTOM for the gamepad and for the keyboard, every single button, rumble |
 | **CALIBRATION** | Calibrate, and the measured delays |
 
 To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. The lobby shows a picture of what each of you plays on. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.

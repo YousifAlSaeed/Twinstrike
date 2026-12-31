@@ -18,6 +18,9 @@ const TAB_BUTTONS := { JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 
 const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
 const LOOK_EVERY := 1.0             ## seconds between two looks whether Tailscale is on
 const ASK_SECONDS := 5.0           ## how long the page for changing buttons waits for the new one
+const KEYS_FOR := {
+	ControlScheme.Type.KEYBOARD_BOTH: "ONE PLAYER", ControlScheme.Type.KEYBOARD_LEFT: "LEFT PLAYER", ControlScheme.Type.KEYBOARD_RIGHT: "RIGHT PLAYER",
+}
 const RANK_COLORS := { "S": Palette.WINDOW, "A": Palette.SAFE, "B": Palette.WARDEN, "C": Palette.RESONANCE, "D": Palette.STATIC }
 
 const LOOP := [
@@ -73,6 +76,7 @@ var _page: Page = Page.MAIN
 var _tab: OptionsList.Tab = OptionsList.Tab.GAME             ## which part of the options is open
 var _pointed_tab: int = -1           ## the tab under the mouse, or -1
 var _layout: StringName = &"gamepad" ## whose buttons are being changed, see OptionsList.LAYOUTS
+var _part: ControlScheme.Type = ControlScheme.Type.KEYBOARD_BOTH   ## and if it is the keyboard: for one player, or for which of two
 var _asking: StringName = &""        ## the row that waits for its new button, or empty
 var _ask_time: float = 0.0           ## seconds until it stops waiting
 var _wanted: StringName = &""        ## what they chose before the warning about calibration came up
@@ -224,8 +228,10 @@ func _place_buttons() -> void:
 			_menu.place(StringName("bind_%d_%d" % [role, lane]), area, 1 + role, MenuList.Look.CELL, { "accent": Palette.TEXT if is_shared else Palette.role(role) })
 	var link := Rect2(LANES.position + Vector2(4 * wide, 22.0 if is_shared else 0.0), Vector2(wide, 104.0 if is_shared else 148.0))
 	_menu.place(StringName("bind_%d_0" % ControlScheme.LINK), link, 1 if is_shared else 2, MenuList.Look.CELL, { "accent": Palette.RESONANCE })
-	_menu.place(&"shared", Rect2(LANES.position.x, 936, 740, 60), 3, MenuList.Look.LINE)
-	_menu.place(&"back", Rect2(LANES.end.x - 280.0, 936, 280, 60), 4, MenuList.Look.BUTTON)
+	_menu.place(&"shared", Rect2(LANES.position.x, 936, 640, 60), 3, MenuList.Look.LINE)
+	if _layout == &"keyboard":
+		_menu.place(&"keys_for", Rect2(LANES.position.x + 690.0, 936, 640, 60), 4, MenuList.Look.LINE)
+	_menu.place(&"back", Rect2(LANES.end.x - 280.0, 936, 280, 60), 5, MenuList.Look.BUTTON)
 
 
 func _open_tab(tab: OptionsList.Tab, start_at: int = 0) -> void:
@@ -418,6 +424,10 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 			ControlScheme.share(_layout_type(), not ControlScheme.is_shared(_layout_type()))
 			_open(Page.BUTTONS)
 			_menu.selected = _menu.find(&"shared")
+		&"keys_for":
+			_part = KEYS_FOR.keys()[posmod(KEYS_FOR.keys().find(_part) + direction, KEYS_FOR.size())]
+			_open(Page.BUTTONS)
+			_menu.selected = _menu.find(&"keys_for")
 		&"skill": Settings.cpu_skill = posmod(Settings.cpu_skill + direction, BotPlayer.SKILLS.size())
 		_: OptionsList.adjust(id, direction, _device)
 	Settings.commit()
@@ -443,7 +453,7 @@ func _go_on_after_calibration() -> void:
 # --- changing buttons
 
 func _layout_type() -> ControlScheme.Type:
-	return OptionsList.LAYOUTS[_layout][0]
+	return _part if _layout == &"keyboard" else OptionsList.LAYOUTS[_layout][0]
 
 
 ## The scheme that knows how the buttons of this page are called. For a gamepad that depends on whose it is.
@@ -461,6 +471,8 @@ func _button_rows() -> Array:
 			var label := "LINK" if part == ControlScheme.LINK else "%s %d" % ["LANE" if is_shared else Role.title(part), lane + 1]
 			rows.append([id, label, _button_name.bind(id, part, lane), MenuList.Kind.PICK])
 	rows.append([&"shared", "AFTER A SWAP", func() -> String: return "SAME BUTTONS" if ControlScheme.is_shared(_layout_type()) else "OTHER BUTTONS", MenuList.Kind.ONE_BY_ONE])
+	if _layout == &"keyboard":
+		rows.append([&"keys_for", "KEYS FOR", func() -> String: return KEYS_FOR[_part], MenuList.Kind.ONE_BY_ONE])
 	return rows + [[&"back", "BACK"]]
 
 

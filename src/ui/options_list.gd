@@ -125,7 +125,7 @@ static func preset_help(of_type: ControlScheme.Type) -> String:
 	match ControlScheme.picked(of_type):
 		ControlScheme.Preset.MODERN: return "EVERY LANE HAS ITS OWN FINGER, IN THE SAME ORDER AS ON THE SCREEN"
 		ControlScheme.Preset.CLASSIC: return "LEFT, DOWN, UP, RIGHT, LIKE IN A DANCE GAME"
-	return "YOUR OWN BUTTONS. PICK ANY ROW BELOW TO CHANGE IT"
+	return "YOUR OWN BUTTONS. PICK ANY BOX BELOW TO CHANGE IT"
 
 
 static func on_off(value: bool) -> String:

@@ -333,12 +333,12 @@ func test_picking_a_layout() -> void:
 	await _hold(_pad_button(JOY_BUTTON_DPAD_LEFT), 1)
 	check_equal(ControlScheme.picked(PAD), ControlScheme.Preset.MODERN, "the D-pad goes back")
 	await _wait(0.6)
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	click.position = title._menu.get_global_transform_with_canvas() * Vector2(title._menu.width * 0.5 - 34.0, 0)
-	title._menu._unhandled_input(click)
-	check_equal(ControlScheme.picked(PAD), ControlScheme.Preset.CLASSIC, "a click on the arrow too")
+	for preset: ControlScheme.Preset in [ControlScheme.Preset.CUSTOM, ControlScheme.Preset.MODERN, ControlScheme.Preset.CLASSIC, ControlScheme.Preset.CLASSIC]:
+		var tabs: Rect2 = title._menu._rows[0].area
+		title._menu._no_clicks_for = 0.0
+		title._menu._locked_for = 0.0
+		_click_at(title._menu, tabs.position + Vector2((preset + 0.5) / 3.0, 0.5) * tabs.size)
+		check_equal(ControlScheme.picked(PAD), preset, "a click goes straight to a layout")
 	ControlScheme.pick(PAD, ControlScheme.Preset.MODERN)
 	title._on_adjusted(&"shared", 1)
 	check_equal([_values(title)[0], title._menu._rows.size(), title._menu.selected_id()], ["CUSTOM", 12, &"shared"], "four more buttons for the other role make it their own")
@@ -357,15 +357,66 @@ func test_a_lane_is_changed_for_both_roles() -> void:
 	title.free()
 
 
-## The gamepads on both sides leave this much room.
 func test_help_in_the_lobby_fits() -> void:
-	var title := _title()
-	title._open(Title.Page.LOBBY)
 	var texts: Array = [&"start", &"start_at", &"player_1", &"player_2", &"side", &"waiting"].map(func(id: StringName) -> String: return Title.HELP[id])
-	texts += title._levels.map(func(level: Dictionary) -> String: return level.about) + BotPlayer.SKILLS.map(func(skill: Dictionary) -> String: return skill.about)
+	texts += Session.SONGS.map(func(path: String) -> String: return Chart.peek(path).about) + BotPlayer.SKILLS.map(func(skill: Dictionary) -> String: return skill.about)
 	for text: String in texts:
-		for line in title._help_lines(text):
-			check(VectorFont.width(line, 19.0) <= Title.LOBBY_HELP, "'%s' (%d)" % [line, VectorFont.width(line, 19.0)])
+		var lines := Title._wrapped(text, 17.0, Title.LOBBY_HELP)
+		check(lines.size() <= 3, "'%s' needs %d lines" % [text, lines.size()])
+		check_equal(" ".join(lines), text, "nothing is lost")
+		for line in lines:
+			check(VectorFont.width(line, 17.0) <= Title.LOBBY_HELP, "'%s' (%d)" % [line, VectorFont.width(line, 17.0)])
+
+
+## The rows of these pages have places of their own. All of them have to be on the screen, and none on another.
+func test_rows_with_their_own_places() -> void:
+	var title := _title()
+	title._on_chosen(&"gamepad")
+	_check_places(title, "MODERN")
+	ControlScheme.pick(PAD, ControlScheme.Preset.CLASSIC)
+	title._open(Title.Page.BUTTONS)
+	_check_places(title, "CLASSIC")
+	_use(LEFT, RIGHT)
+	title._open(Title.Page.LOBBY)
+	_check_places(title, "two players")
+	Session.start_solo(-1)
+	title._open(Title.Page.LOBBY)
+	_check_places(title, "with the CPU")
+	ControlScheme.load_bound({})
+	title.free()
+
+
+func _check_places(title: Title, where: String) -> void:
+	var rows: Array[Dictionary] = title._menu._rows
+	for row in rows:
+		check(row.has("area") and Rect2(0, 0, 1920, 1080).encloses(row.area), "%s: %s is on the screen" % [where, row.id])
+		for other in rows:
+			check(row == other or Geometry2D.intersect_polygons(row.shape, other.shape).is_empty(), "%s: %s and %s" % [where, row.id, other.id])
+	for i in rows.size():
+		title._menu._pointed_at = -1
+		var event := InputEventMouseMotion.new()
+		event.position = rows[i].area.get_center()
+		title._menu._locked_for = 0.0
+		title._menu._unhandled_input(event)
+		check_equal(title._menu.selected, i, "%s: the mouse finds %s" % [where, rows[i].id])
+	for down: int in [1, -1]:
+		var seen := {}
+		title._menu.selected = 0
+		for step in 20:
+			title._menu.selected = title._menu._row_below(down)
+			seen[title._menu._rows[title._menu.selected].line] = true
+		check_equal(seen.size(), rows.map(func(row: Dictionary) -> int: return row.line).reduce(func(all: Dictionary, line: int) -> Dictionary: return all.merged({ line: true }), {}).size(), "%s: up and down reach every line" % where)
+
+
+func test_walking_through_the_buttons_page() -> void:
+	var title := _title()
+	title._on_chosen(&"gamepad")
+	await _wait(0.2)
+	var menu := title._menu
+	for step: Array in [[KEY_DOWN, &"bind_0_0"], [KEY_RIGHT, &"bind_0_1"], [KEY_RIGHT, &"bind_0_2"], [KEY_RIGHT, &"bind_0_3"], [KEY_RIGHT, &"bind_2_0"], [KEY_RIGHT, &"bind_2_0"], [KEY_LEFT, &"bind_0_3"], [KEY_DOWN, &"shared"], [KEY_DOWN, &"back"], [KEY_DOWN, &"layout"]]:
+		await _hold(_key(step[0]), 3)
+		check_equal(menu.selected_id(), step[1], "%s goes to %s" % [OS.get_keycode_string(step[0]), step[1]])
+	check_equal(ControlScheme.picked(PAD), ControlScheme.Preset.MODERN, "and none of it changed a button")
 	title.free()
 
 
@@ -762,10 +813,14 @@ func _list(row: Array, count: Array) -> MenuList:
 
 
 func _click(menu: MenuList, x: float) -> void:
+	_click_at(menu, Vector2(x, 0))
+
+
+func _click_at(menu: MenuList, at: Vector2) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
-	event.position = Vector2(x, 0)
+	event.position = at
 	menu._unhandled_input(event)
 
 

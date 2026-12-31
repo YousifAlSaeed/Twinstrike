@@ -282,15 +282,16 @@ func test_the_picture_has_every_button() -> void:
 			check(places.has(input) or input in ControlScheme.RESERVED_BUTTONS, "%s: button %d" % [family, input])
 		for a: int in places:
 			for b: int in places:
-				var apart: Vector2 = (places[a][0] - places[b][0]).abs()
-				var size: Vector2 = places[a][1] + places[b][1]
-				check(a == b or apart.length() >= minf(size.x, size.y) - 0.01, "%s: %d and %d" % [family, a, b])
+				check(a == b or places[a][0].distance_to(places[b][0]) >= 44.0, "%s: %d and %d" % [family, a, b])
 	var hands := ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH)
 	ControlScheme.bind(hands.type, Role.STRIKER, 0, KEY_F5)
 	for input: int in hands.inputs()[0] + hands.inputs()[2]:
 		check(DeviceArt.key_places(hands).any(func(key: Array) -> bool: return key[0] == input), "key %d, even one that is nowhere else" % input)
-	check_equal(DeviceArt.mark(hands, KEY_F), [Palette.TEXT, 2], "white, with the number of its lane")
-	check(DeviceArt.mark(hands, KEY_D).is_empty(), "a key that isn't used any more has no mark")
+	check_equal(DeviceArt.color_of(hands, KEY_F), Palette.TEXT, "white, because both roles use it")
+	check_equal(DeviceArt.color_of(hands, KEY_D), Color.TRANSPARENT, "a key that isn't used any more doesn't glow")
+	ControlScheme.pick(hands.type, ControlScheme.Preset.CLASSIC)
+	ControlScheme.share(hands.type, false)
+	check_equal([DeviceArt.color_of(hands, hands.inputs()[0][0]), DeviceArt.color_of(hands, hands.inputs()[1][0])], [Palette.STRIKER, Palette.WARDEN], "otherwise it has the colour of its role")
 	_forget()
 
 

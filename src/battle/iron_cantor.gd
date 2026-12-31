@@ -53,7 +53,7 @@ func _draw_pipes() -> void:
 	for i in range(-6, 7):
 		var x := i * 45.0
 		var height := 286.0 - absf(i) * 25.0
-		var breath := absf(sin(floorf(_beat * 2.0) * (2.3 + i * 0.77) + i)) * pow(1.0 - fposmod(_beat * 2.0, 1.0), 1.5) * _awake * (1.0 - _stagger)
+		var breath := Settings.steady(absf(sin(floorf(_beat * 2.0) * (2.3 + i * 0.77) + i)) * pow(1.0 - fposmod(_beat * 2.0, 1.0), 1.5), 0.35) * _awake * (1.0 - _stagger)
 		var top := -height - 10.0 * breath
 		var glow := _eye_colors[0].lerp(_eye_colors[1], (i + 6) / 12.0)
 		draw_polygon(

@@ -159,6 +159,23 @@ func test_less_flashing_stops_the_stagger_flicker() -> void:
 	boss.free()
 
 
+## A long Resonance Hold throws lightning between the players on every half beat.
+func test_less_flashing_stops_the_lightning_of_a_hold() -> void:
+	for calm: bool in [false, true]:
+		Settings.reduced_flashing = calm
+		var battle := await SceneDriver.play(self, 0.012, 0.0, 0.02)
+		var pair: Array = battle.chart.notes.filter(func(n: ChartNote) -> bool: return n.kind == ChartNote.Kind.RESONANCE and n.role == Role.STRIKER)
+		var note: ChartNote = pair[0]
+		note.player = 0
+		note.linked.player = 1
+		note.linked.state = ChartNote.State.HOLDING
+		battle.fx.clear()
+		battle.feedback._on_hold_ticked(note)
+		check_equal(battle.fx._beams.size(), 0 if calm else 1, "no bolts" if calm else "usually there is a bolt")
+		battle.free()
+	Settings.reduced_flashing = false
+
+
 func test_the_lanes_stay_calm_when_everything_shakes() -> void:
 	var battle := await SceneDriver.play(self, 0.012, 0.0, 0.02)
 	var lanes := 0.0

@@ -130,7 +130,7 @@ func _draw_boss_bar() -> void:
 	var link := _sim.link
 	var value := link.boss_hp / link.boss_hp_max
 	var exposed := link.is_core_exposed()
-	var color := Palette.hot(_accent, 1.25 + 0.8 * _boss_flash)
+	var color := Palette.hot(_accent, 1.25 + 0.8 * _boss_flash * Settings.flash_scale())
 	if exposed:
 		color = Palette.hot(Palette.WINDOW, 1.3 + 0.8 * Settings.steady(absf(sin(_time * 7.0)), 0.6))
 	_bar(BOSS_BAR, value, _shown_boss_hp, color, Color(1, 1, 1, 0.85))
@@ -152,7 +152,7 @@ func _draw_integrity() -> void:
 	var low := value < 0.3
 	var color := Palette.SAFE.lerp(Palette.DANGER, clampf((0.55 - value) * 3.0, 0.0, 1.0))
 	color = Palette.hot(color, 1.1 + (0.9 * Settings.steady(absf(sin(_time * 8.0)), 0.6) if low else 0.0))
-	_bar(INTEGRITY_BAR, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6), Palette.DANGER)
+	_bar(INTEGRITY_BAR, value, _shown_integrity, color.lerp(Palette.hot(Color.WHITE, 1.8), _integrity_flash * 0.6 * Settings.flash_scale()), Palette.DANGER)
 	VectorFont.draw(self, "INTEGRITY", Vector2(INTEGRITY_BAR.position.x, 868), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_LEFT, 0.14)
 	for i in LinkSystem.PRESSURE_MAX:
 		var at := Vector2(INTEGRITY_BAR.end.x - 14.0 - i * 32.0, 868)

@@ -3,8 +3,8 @@ extends RefCounted
 ## The best result on every level, saved to user://records.cfg. Playing with the CPU has its own record,
 ## because an Ace at your side makes a good rank easier to get.
 ##
-## Every save writes two files, a copy and the real one, and never starts with the only good one. If the game or the computer stops in the middle of a save, one of
-## the two is still whole. Deleting records.cfg starts over: the copy is only used for a file that is damaged.
+## Every save writes two files, a copy and the real one, and never starts with the only good one. If the
+## game or the computer stops in the middle of a save, one of the two is still whole. Deleting records.cfg starts over: the copy is only used for a file that is damaged.
 
 const SECTION := "best"
 const COPY := ".backup"

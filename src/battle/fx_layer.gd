@@ -162,7 +162,7 @@ func _grow_old(list: Array, delta: float) -> void:
 
 
 func _draw() -> void:
-	var strength := Settings.steady(1.0, 0.5)
+	var strength := Settings.flash_scale()
 	for b in _beams:
 		var t := b.age / b.life
 		var fade := (1.0 - t) * (1.0 - t) * strength

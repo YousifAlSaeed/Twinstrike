@@ -426,7 +426,7 @@ func _draw_receptors() -> void:
 		draw_set_transform(at, 0.0, Vector2(1.06, 1.06 * maxf(turn, 0.05)))
 		draw_colored_polygon(shape, Color(Palette.INK.lerp(color, 0.45 if held else 0.08), 0.92))
 		if _lane_flash[lane] > 0.0:
-			draw_colored_polygon(shape, Palette.fade(Palette.hot(_lane_flash_color[lane], 1.5), _lane_flash[lane] * 0.8))
+			draw_colored_polygon(shape, Palette.fade(Palette.hot(_lane_flash_color[lane], 1.5), _lane_flash[lane] * 0.8 * Settings.flash_scale()))
 		NoteArt.outline(self, shape, Palette.hot(line, 1.7 if held else 0.95 + 0.35 * _clock.pulse(4.0)), 5.0)
 		draw_set_transform(Vector2.ZERO)
 		var label := _input.scheme.button_label(_role, lane)

@@ -245,8 +245,11 @@ func _on_hold_ticked(note: ChartNote) -> void:
 	var color := Palette.RESONANCE if note.kind == ChartNote.Kind.RESONANCE else Palette.role(note.role)
 	_fx.sparks(at, Palette.hot(color, 1.8), 7, 480.0, Vector2.UP, 0.8)
 	if note.kind == ChartNote.Kind.DRILL:
-		_fx.beam(_operatives.weapon_position(note.player), _boss.core_position(), Palette.hot(Palette.STRIKER, 1.7), 12.0, 0.2)
 		_rumble(note.player, 0.4, 0.0, 0.08)
+	if Settings.reduced_flashing:
+		return  # a beam or a bolt on every half beat is up to six flashes a second
+	if note.kind == ChartNote.Kind.DRILL:
+		_fx.beam(_operatives.weapon_position(note.player), _boss.core_position(), Palette.hot(Palette.STRIKER, 1.7), 12.0, 0.2)
 	elif note.kind == ChartNote.Kind.BRACE:
 		var guard := _operatives.weapon_position(note.player)
 		_fx.beam(_boss.core_position(), guard, Palette.hot(_boss.accent, 1.8), 22.0, 0.24)

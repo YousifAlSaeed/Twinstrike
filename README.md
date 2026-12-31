@@ -21,7 +21,13 @@ There is a short lesson and three full levels, each about two minutes long:
 
 ## Play it
 
-You need [Godot 4.8](https://godotengine.org/download) or newer, the standard version. There is nothing else to install.
+**On Windows:**
+
+1. Download [TwinStrike-windows.zip](https://github.com/YousifAlSaeed/Twinstrike/releases/latest/download/TwinStrike-windows.zip).
+2. Right-click it, choose **Extract All**, and double-click `TwinStrike.exe`.
+3. If Windows says it protected your PC, click **More info** and then **Run anyway**. It says that about every small program it doesn't know yet.
+
+**On anything else, or to change the game:** get [Godot 4.8](https://godotengine.org/download), the standard version. There is nothing else to install.
 
 1. Clone or download this repository.
 2. Open Godot, choose **Import**, and pick `project.godot`.
@@ -86,7 +92,9 @@ Good to know:
 
 ## Give it to a friend
 
-In Godot, open **Project > Export**, choose **Windows Desktop**, and press **Export Project**. The first time, Godot offers to download its export templates.
+Send them the [download](https://github.com/YousifAlSaeed/Twinstrike/releases/latest/download/TwinStrike-windows.zip). If you play online, you both need the same version.
+
+To put a new version there, open **Actions > Release** on GitHub, press **Run workflow**, and type a number like `0.2.0`. GitHub makes the zip by itself. Every pull request also gets a zip to try, at the bottom of its **Check** run.
 
 ## Working on it
 

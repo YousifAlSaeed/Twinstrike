@@ -113,6 +113,28 @@ func test_full_charge_turns_a_heavy_into_a_breaker() -> void:
 	check_equal(sim.link.window_tier, 0, "once the boss recovers it is only a Block again")
 
 
+func test_a_block_on_the_breaker_beat_does_not_depend_on_who_is_faster() -> void:
+	for warden_error: float in [-0.03, 0.03]:
+		var sim := make_sim([[2, "2h . . .", "2b . . ."]])
+		sim.link.charge = 100.0
+		if warden_error < 0.0:
+			press_at(sim, 1, W, 2, 4.0, warden_error)
+			press_at(sim, 0, S, 2, 4.0)
+		else:
+			press_at(sim, 0, S, 2, 4.0)
+			press_at(sim, 1, W, 2, 4.0, warden_error)
+		check_equal(sim.link.window_tier, 0, "still only a Block (Warden %+.2f s)" % warden_error)
+
+
+func test_a_landed_finisher_adds_charge() -> void:
+	var sim := make_sim([[2, ". 2f . 3f", "2p:3 . . ."]])
+	press_at(sim, 1, W, 2, 4.0)
+	press_at(sim, 0, S, 2, 5.0)
+	check_near(sim.link.charge, 5.0, "in a Window")
+	press_at(sim, 0, S, 3, 7.0)
+	check_near(sim.link.charge, 5.0, "but not when it is sealed")
+
+
 func test_charge_comes_from_both_players() -> void:
 	var sim := make_sim([[2, "2s . . .", ". 2r>3 . ."]])
 	press_at(sim, 0, S, 2, 4.0)

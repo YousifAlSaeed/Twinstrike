@@ -50,6 +50,7 @@ const CHARGE_MAX := 100.0
 const CHARGE_STRIKE := 3.0
 const CHARGE_HEAVY := 6.0
 const CHARGE_TICK := 1.0
+const CHARGE_FINISHER := 5.0      ## only when it lands in a Window
 const CHARGE_REDIRECT := 10.0
 const STAGGER_BEATS := 8.0
 const STAGGER_LENIENCY := 1.35
@@ -95,6 +96,7 @@ var window_tier: int = 0          ## 0 is closed
 var window_start: float = 0.0
 var window_end: float = 0.0
 var window_opener: int = -1
+var stagger_from: float = -1.0
 var stagger_until: float = -1.0
 var resonance_until: float = -1.0
 var jam_until: Array[Array] = [[-1.0, -1.0, -1.0, -1.0], [-1.0, -1.0, -1.0, -1.0]]  ## [role][lane]
@@ -129,8 +131,10 @@ func is_window_open() -> bool:
 	return window_tier > 0
 
 
+## The stagger starts just after the Breaker's own beat. A Block on that same beat is still a Block,
+## no matter which of the two players was a few milliseconds faster.
 func is_staggered(at_beat: float) -> bool:
-	return at_beat < stagger_until
+	return at_beat > stagger_from + Chart.SAME_BEAT and at_beat < stagger_until
 
 
 func is_resonating() -> bool:
@@ -265,6 +269,7 @@ func _land_finisher(note: ChartNote, quality: float) -> void:
 	var tier := window_tier
 	_damage_boss(FINISHER_DAMAGE * quality * TIER_MULTIPLIER[tier], note)
 	window_tier = 0
+	_add_charge(CHARGE_FINISHER)
 	_set_pressure(pressure - 1)
 	_heal(HEAL_FINISHER)
 	window_cleared.emit(tier, note.player)
@@ -273,6 +278,7 @@ func _land_finisher(note: ChartNote, quality: float) -> void:
 func _fire_breaker(note: ChartNote) -> void:
 	charge = 0.0
 	charge_changed.emit(charge)
+	stagger_from = note.beat
 	stagger_until = note.beat + STAGGER_BEATS
 	_damage_boss(BREAKER_DAMAGE, note)
 	breaker_fired.emit(note.player)

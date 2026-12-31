@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/results.gd" id="results"]
+[ext_resource type="Script" path="res://src/ui/menu_list.gd" id="menu_list"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
+[ext_resource type="Environment" path="res://scenes/glow.tres" id="glow"]
+
+[sub_resource type="ShaderMaterial" id="backdrop_material"]
+shader = ExtResource("backdrop")
+
+[node name="Results" type="Node2D"]
+script = ExtResource("results")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("glow")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -1
+material = SubResource("backdrop_material")
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+
+[node name="Menu" type="Node2D" parent="."]
+script = ExtResource("menu_list")
+width = 620.0

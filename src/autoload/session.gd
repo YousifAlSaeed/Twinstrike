@@ -13,6 +13,8 @@ var schemes: Array[ControlScheme] = [
 ]
 var song_path: String = "res://songs/iron_cantor.json"
 var result: Dictionary = {}
+var is_pinned: bool = false        ## tests set this, so nothing can change the scene under them
+var last_request: String = ""      ## the scene that was asked for most recently
 
 var _curtain := ColorRect.new()
 var _is_changing: bool = false
@@ -30,7 +32,8 @@ func _ready() -> void:
 
 
 func go_to(scene: String) -> void:
-	if _is_changing:
+	last_request = scene
+	if _is_changing or is_pinned:
 		return
 	_is_changing = true
 	var fade := create_tween()

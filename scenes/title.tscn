@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/title.gd" id="title"]
+[ext_resource type="Script" path="res://src/ui/menu_list.gd" id="menu_list"]
+[ext_resource type="Script" path="res://src/core/player_input.gd" id="player_input"]
+[ext_resource type="Shader" path="res://shaders/backdrop.gdshader" id="backdrop"]
+[ext_resource type="Environment" path="res://scenes/glow.tres" id="glow"]
+[ext_resource type="AudioStream" path="res://audio/music/iron_cantor_backing.ogg" id="music"]
+
+[sub_resource type="ShaderMaterial" id="backdrop_material"]
+shader = ExtResource("backdrop")
+
+[node name="Title" type="Node2D"]
+script = ExtResource("title")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("glow")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+z_index = -1
+material = SubResource("backdrop_material")
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+
+[node name="Input1" type="Node" parent="."]
+script = ExtResource("player_input")
+
+[node name="Input2" type="Node" parent="."]
+script = ExtResource("player_input")
+player = 1
+
+[node name="Menu" type="Node2D" parent="."]
+script = ExtResource("menu_list")
+width = 690.0
+text_size = 25.0
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+bus = &"MusicFar"

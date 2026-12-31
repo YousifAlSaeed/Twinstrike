@@ -49,7 +49,7 @@ You use a different set of buttons for each role, so a swap means moving your ha
 4. All of this fills the **Charge**. When it is full, the Striker's next big hit is a **Breaker**, and for a while every block the Warden makes opens a Window.
 5. When a bright line comes down the lanes, you swap roles as it reaches your buttons.
 
-**HOW TO PLAY** on the title screen shows every note. Playing for the first time? Turn on **NO-FAIL** in the options.
+**HOW TO PLAY** on the title screen shows every note. Playing for the first time? Turn on **NO-FAIL** in the options. Stuck on one part? **START AT** in the lobby lets you practise from there, and so does the menu after a loss.
 
 **Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. If your hits still read as early or late, the results screen says by how much and can fix it for you.
 

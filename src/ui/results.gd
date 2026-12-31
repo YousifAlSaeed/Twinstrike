@@ -28,7 +28,7 @@ var _is_best: bool = false
 func _ready() -> void:
 	_result = Session.result
 	_backdrop.set_shader_parameter("hall", Chart.peek(Session.song_path).hall)
-	_is_best = Records.submit(_result.id, not _result.cpu.is_empty(), _result)
+	_is_best = not _result.get("is_practice", false) and Records.submit(_result.id, not _result.cpu.is_empty(), _result)
 	_menu.position = Vector2(960, 922 - (30 if _can_fix_timing() else 0))
 	_menu.open(_rows(), 0.8)
 	_menu.chosen.connect(_on_chosen)
@@ -90,7 +90,9 @@ func _draw() -> void:
 	var note: String = _result.title
 	if not _result.cpu.is_empty():
 		note += "   WITH %s CPU" % _result.cpu
-	if _result.no_fail:
+	if _result.get("is_practice", false):
+		note += "   STARTED LATER"
+	elif _result.no_fail:
 		note += "   NO-FAIL"
 	elif _is_best:
 		note += "   NEW BEST"
@@ -104,7 +106,10 @@ func _draw_team() -> void:
 	var color: Color = RANK_COLORS[_result.rank]
 	var arrive := clampf((_time - 0.35) * 5.0, 0.0, 1.0)
 	if arrive > 0.0:
-		VectorFont.draw(self, _result.rank, Vector2(960, 312), 190.0 + 160.0 * (1.0 - arrive), Palette.fade(Palette.hot(color, 1.4), arrive), HORIZONTAL_ALIGNMENT_CENTER, 0.15)
+		if _result.get("is_practice", false):  # a rank needs both roles and the whole song
+			VectorFont.draw(self, "PRACTICE", Vector2(960, 312), 60.0 + 40.0 * (1.0 - arrive), Palette.fade(Palette.hot(Palette.RESONANCE, 1.4), arrive))
+		else:
+			VectorFont.draw(self, _result.rank, Vector2(960, 312), 190.0 + 160.0 * (1.0 - arrive), Palette.fade(Palette.hot(color, 1.4), arrive), HORIZONTAL_ALIGNMENT_CENTER, 0.15)
 	VectorFont.draw(self, "LINK SCORE %d%%" % roundi(_result.link_score * 100.0), Vector2(960, 456), 30.0, Palette.TEXT)
 	for i in PARTS.size():
 		var value: float = _result.parts[PARTS[i][0]]

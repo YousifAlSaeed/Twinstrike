@@ -38,12 +38,13 @@ func start(music: AudioStreamPlayer, chart: Chart) -> void:
 	_music = music
 	sec_per_beat = chart.sec_per_beat
 	_beats_per_bar = chart.beats_per_bar
-	_last_beat = -1
+	var start_time := chart.start_beat * sec_per_beat
+	_last_beat = floori(chart.start_beat) - 1
 	_latency = AudioServer.get_output_latency()
-	song_time = -_latency
+	song_time = start_time - _latency
 	song_beat = song_time / sec_per_beat
 	_last_update_usec = Time.get_ticks_usec()
-	_music.play()
+	_music.play(start_time)
 	is_running = true
 
 

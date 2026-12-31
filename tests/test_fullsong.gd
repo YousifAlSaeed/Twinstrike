@@ -15,3 +15,18 @@ func test_good_bots_win_the_real_scene() -> void:
 	check_equal(Session.result.rank, "S", "near-perfect play is an S")
 	battle.queue_free()
 	Session.song_path = Session.SONGS[0]
+
+
+## Practice from the last part: it plays to the end, can be won, and only counts what was played.
+func test_practice_from_the_last_part() -> void:
+	Session.song_path = Session.SONGS[level]
+	Session.start_phase = Chart.peek(Session.song_path).phases.size() - 1
+	var battle := await SceneDriver.play(self, 0.012, 0.0, 1.0)
+	check(battle.chart.start_beat > 100.0, "the song started late")
+	check(battle.sim.link.is_boss_dead, "the boss is dead")
+	check(Session.result.is_practice, "it is marked as practice")
+	check_equal(Session.result.players[0].counts[3] + Session.result.players[1].counts[3], 0, "nothing before that part counts as missed")
+	Session.start_phase = 0
+	Session.song_path = Session.SONGS[0]
+	battle.queue_free()
+

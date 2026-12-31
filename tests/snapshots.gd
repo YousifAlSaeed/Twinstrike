@@ -5,6 +5,7 @@ extends Node
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed
 ##   level=1                       which level, counted from 0
+##   part=2                        start at this part of the song, as in practice, counted from 0
 
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
@@ -35,6 +36,7 @@ func _ready() -> void:
 			"screens": _screens = parts[1].split(",")
 			"labels": keep_keys = true
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
+			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
 	if keep_keys:

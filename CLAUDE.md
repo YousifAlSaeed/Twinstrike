@@ -16,6 +16,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Some of them | `tools/run_tests.sh link judge` |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=0` |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed` |
+| Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
 
 The snapshot tool plays the level with bots, much faster than real time. Use it after any visual change: it is the quickest way to see the climax of the song.

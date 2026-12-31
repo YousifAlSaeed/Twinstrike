@@ -46,6 +46,7 @@ const HELP := {
 	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
 	&"quit": "SEE YOU NEXT TIME",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
+	&"start_at": "PRACTISE ONE PART OF THE SONG. ONLY A FIGHT FROM THE BEGINNING COUNTS",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"side": "THE STRIKER STARTS ON THE LEFT, THE WARDEN ON THE RIGHT. YOU WILL SWAP ANYWAY",
@@ -110,6 +111,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 			var rows := [
 				[&"start", "HOLD TO START"],
 				[&"level", "LEVEL", func() -> String: return _levels[_level].boss],
+				[&"start_at", "START AT", func() -> String: return _levels[_level].phases[Session.start_phase] if Session.start_phase > 0 else "THE BEGINNING"],
 			]
 			if Session.is_solo():
 				var me := 1 if Session.schemes[0].is_cpu() else 0
@@ -208,6 +210,7 @@ func _go_back() -> void:
 func _on_adjusted(id: StringName, direction: int) -> void:
 	match id:
 		&"level": _choose_level(posmod(_level + direction, _levels.size()))
+		&"start_at": Session.start_phase = posmod(Session.start_phase + direction, _levels[_level].phases.size())
 		&"player_1": Session.cycle_scheme(0, direction)
 		&"player_2": Session.cycle_scheme(1, direction)
 		&"side":
@@ -232,6 +235,7 @@ func _choose_level(index: int) -> void:
 		return
 	_level = index
 	Session.song_path = Session.SONGS[index]
+	Session.start_phase = 0
 	_play_music()
 
 

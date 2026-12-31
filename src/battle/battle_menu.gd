@@ -4,6 +4,7 @@ extends Node2D
 
 signal resume_pressed
 signal retry_pressed
+signal practice_pressed          ## start again at the part of the song where they lost
 signal quit_pressed
 
 const MIDDLE := Vector2(960, 540)
@@ -30,12 +31,12 @@ func show_pause() -> void:
 	_open("PAUSED", [], Palette.TEXT, true, 0.15)
 
 
-## `progress` is how far into the song they got, from 0 to 1.
-func show_severed(progress: float, advice: String) -> void:
-	_open("LINK SEVERED", ["YOU GOT %d%% OF THE WAY" % floori(progress * 100.0), advice], Palette.DANGER, false, 0.7)
+## `progress` is how far into the song they got, from 0 to 1. `part` is the name of the part they got to.
+func show_severed(progress: float, advice: String, part: String = "") -> void:
+	_open("LINK SEVERED", ["YOU GOT %d%% OF THE WAY" % floori(progress * 100.0), advice], Palette.DANGER, false, 0.7, part)
 
 
-func _open(title: String, lines: Array[String], color: Color, can_resume: bool, lock: float) -> void:
+func _open(title: String, lines: Array[String], color: Color, can_resume: bool, lock: float, part: String = "") -> void:
 	_title = title
 	_lines = lines
 	_color = color
@@ -44,6 +45,8 @@ func _open(title: String, lines: Array[String], color: Color, can_resume: bool, 
 	var rows := [[&"retry", "TRY AGAIN"], [&"quit", "LEAVE"]]
 	if can_resume:
 		rows = [[&"resume", "CARRY ON"], [&"retry", "START AGAIN"], [&"quit", "LEAVE"]]
+	elif not part.is_empty():
+		rows.insert(1, [&"practice", "PRACTISE FROM %s" % part])
 	_list.open(rows, lock)
 	show()
 
@@ -61,6 +64,7 @@ func _on_chosen(id: StringName) -> void:
 	match id:
 		&"resume": resume_pressed.emit()
 		&"retry": retry_pressed.emit()
+		&"practice": practice_pressed.emit()
 		&"quit": quit_pressed.emit()
 
 

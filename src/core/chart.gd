@@ -25,6 +25,7 @@ const WARDEN_KINDS := {
 	"T": ChartNote.Kind.TWIN_FINISHER,
 }
 const THROW_DELAY := 0.5  ## beats between catching a Redirect and throwing it back
+const PRACTICE_LEAD_IN := 8.0
 const HALLS := ["cathedral", "fairground", "storm"]   ## in the order backdrop.gdshader counts them
 const SAME_BEAT := 0.01
 
@@ -34,6 +35,7 @@ var boss_name: String
 var bpm: float = 120.0
 var beats_per_bar: int = 4
 var total_beats: float = 0.0
+var start_beat: float = 0.0               ## where the song comes in: later than 0 only for practice
 var boss_hp: float = 1000.0
 var hall: int = 0                         ## which room the fight is in: a number from HALLS
 var stems: Dictionary = {}                ## "backing", "striker", "warden" -> audio path
@@ -72,11 +74,31 @@ static func peek(path: String) -> Dictionary:
 		"difficulty": int(data.get("difficulty", 1)), "about": data.get("about", ""),
 		"music": data.get("stems", {}).get("backing", ""),
 		"hall": maxi(0, HALLS.find(data.get("hall", HALLS[0]))), "beats_per_bar": int(data.get("beats_per_bar", 4)),
+		"phases": data.get("phases", []).map(func(phase: Dictionary) -> String: return phase.get("name", "")),
 	}
 
 
 func beat_of(bar: float, beat_in_bar: float = 1.0) -> float:
 	return (bar - 1.0) * beats_per_bar + beat_in_bar - 1.0
+
+
+## For practice: leaves out everything before a phase, and the boss has already taken its share of the damage.
+## The song comes in a little earlier, so hands have time to find their place.
+func start_at_phase(index: int) -> void:
+	if index <= 0 or index >= phases.size():
+		return
+	var first: float = phases[index].beat - SAME_BEAT
+	start_beat = maxf(0.0, phases[index].beat - PRACTICE_LEAD_IN)
+	var strikes := func(sum: int, note: ChartNote) -> int: return sum + int(note.role == Role.STRIKER)
+	var before: int = notes.reduce(strikes, 0)
+	notes.assign(notes.filter(func(note: ChartNote) -> bool:
+		return note.beat >= first and (note.linked == null or note.linked.beat >= first)))
+	var share: float = float(notes.reduce(strikes, 0)) / maxi(1, before)
+	boss_hp *= share * lerpf(0.7, 1.0, share)  # a little less than fair, because the Charge starts out empty
+	for swap in swaps:
+		if swap.beat <= start_beat + SAME_BEAT:
+			swap.warned = true
+			swap.done = true
 
 
 func phase_index_at(beat: float) -> int:

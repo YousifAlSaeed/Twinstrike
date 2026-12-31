@@ -180,7 +180,8 @@ S needs 95, A 86, B 75, C 60, and anything lower is a D. Accuracy alone is only 
 
 - **Link severed** (hard fail): the shared Integrity bar reaches 0. The song winds down like a dying motor, the screen says what cost you the most, and one button restarts. There are no separate lives, so nobody ever sits out.
 - **It's still running** (soft fail): the song ends and the boss is alive. You see your results, but the rank is capped at D. This is what happens if you defend perfectly and never cash in your Windows.
-- **No-fail** is a switch on the title screen for learning a level or playing with someone new.
+- **No-fail** is a switch in the options for learning a level or playing with someone new.
+- **Practice** starts at a later part of the song. Pick the part in the lobby, or take the offer on the losing screen to go back to the part that beat you. The music comes in 8 beats early so hands can find their place. The boss has already taken its share of the damage, and a little more, because your Charge starts out empty. Practice gives no rank and no record: both are for the whole song.
 
 The boss cannot die before the finale. Once its health drops under the last 12% its core is exposed, and the final Twin Strike is the only thing that can kill it. Each half of that hit takes 6%, any button lands it, and its timing is 50% wider, because it should be a celebration and not a trap. Damage you deal after the boss is already on its last point is counted as **overkill**. Everybody gets the ending.
 

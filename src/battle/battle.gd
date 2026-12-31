@@ -46,6 +46,7 @@ var _hurt_by := { "attacks": 0.0, "windows": 0.0, "beams": 0.0, "redirects": 0.0
 
 func _ready() -> void:
 	chart = Chart.load_from(Session.song_path)
+	chart.start_at_phase(Session.start_phase)
 	sim.setup(chart, Settings.no_fail)
 	for player in 2:
 		inputs[player].player = player
@@ -75,6 +76,7 @@ func _ready() -> void:
 	sim.link.severed.connect(_on_severed)
 	menu.resume_pressed.connect(_resume)
 	menu.retry_pressed.connect(func() -> void: Session.go_to(Session.BATTLE))
+	menu.practice_pressed.connect(_practice)
 	menu.quit_pressed.connect(_leave)
 
 	_load_music()
@@ -203,7 +205,14 @@ func _on_severed() -> void:
 	await dying.finished
 	music.stop()
 	var worst: String = _hurt_by.keys().reduce(func(a: String, b: String) -> String: return a if _hurt_by[a] >= _hurt_by[b] else b)
-	menu.show_severed(clampf(sim.beat / chart.total_beats, 0.0, 1.0), ADVICE[worst])
+	var reached := chart.phase_index_at(sim.beat)
+	menu.show_severed(clampf(sim.beat / chart.total_beats, 0.0, 1.0), ADVICE[worst], chart.phases[reached].name if reached > Session.start_phase else "")
+
+
+## Once more from the part of the song where they lost.
+func _practice() -> void:
+	Session.start_phase = chart.phase_index_at(sim.beat)
+	Session.go_to(Session.BATTLE)
 
 
 func _remember_damage(amount: float, note: ChartNote) -> void:
@@ -245,6 +254,7 @@ func _summary() -> Dictionary:
 			"is_cpu": inputs[p].scheme.is_cpu(),
 		})
 	return {
+		"is_practice": Session.start_phase > 0,
 		"id": chart.id,
 		"title": chart.title,
 		"boss": chart.boss_name,

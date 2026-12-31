@@ -29,7 +29,7 @@ static func drive(parent: Node, battle: Battle, part: float, on_frame: Callable 
 		await parent.get_tree().process_frame
 	battle.clock.set_process(false)
 	var end := battle.chart.total_beats * battle.chart.sec_per_beat
-	var time := 0.0
+	var time := battle.chart.start_beat * battle.chart.sec_per_beat
 	while battle.state == Battle.State.PLAYING and time < end * part:
 		time += FRAME
 		battle.clock.move_to(time)

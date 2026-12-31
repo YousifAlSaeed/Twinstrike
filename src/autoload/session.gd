@@ -145,7 +145,7 @@ func start_duo() -> void:
 ## Every control scheme this player could switch to without getting in the other player's way.
 func available_schemes(player: int) -> Array[ControlScheme]:
 	var all: Array[ControlScheme] = []
-	for type: ControlScheme.Type in ControlScheme.KEYS:
+	for type: ControlScheme.Type in ControlScheme.KEYBOARDS:
 		all.append(ControlScheme.create(type))
 	for pad in Input.get_connected_joypads():
 		all.append(ControlScheme.create(ControlScheme.Type.GAMEPAD, pad))

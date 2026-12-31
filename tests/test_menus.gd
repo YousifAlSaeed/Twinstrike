@@ -272,6 +272,8 @@ func test_changing_a_gamepad_button() -> void:
 	title._open_tab(OptionsList.Tab.CONTROLS)
 	title._on_chosen(&"gamepad")
 	check_equal(title._page, Title.Page.BUTTONS, "the gamepad has a page of its own")
+	ControlScheme.pick(PAD, ControlScheme.Preset.CLASSIC)
+	title._open(Title.Page.BUTTONS, 1)
 	await _wait(0.2)
 	await _hold(_pad_button(JOY_BUTTON_A), 1)
 	check_equal(title._asking, &"bind_0_0", "A picks the first row")
@@ -289,8 +291,7 @@ func test_changing_a_gamepad_button() -> void:
 	check_equal(title._asking, &"", "it doesn't wait forever")
 	await _wait(0.2)
 	check(not title._menu.is_locked(), "and the menu works again")
-	title._on_chosen(&"reset")
-	check_equal(pad.inputs(), ControlScheme.normal_inputs(PAD), "everything back to normal")
+	ControlScheme.load_bound({})
 	title._go_back()
 	check_equal([title._page, title._menu.selected_id()], [Title.Page.OPTIONS, &"gamepad"], "back on its row")
 	title.free()
@@ -300,6 +301,7 @@ func test_changing_a_key() -> void:
 	var title := _title()
 	title._layout = &"keyboard_both"
 	title._open(Title.Page.BUTTONS)
+	ControlScheme.share(BOTH, false)
 	title._on_chosen(&"bind_1_2")
 	await _hold(_key(KEY_ENTER), 1)
 	check_equal(ControlScheme.inputs_of(BOTH)[1][2], KEY_ENTER, "even a key that means something in menus")
@@ -308,8 +310,64 @@ func test_changing_a_key() -> void:
 	await _hold(_key(KEY_ESCAPE), 1)
 	check_equal([title._page, title._asking], [Title.Page.BUTTONS, &""], "Esc only stops waiting")
 	check_equal(ControlScheme.inputs_of(BOTH)[1][2], KEY_ENTER, "and changes nothing")
-	ControlScheme.reset(BOTH)
+	ControlScheme.load_bound({})
 	title.free()
+
+
+func _values(title: Title) -> Array:
+	return title._menu._rows.filter(func(row: Dictionary) -> bool: return row.value.is_valid()).map(func(row: Dictionary) -> String: return row.value.call())
+
+
+## With the keyboard, a gamepad and the mouse.
+func test_picking_a_layout() -> void:
+	var title := _title()
+	title._open_tab(OptionsList.Tab.CONTROLS)
+	check_equal(_values(title).slice(0, 4), ["MODERN", "MODERN", "MODERN", "MODERN"], "the tab says what is in use")
+	title._on_chosen(&"gamepad")
+	check_equal(_values(title), ["MODERN", "LB", "→", "X", "RB", "LT / RT", "SAME BUTTONS"], "every lane has one button")
+	await _wait(0.2)
+	await _hold(_key(KEY_RIGHT), 1)
+	check_equal(_values(title), ["CLASSIC", "X", "A", "Y", "B", "LT", "LB", "RB", "RT", "D-PAD", "OTHER BUTTONS"], "right: the next one, with what was there before")
+	check_equal(title._menu.selected_id(), &"layout", "still on the same row")
+	await _wait(0.2)
+	await _hold(_pad_button(JOY_BUTTON_DPAD_LEFT), 1)
+	check_equal(ControlScheme.picked(PAD), ControlScheme.Preset.MODERN, "the D-pad goes back")
+	await _wait(0.6)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = title._menu.get_global_transform_with_canvas() * Vector2(title._menu.width * 0.5 - 34.0, 0)
+	title._menu._unhandled_input(click)
+	check_equal(ControlScheme.picked(PAD), ControlScheme.Preset.CLASSIC, "a click on the arrow too")
+	ControlScheme.pick(PAD, ControlScheme.Preset.MODERN)
+	title._on_adjusted(&"shared", 1)
+	check_equal([_values(title)[0], title._menu._rows.size(), title._menu.selected_id()], ["CUSTOM", 12, &"shared"], "four more buttons for the other role make it their own")
+	ControlScheme.load_bound({})
+	title.free()
+
+
+func test_a_lane_is_changed_for_both_roles() -> void:
+	var title := _title()
+	title._on_chosen(&"gamepad")
+	title._on_chosen(&"bind_0_1")
+	await _hold(_pad_button(JOY_BUTTON_LEFT_STICK), 1)
+	check_equal(_values(title), ["CUSTOM", "LB", "LS", "X", "RB", "LT / RT", "SAME BUTTONS"], "lane 2 is the stick")
+	check(ControlScheme.is_shared(PAD), "whoever they are")
+	ControlScheme.load_bound({})
+	title.free()
+
+
+## The gamepads on both sides leave this much room.
+func test_help_in_the_lobby_fits() -> void:
+	var title := _title()
+	title._open(Title.Page.LOBBY)
+	var texts: Array = [&"start", &"start_at", &"player_1", &"player_2", &"side", &"waiting"].map(func(id: StringName) -> String: return Title.HELP[id])
+	texts += title._levels.map(func(level: Dictionary) -> String: return level.about) + BotPlayer.SKILLS.map(func(skill: Dictionary) -> String: return skill.about)
+	for text: String in texts:
+		for line in title._help_lines(text):
+			check(VectorFont.width(line, 19.0) <= Title.LOBBY_HELP, "'%s' (%d)" % [line, VectorFont.width(line, 19.0)])
+	title.free()
+
 
 func test_menus_work_with_a_gamepad() -> void:
 	_use(LEFT, RIGHT)
@@ -450,14 +508,14 @@ func test_new_settings_are_saved_and_checked() -> void:
 	Settings.max_fps = 144
 	Settings.save_to(path)
 	Settings.max_fps = 0
-	ControlScheme.reset(PAD)
+	ControlScheme.load_bound({})
 	Settings.load_from(path)
 	check_equal(Settings.max_fps, 144, "the limit")
 	check_equal(ControlScheme.inputs_of(PAD)[0][0], JOY_BUTTON_LEFT_STICK, "and the buttons come back")
 	_write(path, "[settings]\nwindow_height=-5\nmax_fps=-1\nrumble=7.0\nshake_strength=nan\noutput_device=3\nbuttons={ \"gamepad\": [[1, 2], \"x\"] }\n")
 	Settings.load_from(path)
 	check(Settings.window_height >= 720 and Settings.max_fps >= 0 and Settings.rumble <= 1.0 and is_finite(Settings.shake_strength), "nonsense is refused")
-	check_equal(ControlScheme.inputs_of(PAD), ControlScheme.normal_inputs(PAD), "also for buttons")
+	check_equal(ControlScheme.inputs_of(PAD), ControlScheme.PRESETS[PAD][ControlScheme.Preset.MODERN], "also for buttons")
 	Settings.window_height = 900
 	Settings.max_fps = 0
 	Settings.rumble = 1.0

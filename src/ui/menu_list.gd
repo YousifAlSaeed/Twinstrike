@@ -73,6 +73,11 @@ func selected_id() -> StringName:
 	return _rows[selected].id if selected < _rows.size() else &""
 
 
+## Which row this is, or the first one if there is no such row.
+func find(id: StringName) -> int:
+	return maxi(0, _rows.find_custom(func(row: Dictionary) -> bool: return row.id == id))
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_holder = ""

@@ -7,7 +7,9 @@ enum Page { MAIN, LOBBY, GUIDE, OPTIONS, BUTTONS, WARNING, ONLINE, JOIN, WAIT }
 
 const CARD := Vector2(500, 424)
 const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
+const PICTURE := Rect2(110, 270, 800, 500)   ## of the gamepad or keyboard, on the page for changing buttons
 const LEVEL_CARD := Rect2(615, 176, 690, 262)
+const LOBBY_HELP := 800.0          ## how wide a line of help can be in the lobby
 const TAB_SIZE := Vector2(236, 56)
 const TABS_AT := Vector2(960, 330)  ## the middle of the row of tabs
 const TAB_KEYS := { KEY_Q: -1, KEY_E: 1 }
@@ -40,8 +42,8 @@ const GUIDE_WARDEN := [
 const GUIDE_BOTH := [
 	["cover", "COVER", "THE RIM IS YOUR PARTNER'S COLOUR: SAVE THEM"],
 	["resonance", "RESONANCE", "BOTH HOLD TO THE END. SCORE AND DAMAGE GO UP"],
-	["swap", "ROLE SWAP", "YOU TRADE JOBS ON THIS LINE. MOVE YOUR HANDS"],
-	["link", "LINK", "BOTH PRESS IT ON BEAT 1 TO SWAP EARLY"],
+	["swap", "ROLE SWAP", "YOU TRADE JOBS ON THIS LINE. %s"],
+	["link", "LINK%s", "BOTH PRESS IT ON BEAT 1 TO SWAP EARLY"],
 ]
 
 const HELP := {
@@ -57,7 +59,6 @@ const HELP := {
 	&"warn_calibrate": "TAP TO A BEAT YOU HEAR, THEN ON NOTES YOU SEE. AFTER THAT YOU GO ON TO PLAY",
 	&"warn_skip": "THE GAME ASKS AGAIN WHEN YOU START IT NEXT TIME",
 	&"warn_never": "CALIBRATION IS IN THE OPTIONS WHENEVER YOU WANT IT",
-	&"reset": "EVERY BUTTON IS WHERE IT WAS AT FIRST",
 	&"quit": "SEE YOU NEXT TIME",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
 	&"start_at": "START LATER IN THE SONG TO PRACTISE. THAT GIVES NO RANK AND NO RECORD",
@@ -181,7 +182,7 @@ func _open(page: Page, start_at: int = 0) -> void:
 			_menu.position = Vector2(960, 430)
 			_menu.open(OptionsList.rows(_tab) + [[&"back", "BACK"]], 0.15, start_at)
 		Page.BUTTONS:
-			_menu.position = Vector2(960, 260)
+			_menu.position = Vector2(1410, 236)
 			_menu.open(_button_rows(), 0.15, start_at)
 			_menu.wait_for_release()
 		Page.WARNING:
@@ -294,9 +295,6 @@ func _on_chosen(id: StringName) -> void:
 		_open(Page.BUTTONS)
 		return
 	match id:
-		&"reset":
-			ControlScheme.reset(_layout_type())
-			Settings.commit()
 		&"warn_calibrate":
 			Session.has_warned = true
 			_go_on_after_calibration()
@@ -369,6 +367,13 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 		&"side":
 			Session.schemes.reverse()
 			_open(Page.LOBBY, _menu.selected)
+		&"layout":
+			ControlScheme.pick(_layout_type(), posmod(ControlScheme.picked(_layout_type()) + direction, ControlScheme.Preset.size()) as ControlScheme.Preset)
+			_open(Page.BUTTONS, _menu.selected)
+		&"shared":
+			ControlScheme.share(_layout_type(), not ControlScheme.is_shared(_layout_type()))
+			_open(Page.BUTTONS)
+			_menu.selected = _menu.find(&"shared")
 		&"skill": Settings.cpu_skill = posmod(Settings.cpu_skill + direction, BotPlayer.SKILLS.size())
 		_: OptionsList.adjust(id, direction, _device)
 	Settings.commit()
@@ -404,13 +409,15 @@ func _hands(type: ControlScheme.Type) -> ControlScheme:
 
 
 func _button_rows() -> Array:
-	var rows := []
-	for part in 3:
+	var is_shared := ControlScheme.is_shared(_layout_type())
+	var rows := [[&"layout", "LAYOUT", OptionsList.preset_name.bind(_layout_type()), MenuList.Kind.ONE_BY_ONE]]
+	for part: int in [Role.STRIKER, ControlScheme.LINK] if is_shared else [Role.STRIKER, Role.WARDEN, ControlScheme.LINK]:
 		for lane in 4 if part != ControlScheme.LINK else 1:
 			var id := StringName("bind_%d_%d" % [part, lane])
-			var label := "LINK" if part == ControlScheme.LINK else "%s %d" % [Role.title(part), lane + 1]
+			var label := "LINK" if part == ControlScheme.LINK else "%s %d" % ["LANE" if is_shared else Role.title(part), lane + 1]
 			rows.append([id, label, _button_name.bind(id, part, lane), MenuList.Kind.PICK])
-	return rows + [[&"reset", "BACK TO NORMAL"], [&"back", "BACK"]]
+	rows.append([&"shared", "AFTER A SWAP", func() -> String: return "SAME BUTTONS" if ControlScheme.is_shared(_layout_type()) else "OTHER BUTTONS", MenuList.Kind.ONE_BY_ONE])
+	return rows + [[&"back", "BACK"]]
 
 
 func _button_name(id: StringName, part: int, lane: int) -> String:
@@ -576,13 +583,16 @@ func _draw_tabs() -> void:
 
 
 func _draw_buttons() -> void:
-	_line(OptionsList.LAYOUTS[_layout][1], 120.0, 54.0, Palette.hot(Palette.TEXT, 1.2))
-	for i in 8:
-		@warning_ignore("integer_division")
-		var role := i / 4
-		draw_set_transform(_menu.position + Vector2(-_menu.width * 0.5 - 50.0, i * _menu.row_height), 0.0, Vector2(0.42, 0.42))
-		draw_colored_polygon(NoteArt.base_shape(role), Palette.hot(Palette.role(role), 1.1))
-	draw_set_transform(Vector2.ZERO)
+	_line(OptionsList.LAYOUTS[_layout][1], 110.0, 54.0, Palette.hot(Palette.TEXT, 1.2))
+	var hands := _hands(_layout_type())
+	DeviceArt.draw(self, hands, PICTURE.get_center(), PICTURE.size)
+	var legend := Vector2(PICTURE.get_center().x, PICTURE.end.y + 70.0)
+	if hands.keeps_hands():
+		VectorFont.draw(self, "1 TO 4 ARE YOUR LANES, IN BOTH ROLES", legend, 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	else:
+		for role in 2:
+			VectorFont.draw(self, "LANES AS %s" % Role.title(role), legend + Vector2(-200.0 + 400.0 * role, 0), 19.0, Palette.hot(Palette.role(role), 1.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	VectorFont.draw(self, "LINK: %s" % hands.link_label(), legend + Vector2(0, 44), 19.0, Palette.hot(Palette.RESONANCE, 1.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	if not _asking.is_empty():
 		_line("ESC OR START: LEAVE IT AS IT IS", 980.0, 19.0)
 	elif _menu.selected_id().begins_with("bind_"):
@@ -606,7 +616,17 @@ func _draw_help(y: float) -> void:
 	match id:
 		&"skill": text = BotPlayer.SKILLS[Settings.cpu_skill].about
 		&"level": text = _levels[_level].about
-	VectorFont.draw(self, text, Vector2(960, y), 19.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		&"layout": text = OptionsList.preset_help(_layout_type())
+	var lines := _help_lines(text)
+	for i in lines.size():
+		_line(lines[i], y + (i - (lines.size() - 1) * 0.5) * 32.0, 19.0)
+
+
+## In the lobby there is only room between the two gamepads, so a long line is broken after its first sentence.
+func _help_lines(text: String) -> PackedStringArray:
+	if _page != Page.LOBBY or VectorFont.width(text, 19.0) <= LOBBY_HELP or not text.contains(". "):
+		return [text]
+	return [text.get_slice(". ", 0) + ".", text.substr(text.find(". ") + 2)]
 
 
 func _draw_level(area: Rect2) -> void:
@@ -662,7 +682,7 @@ func _draw_card(player: int) -> void:
 		_draw_partner_card(middle, area.position.y, player)
 		return
 	VectorFont.draw(self, "YOU" if Session.is_alone() else "PLAYER %d" % (player + 1), Vector2(middle, area.position.y + 48), 34.0, Palette.TEXT)
-	VectorFont.draw(self, scheme.title(), Vector2(middle, area.position.y + 94), 18.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+	VectorFont.draw(self, "%s (%s)" % [scheme.title(), OptionsList.preset_name(scheme.type)], Vector2(middle, area.position.y + 94), 18.0, Palette.DIM.lightened(0.15), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	for role in 2:
 		var y := area.position.y + (184.0 if role == Role.STRIKER else 290.0)
 		VectorFont.draw(self, "WHEN YOU ARE THE %s" % Role.title(role), Vector2(middle, y - 38.0), 14.0, Palette.role(role), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
@@ -670,6 +690,7 @@ func _draw_card(player: int) -> void:
 			UiArt.button(self, Vector2(middle + (lane - 1.5) * 102.0, y), role, scheme.button_label(role, lane), _inputs[player].held[role][lane])
 	VectorFont.draw(self, "LINK: %s" % scheme.link_label(), Vector2(middle, area.position.y + 366), 19.0, Palette.hot(Palette.RESONANCE, 1.1), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	VectorFont.draw(self, "TRY YOUR BUTTONS NOW", Vector2(middle, area.position.y + 398), 13.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.14)
+	DeviceArt.draw(self, scheme, Vector2(middle, area.end.y + 140.0), Vector2(CARD.x - 40.0, 220.0))
 
 
 ## Player 1 starts the song as the Striker, and every swap before the chosen part turns that around.
@@ -784,8 +805,27 @@ func _draw_guide_group(title: String, color: Color, rows: Array, area: Rect2, ro
 		var y := area.position.y + 112.0 + (i % per_column) * 80.0
 		var at := Vector2(area.position.x + 96.0 + column * 890.0, y)
 		_draw_guide_icon(rows[i][0], at, role)
-		VectorFont.draw(self, rows[i][1], Vector2(at.x + 90.0, y - 14.0), 21.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-		VectorFont.draw(self, rows[i][2], Vector2(at.x + 90.0, y + 16.0), 17.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_LEFT, 0.13)
+		var name: String = rows[i][1]
+		var what: String = rows[i][2]
+		match rows[i][0]:
+			"link": name %= _link_names()
+			"swap": what %= "SAME BUTTONS" if _here().all(func(scheme: ControlScheme) -> bool: return scheme.keeps_hands()) else "MOVE YOUR HANDS"
+		VectorFont.draw(self, name, Vector2(at.x + 90.0, y - 14.0), 21.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		VectorFont.draw(self, what, Vector2(at.x + 90.0, y + 16.0), 17.0, Palette.DIM.lightened(0.2), HORIZONTAL_ALIGNMENT_LEFT, 0.13)
+
+
+## What the people at this computer play on.
+func _here() -> Array[ControlScheme]:
+	return Session.schemes.filter(func(scheme: ControlScheme) -> bool: return scheme.is_here())
+
+
+## The buttons that mean Link for them: "  SPACE, ENTER".
+func _link_names() -> String:
+	var names := []
+	for scheme in _here():
+		if scheme.link_label() not in names:
+			names.append(scheme.link_label())
+	return "" if names.is_empty() else "  (%s)" % ", ".join(names)
 
 
 func _draw_guide_icon(icon: String, at: Vector2, role: int) -> void:

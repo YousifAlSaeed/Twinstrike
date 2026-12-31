@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Runs the test suites at the same time, each in its own headless Godot.
 #   GODOT=/path/to/godot tools/run_tests.sh [suite ...]
-# Suites: chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes feedback fulllesson fullsong fullsong2 fullsong3 keys pads
+# Suites: chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes feedback fulllesson fullsong fullsong2 fullsong3 keys pads keys2 pads2
 #         shared sharedfights sharedfights2 sharedfights3 online onlinewaits onlinemenus twogames twogames2 twogames3 twogames4
 #         twogameslong (a whole song played twice at once, takes minutes: only runs if you name it)
 cd "$(dirname "$0")/.." || exit 1
 GODOT="${GODOT:-godot}"
 [ -d .godot/imported ] || "$GODOT" --headless --path . --import >/dev/null 2>&1   # a fresh clone
 suites=("$@")
-[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes feedback fulllesson fullsong fullsong2 fullsong3 keys pads
+[ ${#suites[@]} -eq 0 ] && suites=(chart roles judge link input menus calibration fuzz lesson playthrough playthrough2 playthrough3 scenes feedback fulllesson fullsong fullsong2 fullsong3 keys pads keys2 pads2
 	shared sharedfights sharedfights2 sharedfights3 online onlinewaits onlinemenus twogames twogames2 twogames3 twogames4)
 
 logs=$(mktemp -d)

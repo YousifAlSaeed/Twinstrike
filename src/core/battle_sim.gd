@@ -6,7 +6,7 @@ extends Node
 ## the full level in under a second. If a rule can be decided without looking at pixels, it
 ## belongs in here or in one of the five parts below.
 
-signal button_pressed(player: int, role: int, lane: int)
+signal button_pressed(player: int, role: int, lane: int)    ## the role can be Role.EITHER
 signal button_released(player: int, role: int, lane: int)
 signal tactical_swap_agreed(swap: RoleSwap)
 

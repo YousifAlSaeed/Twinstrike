@@ -46,7 +46,7 @@ var master_volume: float = 1.0
 var mute_in_background: bool = false
 var rumble: float = 1.0
 var skip_calibration_warning: bool = false
-## Which buttons people changed. ControlScheme has them and checks what comes out of a file.
+## Which layouts people picked, and the buttons they changed. ControlScheme has them and checks what comes out of a file.
 var buttons: Dictionary:
 	get: return ControlScheme.bound_to_save()
 	set(saved): ControlScheme.load_bound(saved)

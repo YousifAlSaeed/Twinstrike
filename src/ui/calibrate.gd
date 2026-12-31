@@ -185,7 +185,7 @@ func _input(event: InputEvent) -> void:
 	_tap(event)
 
 
-## The two triggers are the Warden's outer buttons, but they arrive as positions, not as presses.
+## The two triggers are buttons in a fight too, but they arrive as positions, not as presses.
 func _is_new_pull(event: InputEventJoypadMotion) -> bool:
 	if event.axis not in ControlScheme.TRIGGER_AXES:
 		return false

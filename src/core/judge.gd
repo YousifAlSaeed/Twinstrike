@@ -43,10 +43,16 @@ func leniency(note: ChartNote) -> float:
 	return _link.leniency_for(note)
 
 
+## `role` can be Role.EITHER. Then the press is for this player's closest note in that lane, whichever role it
+## belongs to. So a late press for the last note before a swap still counts for that note, and a press after the
+## swap is for the new role. The rest after every swap is longer than two presses can reach, so it's never both.
 func press(player: int, role: int, lane: int, time: float) -> void:
 	var note := _find_target(player, role, lane, time)
 	if note == null:
 		var beat := time / _sec_per_beat
+		if role == Role.EITHER:
+			pressed_nothing.emit(player, _roles.role_at(player, beat), lane)
+			return
 		var close := [beat, beat - STANCE_GRACE, beat + 1.0]  # around a swap both sets of buttons are fine
 		if close.all(func(at: float) -> bool: return _roles.role_at(player, at) != role):
 			wrong_stance.emit(player)
@@ -67,7 +73,7 @@ func press(player: int, role: int, lane: int, time: float) -> void:
 
 func release(player: int, role: int, lane: int, time: float) -> void:
 	for note in _spawner.live:
-		if note.state == ChartNote.State.HOLDING and note.player == player and note.role == role and note.lane == lane:
+		if note.state == ChartNote.State.HOLDING and note.player == player and _is_role(note, role) and note.lane == lane:
 			if time / _sec_per_beat >= note.end_beat() - maxf(RELEASE_SLACK, RELEASE_SLACK_TIME / _sec_per_beat):
 				_finish_hold(note)
 			else:
@@ -130,6 +136,10 @@ func _finish_hold(note: ChartNote) -> void:
 	hold_finished.emit(note)
 
 
+static func _is_role(note: ChartNote, role: int) -> bool:
+	return role == Role.EITHER or note.role == role
+
+
 ## The open note this press was closest to. If it were the earliest one, then after one missed note in a fast
 ## run, every press would count for the note before it.
 func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
@@ -140,7 +150,7 @@ func _find_target(player: int, role: int, lane: int, time: float) -> ChartNote:
 		if note.kind == ChartNote.Kind.THROW and note.linked.state != ChartNote.State.DONE:
 			continue  # nothing to throw yet
 		# Any button lands the last hit of the fight.
-		if note.kind != ChartNote.Kind.TWIN_FINISHER and (note.role != role or note.lane != lane):
+		if note.kind != ChartNote.Kind.TWIN_FINISHER and (not _is_role(note, role) or note.lane != lane):
 			continue
 		var gap := absf(time - note.time)
 		if gap <= reach(note) and (closest == null or gap < absf(time - closest.time)) and _roles.player_for(note.role, note.beat) == player:

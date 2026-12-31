@@ -29,10 +29,11 @@ const HELP := {
 	&"music": "HOW LOUD THE SONG IS",
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
 	&"mute": "NO SOUND WHILE YOU ARE IN ANOTHER WINDOW",
-	&"gamepad": "PICK YOUR OWN BUTTONS. THEY ARE THE SAME ON EVERY GAMEPAD",
-	&"keyboard_left": "PICK YOUR OWN KEYS FOR PLAYER 1, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_right": "PICK YOUR OWN KEYS FOR PLAYER 2, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_both": "PICK YOUR OWN KEYS FOR PLAYING ALONE",
+	&"gamepad": "SEE AND CHANGE THE BUTTONS. THEY ARE THE SAME ON EVERY GAMEPAD",
+	&"keyboard_left": "SEE AND CHANGE THE KEYS OF PLAYER 1, WHEN TWO SHARE A KEYBOARD",
+	&"keyboard_right": "SEE AND CHANGE THE KEYS OF PLAYER 2, WHEN TWO SHARE A KEYBOARD",
+	&"keyboard_both": "SEE AND CHANGE THE KEYS FOR PLAYING ALONE",
+	&"shared": "WHETHER YOUR HANDS STAY OR MOVE WHEN THE SONG SWAPS YOUR ROLES",
 	&"rumble": "HOW STRONG GAMEPADS SHAKE IN YOUR HANDS",
 	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. ONE PERSON IS ENOUGH, HALF A MINUTE",
 	&"sound_delay": "ONE FOR THE WHOLE COMPUTER. RAISE IT IF YOU SEE THE BEAT BEFORE YOU HEAR IT",
@@ -71,7 +72,7 @@ static func rows(tab: Tab) -> Array:
 		Tab.CONTROLS:
 			var all := []
 			for id: StringName in LAYOUTS:
-				all.append([id, LAYOUTS[id][1]])
+				all.append([id, LAYOUTS[id][1], preset_name.bind(LAYOUTS[id][0]), MenuList.Kind.PICK])
 			return all + [[&"rumble", "RUMBLE", func() -> String: return _percent(Settings.rumble)]]
 	return [
 		[&"calibrate", "CALIBRATE"],
@@ -113,6 +114,18 @@ static func adjust(id: StringName, direction: int, pad: int = -1) -> void:
 		&"sound_delay": Settings.nudge("sound_delay_ms", 5.0 * direction)
 		&"press_delay_1": Settings.nudge("press_delay_p1_ms", direction)
 		&"press_delay_2": Settings.nudge("press_delay_p2_ms", direction)
+
+
+static func preset_name(of_type: ControlScheme.Type) -> String:
+	return ControlScheme.Preset.keys()[ControlScheme.picked(of_type)]
+
+
+## What the layout that is in use is good for.
+static func preset_help(of_type: ControlScheme.Type) -> String:
+	match ControlScheme.picked(of_type):
+		ControlScheme.Preset.MODERN: return "EVERY LANE HAS ITS OWN FINGER, IN THE SAME ORDER AS ON THE SCREEN"
+		ControlScheme.Preset.CLASSIC: return "LEFT, DOWN, UP, RIGHT, LIKE IN A DANCE GAME"
+	return "YOUR OWN BUTTONS. PICK ANY ROW BELOW TO CHANGE IT"
 
 
 static func on_off(value: bool) -> String:

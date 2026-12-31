@@ -37,6 +37,8 @@ const SUITES := {
 	"fullsong3": "res://tests/test_fullsong_3.gd",
 	"keys": "res://tests/test_keys.gd",
 	"pads": "res://tests/test_pads.gd",
+	"keys2": "res://tests/test_keys_2.gd",
+	"pads2": "res://tests/test_pads_2.gd",
 }
 
 

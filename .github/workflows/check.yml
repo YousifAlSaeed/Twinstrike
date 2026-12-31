@@ -1,0 +1,71 @@
+# Runs with every pull request and every change of main: all tests, and a zip for Windows that is started once.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:   # a newer push makes the older run pointless
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rules and screens, two real games]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot
+      # The two-game tests play in real time and need the computer for themselves, so they run one by one.
+      - name: Run
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          suites=$(grep -oP '^\t"\K\w+(?=": "res://tests/)' tests/test_runner.gd | grep -v twogameslong)
+          if [ "$PART" = "two real games" ]; then
+            failed=0
+            for suite in $(grep ^twogames <<< "$suites"); do
+              GODOT=godot tools/run_tests.sh "$suite" || failed=1
+            done
+            exit $failed
+          fi
+          GODOT=godot tools/run_tests.sh $(grep -v ^twogames <<< "$suites")
+
+  zip:
+    name: Windows zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/windows-zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TwinStrike-windows
+          path: build/
+          retention-days: 14
+
+  start:
+    name: Start it on Windows
+    needs: zip
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TwinStrike-windows
+          path: game
+      - shell: bash
+        run: |
+          timeout 120 ./game/TwinStrike.exe --headless --quit-after 600 --log-file "$PWD/log.txt"
+          cat log.txt
+          grep -q "Godot Engine" log.txt
+          if grep -q ERROR log.txt; then exit 1; fi

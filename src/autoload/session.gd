@@ -32,6 +32,7 @@ var last_request: String = ""      ## the scene that was asked for most recently
 var _curtain := ColorRect.new()
 var _is_changing: bool = false
 var _lost_pad: Array[bool] = [false, false]    ## per player: their gamepad was unplugged
+var _gave_up_pad: int = 1                      ## who last changed from a pad to something else: that pad goes to the other player first
 
 
 func _ready() -> void:
@@ -100,6 +101,10 @@ func available_schemes(player: int) -> Array[ControlScheme]:
 
 func cycle_scheme(player: int, direction: int) -> void:
 	var options := available_schemes(player)
+	if options.is_empty():
+		return
+	if schemes[player].type == ControlScheme.Type.GAMEPAD:
+		_gave_up_pad = player
 	var current := 0
 	for i in options.size():
 		if options[i].type == schemes[player].type and options[i].device == schemes[player].device:
@@ -113,12 +118,13 @@ func claim_pad(pad: int) -> int:
 	for player in 2:
 		if schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad:
 			return player
-	for player in 2:
+	for player: int in [1 - _gave_up_pad, _gave_up_pad]:
 		if schemes[player].is_cpu():
 			continue
 		if schemes[player].type != ControlScheme.Type.GAMEPAD or is_solo():
 			schemes[player] = ControlScheme.create(ControlScheme.Type.GAMEPAD, pad)
 			_lost_pad[player] = false
+			_gave_up_pad = 1
 			return player
 	return -1
 
@@ -132,16 +138,27 @@ func _claim_connected_pads() -> void:
 func _on_pad_changed(pad: int, connected: bool) -> void:
 	for player in 2:
 		var had_it := schemes[player].type == ControlScheme.Type.GAMEPAD and schemes[player].device == pad
-		if connected and _lost_pad[player]:
+		if connected and _lost_pad[player] and schemes[player].is_keyboard():
 			_lost_pad[player] = false
 			schemes[player] = ControlScheme.create(ControlScheme.Type.GAMEPAD, pad)
 			scheme_changed.emit(player)
 			return
 		if not connected and had_it:
+			var partner := 1 - player
+			if schemes[partner].type == ControlScheme.Type.KEYBOARD_BOTH:  # one keyboard for two people now
+				schemes[partner] = ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT if partner == 0 else ControlScheme.Type.KEYBOARD_RIGHT)
+				scheme_changed.emit(partner)
 			_lost_pad[player] = true
 			schemes[player] = _keyboard_for(player)
 			scheme_changed.emit(player)
 			return
+
+
+## A pad that nobody has was pressed during a pause. If someone lost theirs, this is it: a pad that gets its
+## cable is a new device, and it is there before the wireless one is gone.
+func give_back(pad: int) -> void:
+	if not schemes.any(func(s: ControlScheme) -> bool: return s.type == ControlScheme.Type.GAMEPAD and s.device == pad):
+		_on_pad_changed(pad, true)
 
 
 func _keyboard_for(player: int) -> ControlScheme:

@@ -20,6 +20,7 @@ const PIXELS_PER_BEAT := 190.0
 var _step: Step = Step.INTRO
 var _tests: Array[TapTest] = [TapTest.new(), TapTest.new()]
 var _devices: Array[int] = [NOBODY, NOBODY]       ## per player: KEYBOARD, a gamepad's number, or NOBODY
+var _guests: Dictionary[int, int] = {}            ## devices nobody had, and the player who picked them up
 var _pulled: Dictionary = {}                      ## triggers that are down, so that one pull is one tap
 var _flash: Array[float] = [0.0, 0.0]
 var _next_step_in: float = -1.0
@@ -63,6 +64,7 @@ func _begin(step: Step) -> void:
 	_menu.hide()
 	if step == Step.HEAR:
 		_tests = [TapTest.new(), TapTest.new()]
+		_guests.clear()
 	_music.volume_db = 0.0 if step == Step.HEAR else -80.0  # silent, but it still drives the clock
 	_clock.start(_music, _chart)
 
@@ -209,6 +211,8 @@ func _is_pad_menu_button(event: InputEvent) -> bool:
 ## Whose tap is this? Two people on one keyboard have half each, otherwise a whole device is one person's.
 func _player_of(event: InputEvent) -> int:
 	var device := KEYBOARD if event is InputEventKey else event.device
+	if _guests.has(device):
+		return _guests[device]
 	var owners := [0, 1].filter(func(p: int) -> bool: return _devices[p] == device)
 	if owners.size() == 1:
 		return owners[0]
@@ -219,7 +223,7 @@ func _player_of(event: InputEvent) -> int:
 	if owners.is_empty():
 		for player in 2:  # someone picked up something nobody had: it's theirs if a side is still free
 			if _tests[player].is_untouched():
-				_devices[player] = device
+				_guests[device] = player   # next to the device this side already has, not instead of it
 				return player
 	return -1
 

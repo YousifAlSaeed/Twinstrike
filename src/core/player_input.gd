@@ -48,7 +48,7 @@ func _read_key(event: InputEventKey) -> void:
 		if lane >= 0:
 			_set_held(role, lane, event.pressed)
 			return
-	if event.pressed and event.physical_keycode in ControlScheme.LINK_KEYS[scheme.type]:
+	if event.pressed and not event.alt_pressed and event.physical_keycode in ControlScheme.LINK_KEYS[scheme.type]:
 		link_pressed.emit(player)
 
 

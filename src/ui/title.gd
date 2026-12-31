@@ -148,7 +148,9 @@ func _open(page: Page, start_at: int = 0) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	for i in 2:
-		_inputs[i].scheme = Session.schemes[i]
+		if _inputs[i].scheme != Session.schemes[i]:
+			_inputs[i].release_all()
+			_inputs[i].scheme = Session.schemes[i]
 	_beat = (_music.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()) * _levels[_level].bpm / 60.0
 	_backdrop.set_shader_parameter("beat", _beat)
 	_backdrop.set_shader_parameter("pulse", _pulse() * 0.6)
@@ -161,7 +163,8 @@ func _pulse() -> float:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.is_pressed():
+	var is_trigger: bool = event is InputEventJoypadMotion and event.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] and event.axis_value >= PlayerInput.TRIGGER_ON
+	if (event is InputEventJoypadButton and event.is_pressed()) or is_trigger:
 		_device = event.device
 		# In the lobby, a pad that nobody is using joins by pressing any button.
 		var before := Session.schemes.duplicate()

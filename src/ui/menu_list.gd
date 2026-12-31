@@ -25,9 +25,12 @@ var hold_row: StringName = &""
 var _rows: Array[Dictionary] = []   ## { id, label, value } where value is a Callable returning text, or empty
 var _locked_for: float = 0.0
 var _patience: float = 0.0
+var _no_clicks_for: float = 0.0     ## the second half of a double click must not land on the next page
 var _held_for: float = 0.0
 var _accept_for: float = -1.0       ## how long accept has been held on `hold_row`, below 0 when it isn't
 var _time: float = 0.0
+var _accepted: bool = false         ## someone pressed accept since the last frame
+var _holder: String = ""            ## the key or pad that did, until it lets go
 
 
 ## Each entry is [id, label] or [id, label, value_callable].
@@ -40,6 +43,7 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 	hold_row = &""
 	_accept_for = -1.0
 	_locked_for = lock
+	_no_clicks_for = 0.5
 	_patience = PATIENCE if lock >= LONG_LOCK else 0.0
 	queue_redraw()
 
@@ -57,7 +61,30 @@ func selected_id() -> StringName:
 	return _rows[selected].id if selected < _rows.size() else &""
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_holder = ""
+
+
+## Asking for the action itself would mix up everybody's buttons: while one person holds A down, the action
+## stays pressed and nobody else can press it.
+func _read_accept(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton) or event.is_echo() or not event.is_action("ui_accept"):
+		return
+	var who := "pad %d" % event.device
+	if event is InputEventKey:
+		who = "key %d" % (event as InputEventKey).physical_keycode
+		if (event as InputEventKey).alt_pressed and event.is_pressed():
+			return  # Alt+Enter is full screen
+	if event.is_pressed():
+		_accepted = true
+		_holder = who
+	elif _holder == who:
+		_holder = ""
+
+
 func _input(event: InputEvent) -> void:
+	_read_accept(event)
 	if _locked_for <= 0.0 or _patience <= 0.0 or not event.is_pressed() or event.is_echo():
 		return
 	if event is InputEventKey or event is InputEventJoypadButton:
@@ -71,9 +98,11 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_locked_for = maxf(0.0, _locked_for - delta)
+	_no_clicks_for = maxf(0.0, _no_clicks_for - delta)
 	self_modulate.a = 0.4 if is_locked() and _patience > 0.0 else 1.0
 	if _locked_for <= 0.0:
 		_read_buttons(delta)
+	_accepted = false
 	queue_redraw()
 
 
@@ -86,20 +115,20 @@ func _read_buttons(delta: float) -> void:
 	if sideways == 0 or not _rows[selected].value.is_valid():
 		_held_for = 0.0
 	else:
-		if _held_for == 0.0 or _held_for > REPEAT_DELAY + REPEAT_EVERY:
+		if _held_for == 0.0 or (_held_for > REPEAT_DELAY + REPEAT_EVERY and not _rows[selected].value.call() in ["ON", "OFF"]):
 			_held_for = minf(_held_for, REPEAT_DELAY)
 			_adjust(sideways)
 		_held_for += delta
 	if selected_id() == hold_row:
 		_read_hold(delta)
-	elif Input.is_action_just_pressed("ui_accept"):
+	elif _accepted:
 		_choose()
 
 
 func _read_hold(delta: float) -> void:
-	if Input.is_action_just_pressed("ui_accept"):
+	if _accepted:
 		_accept_for = 0.0
-	elif not Input.is_action_pressed("ui_accept"):
+	elif _holder.is_empty():
 		_accept_for = -1.0
 	elif _accept_for >= 0.0:
 		_accept_for += delta
@@ -118,10 +147,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and row != selected:
 		selected = row
 		Sfx.play("ui_move")
-	elif event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _no_clicks_for <= 0.0:
 		selected = row
 		if _rows[row].value.is_valid():
-			_adjust(1 if mouse.x > 0.0 else -1)
+			var between_arrows := width * 0.5 - 56.0 - VectorFont.width(_rows[row].value.call(), text_size * 0.82) * 0.5
+			_adjust(1 if mouse.x > between_arrows else -1)
 		else:
 			_choose()
 

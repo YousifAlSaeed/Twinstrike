@@ -42,6 +42,8 @@ var _stream: AudioStreamSynchronized
 var _stem_level: Array[float] = [1.0, 1.0]    ## per role
 var _stem_wanted: Array[float] = [1.0, 1.0]
 var _hurt_by := { "attacks": 0.0, "windows": 0.0, "beams": 0.0, "redirects": 0.0, "covers": 0.0 }
+var _early: Array[Array] = []                 ## buttons pressed while the 3-2-1 was still counting: [player, role, lane, when]
+var _lost_early: int = -1                     ## whose controls changed before the song had started
 
 
 func _ready() -> void:
@@ -85,6 +87,8 @@ func _ready() -> void:
 	clock.start(music, chart)
 	if pause_on_focus_loss and not get_window().has_focus():
 		_pause()
+	if _lost_early >= 0:
+		_on_scheme_changed(_lost_early)
 
 
 func _process(delta: float) -> void:
@@ -100,6 +104,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var wants_pause := event.is_action_pressed("ui_cancel")
 	if event is InputEventJoypadButton and event.is_pressed():
 		wants_pause = (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
+	if event is InputEventJoypadButton and event.is_pressed() and state == State.PAUSED:
+		Session.give_back(event.device)
 	if wants_pause and _can_pause():
 		_pause()
 		get_viewport().set_input_as_handled()
@@ -120,6 +126,8 @@ func _can_pause() -> bool:
 func _on_button_pressed(player: int, role: int, lane: int) -> void:
 	if state == State.PLAYING and clock.is_running:
 		sim.press(player, role, lane, clock.input_time(player))
+	elif state == State.PAUSED and not menu.visible:
+		_early.append([player, role, lane, Time.get_ticks_msec()])
 
 
 func _on_button_released(player: int, role: int, lane: int) -> void:
@@ -136,6 +144,8 @@ func _on_link_pressed(player: int) -> void:
 func _on_scheme_changed(player: int) -> void:
 	if _can_pause():
 		_pause()
+	elif state == State.PLAYING:
+		_lost_early = player
 	inputs[player].release_all()
 	inputs[player].scheme = Session.schemes[player]
 	if state == State.PAUSED:
@@ -189,6 +199,10 @@ func _resume() -> void:
 	state = State.PLAYING
 	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.
 	clock.set_paused(false)
+	for press: Array in _early:  # a note may come right after the count: whoever was a little early still means it
+		if Time.get_ticks_msec() - press[3] <= 100 and inputs[press[0]].held[press[1]][press[2]]:
+			sim.press(press[0], press[1], press[2], clock.input_time(press[0]))
+	_early.clear()
 
 
 func _leave() -> void:

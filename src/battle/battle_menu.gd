@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func show_pause() -> void:
 	notice = ""
-	_open("PAUSED", [], Palette.TEXT, true, 0.15)
+	_open("PAUSED", [], Palette.TEXT, true, MenuList.LONG_LOCK)
 
 
 ## `progress` is how far into the song they got, from 0 to 1. `part` is the name of the part they got to.

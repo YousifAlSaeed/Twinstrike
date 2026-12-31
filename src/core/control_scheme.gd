@@ -108,11 +108,11 @@ func _key_label(physical: Key) -> String:
 	])
 
 
-## The first of these keys whose name is a single plain character.
+## The first of these keys whose name is a single character that the lettering has.
 static func latin_label(keys: Array) -> String:
 	for key: Key in keys:
 		var text: String = KEY_SYMBOLS.get(key, OS.get_keycode_string(key).to_upper())
-		if text.length() == 1 and text.unicode_at(0) < 128:
+		if text.length() == 1 and VectorFont.SHAPES.has(text):
 			return text
 	return "?"
 

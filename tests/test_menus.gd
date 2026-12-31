@@ -307,3 +307,98 @@ func test_menus_after_a_fight_wait_for_quiet() -> void:
 	check(not menu.is_locked(), "other menus open at once")
 	menu.free()
 
+
+# --- several people, one menu
+
+## A menu with one row, and a counter of how often that row was chosen.
+func _list(row: Array, count: Array) -> MenuList:
+	var menu := MenuList.new()
+	add_child(menu)
+	menu.set_process(false)
+	menu.chosen.connect(func(_id: StringName) -> void: count[0] += 1)
+	menu.adjusted.connect(func(_id: StringName, direction: int) -> void: count[0] += direction)
+	menu.open([row])
+	menu._process(0.2)
+	return menu
+
+
+func _click(menu: MenuList, x: float) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	event.position = Vector2(x, 0)
+	menu._unhandled_input(event)
+
+
+func test_a_double_click_stays_on_its_page() -> void:
+	var count := [0]
+	var menu := _list([&"go", "GO"], count)
+	_click(menu, 0.0)
+	check_equal(count[0], 0, "the second click of a double click does nothing on the next page")
+	menu._process(0.4)
+	_click(menu, 0.0)
+	check_equal(count[0], 1, "a click after that works")
+	menu.free()
+
+
+func test_arrows_do_what_they_show() -> void:
+	var count := [5]
+	var menu := _list([&"speed", "SPEED", func() -> String: return str(count[0])], count)
+	menu._process(0.4)
+	_click(menu, menu.width * 0.5 - 30.0)
+	check_equal(count[0], 6, "the right arrow raises it")
+	_click(menu, menu.width * 0.5 - 70.0 - VectorFont.width("6", menu.text_size * 0.82))
+	check_equal(count[0], 5, "the left arrow lowers it")
+	menu.free()
+
+
+func test_accept_belongs_to_whoever_pressed_it() -> void:
+	var count := [0]
+	var menu := _list([&"go", "GO"], count)
+	var enter := _key(KEY_ENTER)
+	enter.alt_pressed = true
+	menu._input(enter)
+	menu._process(0.02)
+	check_equal(count[0], 0, "Alt+Enter only switches full screen")
+	for pad in 2:
+		menu._input(_pad_button(JOY_BUTTON_A, true, pad))
+		menu._process(0.02)
+	check_equal(count[0], 2, "one person holding A down doesn't block the other")
+	menu.free()
+
+
+func test_the_partners_next_note_does_not_end_a_pause() -> void:
+	_use(LEFT, PAD)
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	await SceneDriver.drive(self, battle, 0.08)
+	battle._pause()
+	await _wait(0.3)
+	await _hold(_pad_button(JOY_BUTTON_A, true, 1), 1)
+	check(battle.state == Battle.State.PAUSED and battle.menu.visible, "still paused")
+	battle.free()
+
+
+func test_a_returning_gamepad_never_replaces_the_cpu() -> void:
+	_use(PAD, PAD)
+	Session._on_pad_changed(1, false)
+	Session.schemes[1] = ControlScheme.create(CPU)
+	Session._on_pad_changed(1, true)
+	check(Session.schemes[1].is_cpu(), "the CPU keeps its place")
+	Session._lost_pad = [false, false]
+
+
+func test_one_keyboard_is_shared_when_a_gamepad_is_gone() -> void:
+	_use(PAD, BOTH)
+	Session._on_pad_changed(0, false)
+	check(not Session.schemes[0].conflicts_with(Session.schemes[1]), "%s and %s" % [Session.schemes[0].title(), Session.schemes[1].title()])
+	Session.cycle_scheme(0, 1)
+	Session._lost_pad = [false, false]
+
+
+func test_a_gamepad_can_move_to_the_other_player() -> void:
+	_use(PAD, RIGHT)
+	while Session.schemes[0].type == PAD:
+		Session.cycle_scheme(0, 1)
+	check_equal(Session.claim_pad(0), 1, "player 1 put it down, so player 2 gets it")

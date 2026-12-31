@@ -1,6 +1,6 @@
 # TwinStrike: notes for the next developer
 
-A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. Someone alone can play with a CPU partner. There is one complete level, Iron Cantor, from title screen to results.
+A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. Someone alone can play with a CPU partner. There are three complete levels, from title screen to results: Iron Cantor, Merry Ruin and Janus.
 
 Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason for it, and it is meant to match the code exactly. [`docs/CHARTING.md`](docs/CHARTING.md) covers writing levels. [`README.md`](README.md) has the controls.
 
@@ -12,11 +12,11 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 |---|---|
 | Play | `godot --path .` |
 | Refresh imports after adding a file or a `class_name` | `godot --headless --path . --import` |
-| All tests, in parallel, about 15 seconds | `GODOT=/path/to/godot tools/run_tests.sh` |
+| All tests, in parallel, about a minute | `GODOT=/path/to/godot tools/run_tests.sh` |
 | Some of them | `tools/run_tests.sh link judge` |
-| Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys` |
+| Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=0` |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed` |
-| Render the music and sounds again | `python tools/render_audio.py` (needs numpy, and ffmpeg on PATH) |
+| Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
 
 The snapshot tool plays the level with bots, much faster than real time. Use it after any visual change: it is the quickest way to see the climax of the song.
 
@@ -32,10 +32,11 @@ songs/*.json -> Chart -> BattleSim (all the rules) -> signals -> Feedback (spark
 | Folder | What is in it |
 |---|---|
 | `src/core/` | The rules. No drawing and no sound |
-| `src/battle/` | Everything on screen during a fight. `battle.gd` connects it all |
+| `src/battle/` | Everything on screen during a fight. `battle.gd` connects it all, `boss.gd` is what all bosses share |
 | `src/ui/` | Title and lobby, calibration, results, menus |
 | `src/autoload/` | `Settings` (saved options), `Sfx` (sounds by name), `Session` (who plays on what, level list, scene changes) |
-| `tests/` | Test suites, robots that play the level, and the snapshot tool |
+| `tests/` | Test suites, robots that play the levels, and the snapshot tool |
+| `tools/` | The music and sound renderer: instruments, a timeline, and one Python file per song in `tools/songs/` |
 
 The parts of `BattleSim`:
 
@@ -63,7 +64,8 @@ The parts of `BattleSim`:
 | Damage, healing, Charge, how long things last | constants at the top of `link_system.gd` |
 | Timing windows | `judgement.gd` |
 | Ranks and score weights | constants at the top of `score_keeper.gd` |
-| Boss health, notes, swaps, hints | `songs/iron_cantor.json`, then **render the music again** if notes changed |
+| Boss health, notes, swaps, hints | the level's file in `songs/`, then **render its music again** if notes changed |
+| Adding a level or a boss | the list in `docs/CHARTING.md`, under "Adding a level" |
 | Buttons in a fight | `control_scheme.gd` |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
 | Colours | `palette.gd` |
@@ -71,7 +73,7 @@ The parts of `BattleSim`:
 | How strong the CPU partner is | `SKILLS` in `bot_player.gd` |
 | What calibration measures | `tap_test.gd` for the arithmetic, `calibrate.gd` for the screen |
 
-After a balance change, run `tools/run_tests.sh playthrough`. It prints how bots of different skill do. Change the numbers in `docs/DESIGN.md` too.
+After a balance change, run `tools/run_tests.sh playthrough playthrough2 playthrough3`. It prints how bots of different skill do. Change the numbers in `docs/DESIGN.md` too.
 
 ## Things that will surprise you
 

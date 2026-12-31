@@ -15,8 +15,11 @@ const SUITES := {
 	"fuzz": "res://tests/test_fuzz.gd",
 	"playthrough": "res://tests/test_playthrough.gd",
 	"playthrough2": "res://tests/test_playthrough_2.gd",
+	"playthrough3": "res://tests/test_playthrough_3.gd",
 	"scenes": "res://tests/test_scenes.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
+	"fullsong2": "res://tests/test_fullsong_2.gd",
+	"fullsong3": "res://tests/test_fullsong_3.gd",
 	"keys": "res://tests/test_keys.gd",
 	"pads": "res://tests/test_pads.gd",
 }

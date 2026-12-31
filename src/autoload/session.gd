@@ -14,6 +14,7 @@ const FADE := 0.22
 const SONGS := [
 	"res://songs/iron_cantor.json",
 	"res://songs/merry_ruin.json",
+	"res://songs/janus.json",
 ]
 
 var schemes: Array[ControlScheme] = [

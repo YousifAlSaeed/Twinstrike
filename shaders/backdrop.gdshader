@@ -77,6 +77,37 @@ vec3 fairground(vec2 p, vec3 mood) {
 	return light;
 }
 
+// A thunderstorm over towers that jump like the bars of an equaliser.
+vec3 storm(vec2 p, vec3 mood) {
+	float cloud = noise(vec2(p.x * 2.6 + beat * 0.05, p.y * 7.0)) * noise(vec2(p.x * 6.0 - beat * 0.07, p.y * 15.0 + 3.0));
+	vec3 light = (vec3(0.012, 0.015, 0.026) + mood * 0.05 * (0.3 + energy)) * cloud * smoothstep(HORIZON, 0.05, p.y) * 2.0;
+	// Lightning: once every eight beats, somewhere else each time.
+	float number = floor(beat / 8.0);
+	float glow = exp(-fract(beat / 8.0) * 14.0) * (0.25 + 0.75 * energy);
+	float path = (hash(vec2(number, 3.0)) - 0.5) * 1.5 + (noise(vec2(p.y * 13.0, number * 7.0)) - 0.5) * 0.17 + (noise(vec2(p.y * 47.0, number)) - 0.5) * 0.04;
+	float bolt = abs(p.x - path);
+	light += mix(mood, vec3(0.75, 0.85, 1.0), 0.6) * glow * (smoothstep(0.0045, 0.0015, bolt) * 0.9 + 0.0022 / (bolt + 0.02));
+	// Three rows of towers, from the back to the front.
+	for (int row = 0; row < 3; row++) {
+		float scale = 17.0 - float(row) * 4.0;
+		float x = p.x * scale + float(row) * 0.37;
+		float tower = floor(x);
+		float jump = hash(vec2(tower, floor(beat * 2.0) + float(row))) * (1.0 - fract(beat * 2.0) * 0.6);
+		float tall = 0.10 + 0.17 * hash(vec2(tower, float(row) * 5.0)) + (0.05 + 0.13 * energy) * jump - 0.035 * float(row);
+		float y = HORIZON - p.y;
+		float inside = step(abs(fract(x) - 0.5), 0.41) * step(y, tall);
+		float block = step(0.28, fract(y * 52.0));
+		float near = 0.4 + 0.3 * float(row);
+		vec3 wall = vec3(0.0030, 0.0036, 0.0070) * near + mood * block * near * (0.007 + (0.010 + 0.030 * energy * pulse) * smoothstep(tall - 0.10, tall, y));
+		light = mix(light, wall, inside);
+	}
+	// Rain, slanted.
+	float lane = (p.x + p.y * 0.18) * 70.0;
+	float drop = fract(p.y * 1.7 - beat * 0.9 + hash(vec2(floor(lane), 1.0)) * 9.0);
+	light += vec3(0.010, 0.012, 0.018) * smoothstep(0.16, 0.0, abs(fract(lane) - 0.5)) * smoothstep(0.90, 1.0, drop);
+	return light;
+}
+
 void fragment() {
 	vec2 p = vec2((UV.x - 0.5) * ASPECT, UV.y);
 	vec3 side = mix(left_color, right_color, smoothstep(-0.35, 0.35, p.x));
@@ -87,7 +118,13 @@ void fragment() {
 	vec3 color = mix(vec3(0.0012, 0.0014, 0.0036), vec3(0.0060, 0.0072, 0.0170), smoothstep(1.0, 0.1, UV.y));
 
 	if (UV.y < HORIZON) {
-		color += hall == 1 ? fairground(p, mood) : cathedral(p, mood);
+		if (hall == 0) {
+			color += cathedral(p, mood);
+		} else if (hall == 1) {
+			color += fairground(p, mood);
+		} else {
+			color += storm(p, mood);
+		}
 	} else {
 		// Floor grid in perspective. It moves one tile per beat.
 		float depth = 0.075 / (UV.y - HORIZON + 0.006);

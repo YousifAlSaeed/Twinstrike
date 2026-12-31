@@ -197,7 +197,7 @@ Best results with the CPU are kept apart from the ones two people earned.
 
 ## 2.10 Interdependent patterns
 
-`S` is the Striker and `W` is the Warden. Each column is one beat. All of these are in the first level, at the bars shown.
+`S` is the Striker and `W` is the Warden. Each column is one beat. All of these are in Iron Cantor, the first level, at the bars shown.
 
 **1. Crack and cash** (bars 7 and 8). The basic sentence of the game.
 
@@ -242,3 +242,21 @@ P2        GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE
 ```
 
 **8. Twin Strike** (bar 65). After one last Resonance Hold the whole band drops out, and four heartbeats count you in. Both players press together on the downbeat. If both land it on an exposed core, the machine dies.
+
+## 2.11 The levels
+
+All three use the same rules and the same notes. What changes is how the two parts fit together.
+
+| | Iron Cantor | Merry Ruin | Janus |
+|---|---|---|---|
+| Song | Overclocked Hymn | Waltz for Two | Two-Faced |
+| Tempo | 126 BPM, 4/4 | 150 BPM, 3/4 | 175 BPM, 4/4 |
+| The two parts | One tune shared by two voices | The Warden is the "oom", the Striker is the "pah-pah" | The Warden is the kick drum, the Striker is the snare |
+| Swaps | 11, close together near the end | 11, in the middle of open Windows near the end | 13, and 4 of them are emergencies |
+| Asks you to | Learn every note, and change hands calmly | Count in threes, and carry a Window through a swap | Stay together when nothing is announced |
+| Boss | An organ. Its chest opens with the Window | A carousel. It turns half around with every swap | A gate with two faces. The angry one always looks at the Warden |
+| Average bots win | about 13 of 16 | about 10 of 16 | about 5 of 16 |
+
+**The songs carry the idea too.** Merry Ruin moves up a semitone whenever the ride gets faster, so you hear how far you are. Janus has a second half that is the first half in a mirror: every note of the tune and the chords is turned upside down around the middle of D and A, which turns a dark D minor into a bright D major. Its last chord is D and A alone, because that is its own reflection.
+
+**In 3/4 time** a tactical swap can only be called on beat 1, and swaps land on the first beat of a bar as always.

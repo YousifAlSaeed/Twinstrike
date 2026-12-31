@@ -416,6 +416,29 @@ def ratchet(bright=1.0):
     return fade(click + 0.5 * sine(2100 * bright, n) * np.exp(-t / 0.008), 0.0003, 0.01)
 
 
+# --- drum and bass
+
+@lru_cache(None)
+def crack():
+    """A short, bright snare that cuts through a fast beat."""
+    n = seconds(0.2)
+    t = axis(n)
+    tone = sine(205 + 90 * np.exp(-t / 0.008), n) * np.exp(-t / 0.045)
+    hiss = bandpass(noise(n), 1800, 11000) * (np.exp(-t / 0.05) + 0.5 * np.exp(-t / 0.008))
+    return fade(drive(tone * 0.9 + hiss * 0.8, 2.0), 0.0004, 0.03)
+
+
+@lru_cache(None)
+def reese(midi, length_samples, wobble, bite):
+    """Three saws that drift against each other. The filter opens and closes `wobble` times."""
+    n = int(length_samples)
+    raw = sum(saw(hz(midi) * drift, n, phase) for drift, phase in ((0.991, 0.0), (1.0, 0.31), (1.0095, 0.62))) * 0.4
+    move = (0.5 - 0.5 * np.cos(2 * np.pi * wobble * np.arange(n) / n)) ** 1.5
+    dark, open_ = lowpass(raw, 170), lowpass(raw, bite)
+    growl = drive((dark * (1.0 - move) + open_ * move) * 1.6, 2.6)
+    return fade(growl * 0.7 + 0.8 * sine(hz(midi) if midi < 41 else hz(midi) / 2, n), 0.004, 0.03)
+
+
 # ---------------------------------------------------------------- files
 
 def save_wav(path, audio):

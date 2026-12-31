@@ -21,7 +21,7 @@ from score import MUSIC_DIR, ROOT
 from synth import *
 
 SFX_DIR = ROOT / "audio" / "sfx"
-SONGS = ("iron_cantor", "merry_ruin")
+SONGS = ("iron_cantor", "merry_ruin", "janus")
 SIREN_BPM = 126   # the alarm of an emergency swap pulses at the speed of Iron Cantor
 SPB = SR * 60 // SIREN_BPM
 

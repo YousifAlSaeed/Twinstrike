@@ -2,7 +2,7 @@
 
 A level is one JSON file in [`songs/`](../songs) plus three audio files. The file says what the Striker plays and what the Warden plays. It never says who is playing: the swaps decide that, and the game works out the rest.
 
-[`songs/iron_cantor.json`](../songs/iron_cantor.json) is a complete example.
+There are three complete examples: [`iron_cantor.json`](../songs/iron_cantor.json), [`merry_ruin.json`](../songs/merry_ruin.json) in 3/4 time, and [`janus.json`](../songs/janus.json), the fast one.
 
 **Bars and beats count from 1**, like in any music program. Bar 1 beat 1 is the very first sample of the audio. The tempo has to be constant.
 
@@ -13,6 +13,9 @@ A level is one JSON file in [`songs/`](../songs) plus three audio files. The fil
 	"id": "iron_cantor",
 	"title": "Overclocked Hymn",
 	"boss": "IRON CANTOR",
+	"hall": "cathedral",
+	"difficulty": 2,
+	"about": "A CHURCH ORGAN THAT WOKE UP ANGRY. A GOOD PLACE TO START",
 	"bpm": 126,
 	"beats_per_bar": 4,
 	"bars": 67,
@@ -25,6 +28,7 @@ A level is one JSON file in [`songs/`](../songs) plus three audio files. The fil
 }
 ```
 
+- **hall**: the room behind the fight: `cathedral`, `fairground` or `storm`. **difficulty** (1 to 5) and **about** are shown in the lobby.
 - **stems**: all three must be the same length. When a role misses, its stem goes quiet until its next hit, so put the melody of each part in its own file.
 - **swaps**: `kind` is `scheduled`, `emergency` or `mastery`. `warn` is how many beats of warning the players get. Notes behind an `emergency` swap stay hidden until the warning starts.
 - **hints**: short coaching lines under the lanes. `for` is `S`, `W` or `both`, and `beats` is how long it stays. Capital letters only: that is all the lettering has.
@@ -34,7 +38,7 @@ A level is one JSON file in [`songs/`](../songs) plus three audio files. The fil
 
 Each role gets one string per bar. Split it with spaces, and the number of cells sets the grid:
 
-| Cells | Each cell is |
+| Cells in 4/4 | Each cell is |
 |---|---|
 | 4 | a quarter note |
 | 8 | an eighth |
@@ -55,13 +59,15 @@ A cell is `.` for a rest, or a note: the **lane** (1 to 4), then a **letter**, t
 
 `R` and `T` need a partner on the same beat of the other track. The lanes can differ.
 
+In 3/4 time, 3 cells are quarter notes, 6 are eighths and 12 are sixteenths.
+
 If something can't be read, the game prints the bar and the note that caused it, and carries on without it.
 
 ## Rules a chart has to follow
 
 `tools/run_tests.sh chart` checks these for every file in `songs/`:
 
-- One full beat with no notes after every swap.
+- No notes for one full beat after every swap, and for at least 0.45 seconds. At 175 BPM that means a beat and a half.
 - No hold across a swap.
 - An emergency swap is at least 4 beats away from any other swap.
 - A swap's warning starts after the previous swap has landed.
@@ -82,12 +88,24 @@ If something can't be read, the game prints the bar and the note that caused it,
 
 ## Checking the difficulty
 
-`tools/run_tests.sh playthrough` lets bots of different skill play Iron Cantor and prints how often they win. The targets are written as checks in [`tests/test_playthrough.gd`](../tests/test_playthrough.gd): a good pair always wins, an average pair usually does, beginners lose with no-fail off, and nobody wins if one role does nothing. The dials are `boss_hp` in the chart and the constants at the top of [`link_system.gd`](../src/core/link_system.gd). The file has the level's path at the top, so point it at the new song to test that one.
+`tools/run_tests.sh playthrough` lets bots of different skill play Iron Cantor and prints how often they win. `playthrough2` and `playthrough3` do the same for the other levels. The targets are written as checks in [`tests/test_playthrough.gd`](../tests/test_playthrough.gd): a good pair always wins, beginners lose with no-fail off, and nobody wins if one role does nothing. How often an average pair should win is set for each level. The main dial is `boss_hp` in the chart. The constants at the top of [`link_system.gd`](../src/core/link_system.gd) change every level at once.
 
-## Adding a second level
+**Count the Charge.** The Striker needs about 100 points to fill it: 3 for a hit, 5 for a Finisher, 10 for a Redirect. A Heavy that comes a few hits too early is a wasted Breaker, even for perfect players.
 
-1. Make the three stems, put them in `audio/music/`, and write the chart.
-2. Set `song_path` in [`session.gd`](../src/autoload/session.gd). There is no song select yet.
-3. The boss picture is [`iron_cantor.gd`](../src/battle/iron_cantor.gd), used in `scenes/battle.tscn`. It only draws: all of the attacks come from the chart. With one boss there is no shared base class yet, so `battle.gd`, `hud.gd` and `feedback.gd` name `IronCantor` directly. Pull out a `Boss` class with `setup()`, `core_position()`, `head_position()`, `muzzle_position()` and the `ACCENT` colour when you add the second one.
+## Adding a level
 
-The Iron Cantor music is written in code in [`tools/render_audio.py`](../tools/render_audio.py), which also turns the chart into the two role stems. **If you change a note in the Iron Cantor chart, run `python tools/render_audio.py music`** or the music will no longer match what the players press. That script is only for this song. For a new one, any music program that can export three stems will do.
+1. Write the chart in `songs/`, and add its path to `SONGS` in [`session.gd`](../src/autoload/session.gd). It shows up in the lobby.
+2. Make the three stems and put them in `audio/music/`. Any music program will do, as long as the tempo is constant.
+3. Draw a boss: a script that extends [`Boss`](../src/battle/boss.gd), added to `SCRIPTS` in that file under the chart's id. It sets its colour and its cracks, and draws itself. Everything a boss does in a fight comes from the chart. Until you have one, the level borrows Iron Cantor.
+4. If it needs a room of its own, add the name to `HALLS` in [`chart.gd`](../src/core/chart.gd) and a branch to [`backdrop.gdshader`](../shaders/backdrop.gdshader).
+5. Give it a balance test and a scene test: copy `tests/test_playthrough_3.gd` and `tests/test_fullsong_3.gd`, and add them to `tests/test_runner.gd` and `tools/run_tests.sh`.
+
+### Music written in code
+
+The three songs here are Python programs in [`tools/songs/`](../tools/songs). They use the instruments in [`synth.py`](../tools/synth.py) and the timeline in [`score.py`](../tools/score.py), and [`stems.py`](../tools/stems.py) turns the chart into the two players' parts. **If you change a note in one of these charts, render that song again**, or the music will no longer match what the players press:
+
+```
+python tools/render_audio.py janus
+```
+
+The tempo has to divide 2,646,000 (44,100 samples × 60 seconds), so that every beat starts exactly on a sample. 126, 140, 144, 150, 168, 175 and 180 all work.

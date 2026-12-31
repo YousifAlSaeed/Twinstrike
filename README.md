@@ -6,10 +6,17 @@
 
 You and a friend are linked together against a living machine, and its pulse is the song. The **Warden** parries its attacks on the beat. A clean parry cracks its armour, and for a few beats everything the **Striker** does counts double, triple, or more. Then the machine flips the Link, and you trade jobs in the middle of the fight.
 
-There are two full levels so far, each a little over two minutes long:
+There are three full levels, each a little over two minutes long:
 
-- **Iron Cantor**, a pipe organ that woke up. The place to start.
-- **Merry Ruin**, a carousel nobody could switch off. A waltz that gets faster and higher with every turn.
+| | |
+|---|---|
+| **Iron Cantor** ◆◆ | A pipe organ that woke up. The place to start |
+| **Merry Ruin** ◆◆◆ | A carousel nobody could switch off. A waltz that climbs higher with every turn |
+| **Janus** ◆◆◆◆◆ | A gate with two faces. Drum and bass, and it lies about when you swap |
+
+![Merry Ruin: a role swap is two beats away](docs/images/merry_ruin.jpg)
+
+![Janus: an emergency swap, one beat before it lands](docs/images/janus.jpg)
 
 ## Play it
 

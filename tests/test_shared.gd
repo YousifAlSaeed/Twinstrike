@@ -173,6 +173,20 @@ func test_bytes_survive_the_trip_and_rubbish_does_not() -> void:
 	check(true, "random bytes never break anything")
 
 
+## Names sort by where they are in memory unless they are text, and that is different on every computer.
+func test_the_rules_are_read_in_the_same_order_everywhere() -> void:
+	for script in SameGame.RULES:
+		var names := SameGame.names_in(script.get_script_constant_map())
+		var there := script.get_script_constant_map().keys().map(func(name: StringName) -> String: return String(name))
+		there.sort()
+		check(not names.is_empty() or there.is_empty(), "%s has names" % script.get_global_name())
+		check_equal(names, there, "%s from A to Z" % script.get_global_name())
+	var mixed := {}
+	for letter in "qhzbtwacmx":
+		mixed[StringName("made_up_name_" + letter)] = 1
+	check_equal("".join(SameGame.names_in(mixed).map(func(name: String) -> String: return name.right(1))), "abchmqtwxz", "names that nobody used before too")
+
+
 func test_the_partners_clock() -> void:
 	var clock := NetClock.new()
 	rng.seed = 9

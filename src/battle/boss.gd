@@ -7,6 +7,7 @@ extends Node2D
 ## Only artwork. Health, attacks and weak points all live in LinkSystem and the chart.
 
 const SCRIPTS := {                            ## by the "id" of the chart
+	"metronome": "res://src/battle/metronome.gd",
 	"iron_cantor": "res://src/battle/iron_cantor.gd",
 	"merry_ruin": "res://src/battle/merry_ruin.gd",
 	"janus": "res://src/battle/janus.gd",

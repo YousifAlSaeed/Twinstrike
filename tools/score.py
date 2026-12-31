@@ -1,4 +1,5 @@
 """What every arrangement needs: the notes of its chart, where the bars are, its chords, and the final mix."""
+import hashlib
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -116,7 +117,16 @@ class Score:
             jobs = [pool.submit(save_ogg, MUSIC_DIR / f"{self.id}_{n}.ogg", x * gain) for n, x in zip(names, polished)]
             for job in jobs:
                 job.result()
+        self._sign()
         print(f"{self.id}: {self.total / SR:.1f} s, {len(self.notes)} charted notes")
+
+    def _sign(self):
+        """Remembers which notes this music was made from. The chart tests compare it, so nobody forgets to render again."""
+        d, path = self.data, MUSIC_DIR / "rendered_from.json"
+        text = f"{round(d['bpm'] * 1000)}|{self.beats_per_bar}|{self.bars}\n" + "".join(f"{row['bar']}|{row.get('S', '')}|{row.get('W', '')}\n" for row in d["track"])
+        signs = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        signs[self.id] = hashlib.md5(text.encode()).hexdigest()
+        path.write_text(json.dumps(signs, indent="\t", sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def polish(bus, rumble, sparkle, corner=3200.0):

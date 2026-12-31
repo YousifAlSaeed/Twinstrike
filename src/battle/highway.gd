@@ -476,7 +476,7 @@ func _draw_banner() -> void:
 	if _wrong > 0.0:
 		_draw_plate_text("USE THESE BUTTONS", HINT_Y, Palette.WINDOW, minf(1.0, _wrong * 2.0))
 		return
-	if not Settings.show_hints:
+	if not Settings.show_hints and not _sim.chart.is_lesson:
 		return
 	for hint in _sim.chart.hints:
 		if _beat >= hint.beat and _beat < hint.until and _role in hint.roles:

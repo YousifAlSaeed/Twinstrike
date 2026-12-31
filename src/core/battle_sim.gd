@@ -42,7 +42,9 @@ func setup(with_chart: Chart, no_fail: bool = false) -> void:
 	judge.setup(chart, spawner, roles, link)
 	# Score listens first: a Finisher closes its own Window, and its points should still get the multiplier.
 	score.setup(chart, judge, roles, link)
-	link.no_fail = no_fail
+	link.no_fail = no_fail or chart.is_lesson
+	if chart.is_lesson:
+		link.last_hit_share = 1.0  # a lesson ends well for everybody who joins in
 	link.setup(chart, judge, spawner, roles)
 
 

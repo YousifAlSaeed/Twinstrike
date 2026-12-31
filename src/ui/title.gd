@@ -192,7 +192,10 @@ func _on_chosen(id: StringName) -> void:
 		&"solo":
 			Session.start_solo(_device)
 			_open(Page.LOBBY)
-		&"start": Session.go_to(Session.BATTLE)
+		&"start":
+			Settings.last_song = Session.song_path
+			Settings.commit()
+			Session.go_to(Session.BATTLE)
 		&"guide": _open(Page.GUIDE)
 		&"calibrate": Session.go_to(Session.CALIBRATE)
 		&"options": _open(Page.OPTIONS)
@@ -294,7 +297,7 @@ func _draw_level(area: Rect2) -> void:
 	var best := Records.best(level.id, Session.is_solo())
 	var with := " WITH THE CPU" if Session.is_solo() else ""
 	if best.is_empty():
-		VectorFont.draw(self, "NOT BEATEN YET" + with, Vector2(middle, top + 220), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
+		VectorFont.draw(self, "LEARN BOTH ROLES HERE. YOU CAN'T LOSE" if _levels[_level].is_lesson else "NOT BEATEN YET" + with, Vector2(middle, top + 220), 17.0, Palette.DIM, HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	else:
 		var line := "BEST%s: %s   LINK SCORE %d%%" % [with, best.rank, roundi(best.link_score * 100.0)]
 		VectorFont.draw(self, line, Vector2(middle, top + 220), 19.0, Palette.hot(RANK_COLORS.get(best.rank, Palette.TEXT), 1.2), HORIZONTAL_ALIGNMENT_CENTER, 0.13)

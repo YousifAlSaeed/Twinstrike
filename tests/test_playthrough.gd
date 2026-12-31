@@ -5,6 +5,7 @@ extends TestSuite
 
 var level: String = "res://songs/iron_cantor.json"
 var average_wins := [10, 16]          ## an average pair wins this many of 16, at least and at most
+var good_breakers: float = 2.0        ## a good pair fires this many Breakers
 var first_timer_wins: int = 3         ## first timers win no more than this many of 8
 
 
@@ -63,7 +64,7 @@ func test_good_pair_wins() -> void:
 	var r := _survey("good pair", 0.028, 0.02, 6)
 	check_equal(r.wins, 6, "good players always win")
 	check(r.rank > 0.80, "with a good rank")
-	check(r.breakers >= 2.0, "and get to use Breakers")
+	check(r.breakers >= good_breakers, "and get to use Breakers")
 
 
 func test_average_pair_usually_wins() -> void:

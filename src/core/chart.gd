@@ -24,6 +24,7 @@ const WARDEN_KINDS := {
 	"R": ChartNote.Kind.RESONANCE,
 	"T": ChartNote.Kind.TWIN_FINISHER,
 }
+const LONG_KINDS := [ChartNote.Kind.DRILL, ChartNote.Kind.BRACE, ChartNote.Kind.RESONANCE, ChartNote.Kind.PARRY]   ## written with a length
 const THROW_DELAY := 0.5  ## beats between catching a Redirect and throwing it back
 const PRACTICE_LEAD_IN := 8.0
 const HALLS := ["cathedral", "fairground", "storm"]   ## in the order backdrop.gdshader counts them
@@ -37,6 +38,7 @@ var beats_per_bar: int = 4
 var total_beats: float = 0.0
 var start_beat: float = 0.0               ## where the song comes in: later than 0 only for practice
 var boss_hp: float = 1000.0
+var is_lesson: bool = false              ## teaches the game: it can't be lost, and its hints are always shown
 var hall: int = 0                         ## which room the fight is in: a number from HALLS
 var stems: Dictionary = {}                ## "backing", "striker", "warden" -> audio path
 var notes: Array[ChartNote] = []          ## both roles, sorted by beat
@@ -71,7 +73,7 @@ static func peek(path: String) -> Dictionary:
 	return {
 		"path": path, "id": data.get("id", ""), "title": str(data.get("title", "")).to_upper(), "boss": data.get("boss", ""),
 		"bpm": float(data.get("bpm", 120)), "seconds": beats * 60.0 / float(data.get("bpm", 120)),
-		"difficulty": int(data.get("difficulty", 1)), "about": data.get("about", ""),
+		"difficulty": int(data.get("difficulty", 1)), "is_lesson": bool(data.get("lesson", false)), "about": data.get("about", ""),
 		"music": data.get("stems", {}).get("backing", ""),
 		"hall": maxi(0, HALLS.find(data.get("hall", HALLS[0]))), "beats_per_bar": int(data.get("beats_per_bar", 4)),
 		"phases": data.get("phases", []).map(func(phase: Dictionary) -> String: return phase.get("name", "")),
@@ -113,22 +115,24 @@ func _read(data: Dictionary) -> void:
 	id = data.get("id", "")
 	title = data.get("title", "Untitled")
 	boss_name = data.get("boss", "BOSS")
-	bpm = data.get("bpm", 120.0)
-	beats_per_bar = int(data.get("beats_per_bar", 4))
-	total_beats = float(data.get("bars", 1)) * beats_per_bar
-	boss_hp = data.get("boss_hp", 1000.0)
+	bpm = _number(data, "bpm", 120.0)
+	beats_per_bar = int(_number(data, "beats_per_bar", 4.0))
+	var bars := _number(data, "bars", 1.0)
+	total_beats = bars * beats_per_bar
+	boss_hp = _number(data, "boss_hp", 1000.0)
+	is_lesson = data.get("lesson", false)
 	hall = maxi(0, HALLS.find(data.get("hall", HALLS[0])))
 	stems = data.get("stems", {})
 
-	for entry: Dictionary in data.get("phases", []):
+	for entry: Dictionary in _entries(data, "phases", ["bar", "name"]):
 		phases.append({ "beat": beat_of(entry.bar), "name": entry.name })
-	for entry: Dictionary in data.get("swaps", []):
+	for entry: Dictionary in _entries(data, "swaps", ["bar"]):
 		var kind_name: String = entry.get("kind", "scheduled")
 		if not RoleSwap.KIND_NAMES.has(kind_name):
 			errors.append("bar %d: unknown swap kind '%s'" % [entry.bar, kind_name])
 			continue
 		swaps.append(RoleSwap.create(beat_of(entry.bar, entry.get("beat", 1.0)), RoleSwap.KIND_NAMES[kind_name], entry.get("warn", 4.0)))
-	for entry: Dictionary in data.get("hints", []):
+	for entry: Dictionary in _entries(data, "hints", ["bar", "text"]):
 		var from := beat_of(entry.bar, entry.get("beat", 1.0))
 		var roles: Array[int] = []
 		match entry.get("for", "both"):
@@ -137,7 +141,12 @@ func _read(data: Dictionary) -> void:
 			_: roles = [Role.STRIKER, Role.WARDEN]
 		hints.append({ "beat": from, "until": from + float(entry.get("beats", 4.0)), "roles": roles, "text": entry.text })
 
-	for row: Dictionary in data.get("track", []):
+	var seen: Dictionary[int, bool] = {}
+	for row: Dictionary in _entries(data, "track", ["bar"]):
+		if row.bar < 1 or row.bar > bars or seen.has(int(row.bar)):
+			errors.append("bar %d: %s" % [row.bar, "it is in the track twice" if seen.has(int(row.bar)) else "the song only has bars 1 to %d" % bars])
+			continue
+		seen[int(row.bar)] = true
 		_read_bar(int(row.bar), row.get("S", ""), Role.STRIKER)
 		_read_bar(int(row.bar), row.get("W", ""), Role.WARDEN)
 
@@ -150,10 +159,31 @@ func _read(data: Dictionary) -> void:
 	_link_partners()
 
 
+## A number above zero from the file. Anything else is reported, and the fallback is used instead.
+func _number(data: Dictionary, key: String, fallback: float) -> float:
+	var value: Variant = data.get(key, fallback)
+	if (value is float or value is int) and value > 0:
+		return value
+	errors.append("'%s' has to be a number above 0, not '%s'" % [key, value])
+	return fallback
+
+
+## The entries of a list that have everything they need. The others are reported and left out.
+func _entries(data: Dictionary, list: String, needs: Array[String]) -> Array:
+	return data.get(list, []).filter(func(entry: Variant) -> bool:
+		if entry is Dictionary and entry.has_all(needs) and (entry.bar is float or entry.bar is int):
+			return true
+		errors.append("%s: %s needs %s" % [list, entry, " and ".join(needs)])
+		return false)
+
+
 ## One bar of one role is a string of cells separated by spaces. The number of cells sets the
 ## grid: 4 cells are quarter notes, 8 are eighths, 16 are sixteenths, 12 are triplets.
 func _read_bar(bar: int, text: String, role: int) -> void:
 	var cells := text.split(" ", false)
+	if not cells.is_empty() and cells.size() % beats_per_bar != 0 and beats_per_bar % cells.size() != 0:
+		errors.append("bar %d, %s: %d cells don't fit into %d beats" % [bar, Role.title(role), cells.size(), beats_per_bar])
+		return
 	for i in cells.size():
 		if cells[i] == ".":
 			continue
@@ -175,15 +205,21 @@ func _read_token(token: String, beat: float, role: int, bar: int) -> void:
 	if kinds[letter] == ChartNote.Kind.CATCH and (not rest.begins_with(">") or throw_lane < 0 or throw_lane > 3):
 		errors.append("bar %d: a Redirect needs a lane to throw to, like '2r>3', not '%s'" % [bar, token])
 		return
-	var note := _add(kinds[letter], role, lane, beat)
-	if rest.begins_with(":"):
-		note.length = rest.substr(1).to_float()
-	if note.kind == ChartNote.Kind.CATCH:
+	var kind: ChartNote.Kind = kinds[letter]
+	var length := rest.substr(1).to_float() if rest.begins_with(":") else 0.0
+	if kind in LONG_KINDS:
+		if length <= 0.0:
+			errors.append("bar %d, %s: '%s' needs a length in beats, like '%s:4'" % [bar, Role.title(role), token, token.substr(0, 2)])
+			return
+	elif kind != ChartNote.Kind.CATCH and not rest.is_empty():
+		errors.append("bar %d, %s: '%s' has something after the note that doesn't belong there" % [bar, Role.title(role), token])
+		return
+	var note := _add(kind, role, lane, beat)
+	note.length = length
+	if kind == ChartNote.Kind.CATCH:
 		var throw := _add(ChartNote.Kind.THROW, role, throw_lane, beat + THROW_DELAY)
 		note.linked = throw
 		throw.linked = note
-	elif (note.is_hold() or note.kind == ChartNote.Kind.PARRY) and note.length <= 0.0:
-		errors.append("bar %d, %s: '%s' needs a length in beats, like '%s:4'" % [bar, Role.title(role), token, token])
 
 
 func _add(kind: ChartNote.Kind, role: int, lane: int, beat: float) -> ChartNote:

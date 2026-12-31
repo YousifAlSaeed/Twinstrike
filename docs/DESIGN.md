@@ -181,6 +181,7 @@ S needs 95, A 86, B 75, C 60, and anything lower is a D. Accuracy alone is only 
 - **Link severed** (hard fail): the shared Integrity bar reaches 0. The song winds down like a dying motor, the screen says what cost you the most, and one button restarts. There are no separate lives, so nobody ever sits out.
 - **It's still running** (soft fail): the song ends and the boss is alive. You see your results, but the rank is capped at D. This is what happens if you defend perfectly and never cash in your Windows.
 - **No-fail** is a switch in the options for learning a level or playing with someone new.
+- **The lesson**, Metronome, can't be lost either, and its last hit always finishes the machine if at least one of you lands it. A first try should end with the ending.
 - **Practice** starts at a later part of the song. Pick the part in the lobby, or take the offer on the losing screen to go back to the part that beat you. The music comes in 8 beats early so hands can find their place. The boss has already taken its share of the damage, and a little more, because your Charge starts out empty. Practice gives no rank and no record: both are for the whole song.
 
 The boss cannot die before the finale. Once its health drops under the last 12% its core is exposed, and the final Twin Strike is the only thing that can kill it. Each half of that hit takes 6%, any button lands it, and its timing is 50% wider, because it should be a celebration and not a trap. Damage you deal after the boss is already on its last point is counted as **overkill**. Everybody gets the ending.
@@ -233,7 +234,7 @@ If the Warden misses `c2`, the Striker's lane 2 jams for four beats, and two of 
 
 **5. Hot potato** (bars 33 to 35). An emergency swap in the middle of an open Window. The player who opened it has to finish it. The table in 2.5 shows it beat by beat.
 
-**6. Heartbeat** (bars 37 to 40). The drums drop out. Two long Resonance Holds with a single hit between them, and two people trying not to let go. This is the quietest and the most tense part of the song, and it hands you a doubled score for the start of the hardest phase.
+**6. Heartbeat** (bars 37 to 40). The drums drop out. Two long Resonance Holds with a single hit between them, and two people trying not to let go. This is the stillest and the most tense part of the song, and it hands you a doubled score for the start of the hardest phase.
 
 **7. Cascade** (bars 41 to 57). The mastery check: swaps every four bars, then every two, then every bar. The notes themselves stay simple. The difficulty is entirely in changing hands.
 
@@ -247,7 +248,9 @@ P2        GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE  GUARD   STRIKE
 
 ## 2.11 The levels
 
-All three use the same rules and the same notes. What changes is how the two parts fit together.
+The lesson comes first: **Metronome**, "Count Me In", 105 BPM. It shows one thing at a time and always says what it is: single notes, a Parry and its Window, two Parries in a row, long notes, a Heavy with full Charge. Then it swaps the roles once and starts over, so both players get to do everything with their own hands. The boss is part of the teaching. Its arm reaches one side or the other exactly on the beat, and the lamps on its case count the bar.
+
+The three fights use the same rules and the same notes. What changes is how the two parts fit together.
 
 | | Iron Cantor | Merry Ruin | Janus |
 |---|---|---|---|
@@ -257,7 +260,7 @@ All three use the same rules and the same notes. What changes is how the two par
 | Swaps | 11, close together near the end | 11, in the middle of open Windows near the end | 13, and 4 of them are emergencies |
 | Asks you to | Learn every note, and change hands calmly | Count in threes, and carry a Window through a swap | Stay together when nothing is announced |
 | Boss | An organ. Its chest opens with the Window | A carousel. It turns half around with every swap | A gate with two faces. The angry one always looks at the Warden |
-| Average bots win | about 13 of 16 | about 10 of 16 | about 5 of 16 |
+| Average bots win | about 13 of 16 | about 11 of 16 | about 8 of 16 |
 
 **The songs carry the idea too.** Merry Ruin moves up a semitone whenever the ride gets faster, so you hear how far you are. Janus has a second half that is the first half in a mirror: every note of the tune and the chords is turned upside down around the middle of D and A, which turns a dark D minor into a bright D major. Its last chord is D and A alone, because that is its own reflection.
 

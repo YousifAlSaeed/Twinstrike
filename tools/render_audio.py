@@ -21,7 +21,7 @@ from score import MUSIC_DIR, ROOT
 from synth import *
 
 SFX_DIR = ROOT / "audio" / "sfx"
-SONGS = ("iron_cantor", "merry_ruin", "janus")
+SONGS = ("metronome", "iron_cantor", "merry_ruin", "janus")
 SIREN_BPM = 126   # the alarm of an emergency swap pulses at the speed of Iron Cantor
 SPB = SR * 60 // SIREN_BPM
 
@@ -156,13 +156,10 @@ def sfx_count():
 def sfx_swap():
     n = seconds(0.7)
     t = axis(n)
-    whoosh = bandpass(noise(n), 400, 6000) * np.exp(-((t - 0.1) / 0.08) ** 2)
-    clamp = np.zeros(n)
-    s = seconds(0.12)
-    hit = drive(sine(60 + 120 * np.exp(-axis(n - s) / 0.02), n - s) * np.exp(-axis(n - s) / 0.12), 2.2)
-    clamp[s:] = hit
-    note = anvil(0.9)
-    clamp[s : s + len(note)] += note[: n - s] * 0.7
+    whoosh = bandpass(noise(n), 400, 6000) * np.exp(-((t - 0.03) / 0.08) ** 2)
+    clamp = drive(sine(60 + 120 * np.exp(-t / 0.02), n) * np.exp(-t / 0.12), 2.2)   # lands on the beat, not after it
+    note = anvil(0.9)[:n]
+    clamp[: len(note)] += note * 0.7
     return whoosh * 1.2 + clamp
 
 

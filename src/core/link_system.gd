@@ -85,6 +85,7 @@ const RESONANCE_SCORE := 2.0
 const SYNC_LIMIT := 0.05          ## seconds between two presses that count as in sync
 
 var no_fail: bool = false
+var last_hit_share: float = TWIN_FINISHER_SHARE
 
 var beat: float = 0.0
 var boss_hp: float = 1.0
@@ -325,7 +326,7 @@ func _fire_breaker(note: ChartNote) -> void:
 
 
 func _land_twin_finisher(note: ChartNote) -> void:
-	boss_hp = maxf(boss_hp - boss_hp_max * TWIN_FINISHER_SHARE, 0.0)
+	boss_hp = maxf(boss_hp - boss_hp_max * last_hit_share, 0.0)
 	boss_hit.emit(boss_hp_max * TWIN_FINISHER_SHARE, note)
 	if boss_hp <= 0.0 and not is_boss_dead:
 		is_boss_dead = true

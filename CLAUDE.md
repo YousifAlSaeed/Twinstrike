@@ -1,6 +1,6 @@
 # TwinStrike: notes for the next developer
 
-A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. Someone alone can play with a CPU partner. There are three complete levels, from title screen to results: Iron Cantor, Merry Ruin and Janus.
+A local two-player co-op rhythm game in Godot 4.8, GDScript only. One player is the Striker, one is the Warden, and the song keeps swapping them. Someone alone can play with a CPU partner. There is a lesson, Metronome, and three complete levels: Iron Cantor, Merry Ruin and Janus.
 
 Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason for it, and it is meant to match the code exactly. [`docs/CHARTING.md`](docs/CHARTING.md) covers writing levels. [`README.md`](README.md) has the controls.
 
@@ -14,7 +14,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Refresh imports after adding a file or a `class_name` | `godot --headless --path . --import` |
 | All tests, in parallel, about a minute | `GODOT=/path/to/godot tools/run_tests.sh` |
 | Some of them | `tools/run_tests.sh link judge` |
-| Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=0` |
+| Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
@@ -80,6 +80,7 @@ After a balance change, run `tools/run_tests.sh playthrough playthrough2 playthr
 
 - **2D HDR is on**, so colours in shaders are linear: 0.01 is already a visible grey. `Palette.hot()` makes a colour glow. Don't multiply colours yourself: orange turns yellow, and yellow means something else here.
 - **The lettering is drawn in code** (`VectorFont`): capitals, digits and some symbols. Any other character is skipped, which is why key labels fall back to Latin letters on other keyboard layouts.
+- **The first entry of `Session.SONGS` is the lesson.** It has its own balance test, because nobody should be able to lose it. The lobby opens on the level that was started last.
 - **Commit the `.uid` files.** Godot uses them to find scripts.
 - **Some fight buttons also mean "accept"**: A on a gamepad, Space and Enter. That is why START in the lobby has to be held (`MenuList.hold_row`), and why menus after a fight ignore input for a moment.
 - **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, and both tools point `Records.path` somewhere else.

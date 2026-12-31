@@ -2,7 +2,7 @@
 
 A level is one JSON file in [`songs/`](../songs) plus three audio files. The file says what the Striker plays and what the Warden plays. It never says who is playing: the swaps decide that, and the game works out the rest.
 
-There are three complete examples: [`iron_cantor.json`](../songs/iron_cantor.json), [`merry_ruin.json`](../songs/merry_ruin.json) in 3/4 time, and [`janus.json`](../songs/janus.json), the fast one.
+There are four complete examples: [`metronome.json`](../songs/metronome.json), the lesson and the easiest to read, [`iron_cantor.json`](../songs/iron_cantor.json), [`merry_ruin.json`](../songs/merry_ruin.json) in 3/4 time, and [`janus.json`](../songs/janus.json), the fast one.
 
 **Bars and beats count from 1**, like in any music program. Bar 1 beat 1 is the very first sample of the audio. The tempo has to be constant.
 
@@ -29,9 +29,10 @@ There are three complete examples: [`iron_cantor.json`](../songs/iron_cantor.jso
 ```
 
 - **hall**: the room behind the fight: `cathedral`, `fairground` or `storm`. **difficulty** (1 to 5) and **about** are shown in the lobby.
+- **lesson**: `true` if the level teaches the game. It can't be lost, and its hints are shown even when hints are turned off.
 - **stems**: all three must be the same length. When a role misses, its stem goes quiet until its next hit, so put the melody of each part in its own file.
 - **swaps**: `kind` is `scheduled`, `emergency` or `mastery`. `warn` is how many beats of warning the players get. Notes behind an `emergency` swap stay hidden until the warning starts.
-- **hints**: short coaching lines under the lanes. `for` is `S`, `W` or `both`, and `beats` is how long it stays. Capital letters only: that is all the lettering has.
+- **hints**: short coaching lines under the lanes. `for` is `S`, `W` or `both`, and `beats` is how long it stays. Give people a second for every 16 characters. Capital letters only: that is all the lettering has.
 - **track**: one row per bar. Leave out bars with no notes.
 
 ## Writing a bar
@@ -61,7 +62,7 @@ A cell is `.` for a rest, or a note: the **lane** (1 to 4), then a **letter**, t
 
 In 3/4 time, 3 cells are quarter notes, 6 are eighths and 12 are sixteenths.
 
-If something can't be read, the game prints the bar and the note that caused it, and carries on without it.
+If something can't be read, the game prints the bar and what is wrong with it, and carries on without it.
 
 ## Rules a chart has to follow
 
@@ -74,6 +75,8 @@ If something can't be read, the game prints the bar and the note that caused it,
 - At least 0.45 beats between two notes in the same lane, and 0.2 beats between any two moments on one track.
 - Striker chords must be playable with one thumb on a pad: never lanes 1+4 or 2+3.
 - After a Drill ends, half a beat before the Striker's next note, because the same thumb has to get there.
+- Two Striker notes less than 0.19 seconds apart must be on buttons next to each other: never 1 and 4, or 2 and 3. One thumb can roll from A to B, but it can't jump from A to Y that fast.
+- Every Cover has something to protect: a note in that lane of the other track within the next 4 beats, before a swap.
 - Every Finisher sits inside a Window that some Parry can open.
 - Neither role has much less to do than the other, more than half of all notes are played together, and each player spends at least a third of their notes in each role.
 
@@ -82,7 +85,7 @@ If something can't be read, the game prints the bar and the note that caused it,
 - **Write the Warden's Parry first.** Then decide what the Striker does with the time it buys.
 - **A Window needs an ending.** Parry, a few Strikes, one clear gap, Finisher. The gap is what makes the Finisher feel big.
 - **Give full Charge a Heavy.** It takes about 30 Striker hits to fill. Put a Heavy just before a run of Blocks, so a Breaker turns them into Parries.
-- **Introduce one idea at a time.** Iron Cantor teaches a new note about every four bars, in a safe place, before it mixes them.
+- **Introduce one idea at a time.** Metronome and Iron Cantor bring in a new note about every four bars, in a safe place, before they mix them.
 - **After a swap, start simple.** The player's hands are moving. Two or three plain notes, then the pattern.
 - **Hide nothing important in the last beats before a swap.** Both players are reading the gate.
 
@@ -95,14 +98,14 @@ If something can't be read, the game prints the bar and the note that caused it,
 ## Adding a level
 
 1. Write the chart in `songs/`, and add its path to `SONGS` in [`session.gd`](../src/autoload/session.gd). It shows up in the lobby.
-2. Make the three stems and put them in `audio/music/`. Any music program will do, as long as the tempo is constant.
+2. Make the three stems and put them in `audio/music/`. Any music program will do, as long as the tempo is constant. The chart tests compare the notes with `audio/music/rendered_from.json`, which only the renderer in `tools/` writes, so leave your level out of that check in `tests/test_chart.gd` if its music comes from somewhere else.
 3. Draw a boss: a script that extends [`Boss`](../src/battle/boss.gd), added to `SCRIPTS` in that file under the chart's id. It sets its colour and its cracks, and draws itself. Everything a boss does in a fight comes from the chart. Until you have one, the level borrows Iron Cantor.
 4. If it needs a room of its own, add the name to `HALLS` in [`chart.gd`](../src/core/chart.gd) and a branch to [`backdrop.gdshader`](../shaders/backdrop.gdshader).
 5. Give it a balance test and a scene test: copy `tests/test_playthrough_3.gd` and `tests/test_fullsong_3.gd`, and add them to `tests/test_runner.gd` and `tools/run_tests.sh`.
 
 ### Music written in code
 
-The three songs here are Python programs in [`tools/songs/`](../tools/songs). They use the instruments in [`synth.py`](../tools/synth.py) and the timeline in [`score.py`](../tools/score.py), and [`stems.py`](../tools/stems.py) turns the chart into the two players' parts. **If you change a note in one of these charts, render that song again**, or the music will no longer match what the players press:
+The songs here are Python programs in [`tools/songs/`](../tools/songs). They use the instruments in [`synth.py`](../tools/synth.py) and the timeline in [`score.py`](../tools/score.py), and [`stems.py`](../tools/stems.py) turns the chart into the two players' parts. **If you change a note in one of these charts, render that song again**, or the music will no longer match what the players press. The chart tests notice when you forget:
 
 ```
 python tools/render_audio.py janus

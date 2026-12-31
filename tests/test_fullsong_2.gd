@@ -3,4 +3,4 @@ extends "res://tests/test_fullsong.gd"
 
 
 func _init() -> void:
-	level = 1
+	level = 2

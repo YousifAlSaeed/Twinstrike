@@ -13,10 +13,12 @@ const SUITES := {
 	"menus": "res://tests/test_menus.gd",
 	"calibration": "res://tests/test_calibration.gd",
 	"fuzz": "res://tests/test_fuzz.gd",
+	"lesson": "res://tests/test_lesson.gd",
 	"playthrough": "res://tests/test_playthrough.gd",
 	"playthrough2": "res://tests/test_playthrough_2.gd",
 	"playthrough3": "res://tests/test_playthrough_3.gd",
 	"scenes": "res://tests/test_scenes.gd",
+	"fulllesson": "res://tests/test_fullsong_lesson.gd",
 	"fullsong": "res://tests/test_fullsong.gd",
 	"fullsong2": "res://tests/test_fullsong_2.gd",
 	"fullsong3": "res://tests/test_fullsong_3.gd",
@@ -30,6 +32,7 @@ func _ready() -> void:
 	OS.low_processor_usage_mode_sleep_usec = 1  # without a window Godot naps 7 ms after every frame
 	Session.is_pinned = true
 	Records.path = "user://test_records.cfg"
+	Session.song_path = Session.SONGS[1]  # a real fight, not the lesson
 	var wanted := OS.get_cmdline_user_args()
 	var failed := 0
 	for suite_name: String in SUITES:
@@ -46,8 +49,10 @@ func _run(suite_name: String) -> int:
 	var suite: TestSuite = (load(SUITES[suite_name]) as GDScript).new()
 	add_child(suite)
 	var tests := 0
+	var done: Dictionary[String, bool] = {}   # a test that overrides another is listed twice
 	for method in suite.get_method_list():
-		if method.name.begins_with("test_"):
+		if method.name.begins_with("test_") and not done.has(method.name):
+			done[method.name] = true
 			tests += 1
 			suite.current = method.name
 			@warning_ignore("redundant_await")

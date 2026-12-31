@@ -10,8 +10,9 @@ const BATTLE := "res://scenes/battle.tscn"
 const RESULTS := "res://scenes/results.tscn"
 const FADE := 0.22
 
-## Every level, in the order they are offered.
+## Every level, in the order they are offered. The first one is the lesson.
 const SONGS := [
+	"res://songs/metronome.json",
 	"res://songs/iron_cantor.json",
 	"res://songs/merry_ruin.json",
 	"res://songs/janus.json",
@@ -36,6 +37,8 @@ var _lost_pad: Array[bool] = [false, false]    ## per player: their gamepad was 
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if Settings.last_song in SONGS:
+		song_path = Settings.last_song
 	_curtain.color = Color(Palette.INK, 0.0)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)

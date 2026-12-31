@@ -6,6 +6,8 @@ const REST_AFTER_SWAP := 1.0
 const EMERGENCY_CLEARANCE := 4.0
 const MIN_LANE_GAP := 0.45       ## beats between two notes in one lane
 const MIN_ROLE_GAP := 0.2        ## beats between any two different moments on one track
+const FAST := 0.19               ## seconds: a thumb can't jump to the opposite button in less than this
+const READING_SPEED := 16.0      ## characters of a hint a second
 
 ## Pairs of face buttons one thumb can press together. X+B and A+Y are on opposite sides of the pad.
 const THUMB_PAIRS := [[0, 1], [0, 2], [1, 3], [2, 3]]
@@ -65,10 +67,42 @@ func test_hands_can_play_it() -> void:
 							check([note.lane, later.lane] in THUMB_PAIRS, "%s: one thumb can't reach both buttons" % note)
 						continue
 					check(gap >= MIN_ROLE_GAP, "%s and %s are too close" % [note, later])
+					if gap * chart.sec_per_beat < FAST and role == Role.STRIKER:
+						check([mini(note.lane, later.lane), maxi(note.lane, later.lane)] in THUMB_PAIRS, "%s, then %s: too fast for one thumb" % [note, later])
 					if later.lane == note.lane:
 						check(later.beat - note.end_beat() >= MIN_LANE_GAP, "%s and %s share a lane and are too close" % [note, later])
 					if note.is_hold() and role == Role.STRIKER:
 						check(later.beat >= note.end_beat() + 0.5, "%s: the thumb is still busy with %s" % [later, note])
+
+
+func test_every_cover_protects_something() -> void:
+	for chart in _charts():
+		for note in chart.notes.filter(func(n: ChartNote) -> bool: return n.kind == ChartNote.Kind.COVER):
+			var until: float = note.beat + LinkSystem.JAM_BEATS
+			for swap in chart.swaps:
+				if swap.beat > note.beat:
+					until = minf(until, swap.beat)
+			check(chart.notes.any(func(n: ChartNote) -> bool: return n.role != note.role and n.lane == note.lane and n.beat > note.beat and n.beat < until),
+					"%s: %s protects nothing" % [chart.id, note])
+
+
+func test_hints_are_readable() -> void:
+	for chart in _charts():
+		for hint in chart.hints:
+			var wide := VectorFont.width(hint.text, 19.0)
+			check(wide < 520.0, "%s: '%s' fits under the lanes (%d)" % [chart.id, hint.text, wide])
+			check((hint.until - hint.beat) * chart.sec_per_beat >= String(hint.text).length() / READING_SPEED, "%s: '%s' stays long enough to read" % [chart.id, hint.text])
+
+
+## Whoever changes a note has to render the song again: python tools/render_audio.py <song>
+func test_music_was_made_from_these_notes() -> void:
+	var signs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://audio/music/rendered_from.json"))
+	for path: String in Session.SONGS:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var text := "%d|%d|%d\n" % [roundi(data.bpm * 1000.0), data.beats_per_bar, data.bars]
+		for row: Dictionary in data.track:
+			text += "%d|%s|%s\n" % [row.bar, row.get("S", ""), row.get("W", "")]
+		check_equal(signs.get(data.id, ""), text.md5_text(), "%s: the notes changed, so its music has to be rendered again" % data.id)
 
 
 ## A Redirect fills a tenth of the Charge. If it lands on a Heavy's own beat, whoever is faster decides
@@ -130,6 +164,12 @@ func test_bad_files_explain_themselves() -> void:
 	chart = Chart.new()
 	chart._read({ "bpm": 120, "bars": 4, "track": [{ "bar": 1, "S": "2R:4 . . .", "W": ". . . ." }] })
 	check_equal(chart.errors.size(), 1, "a Resonance Hold with no partner is reported")
+	chart = Chart.new()
+	chart._read({ "bpm": "fast", "bars": 4, "hints": [{ "bar": 1 }], "swaps": [{ "beat": 2 }], "track": [
+		{ "S": "1s . . ." }, { "bar": 0, "S": "1s . . ." }, { "bar": 5, "S": "1s . . ." }, { "bar": 1, "S": "1s . . ." }, { "bar": 1, "S": "2s . . ." },
+		{ "bar": 2, "S": "1s . . . .", "W": "2bx . 3b:2 2g:-3" }] })
+	check_equal(chart.errors.size(), 11, "every kind of mistake is reported: %s" % [chart.errors])
+	check_equal(chart.notes.size(), 1, "and only what can be read is played")
 
 
 func test_grid_sizes() -> void:

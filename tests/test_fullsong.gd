@@ -2,7 +2,7 @@ extends TestSuite
 ## Runs the real battle scene with two bots, drawing code included, from the first beat to the
 ## results. Catches the mistakes that rules tests can't see. The other levels extend this suite.
 
-var level: int = 0      ## index in Session.SONGS
+var level: int = 1      ## index in Session.SONGS
 
 
 func test_good_bots_win_the_real_scene() -> void:
@@ -14,7 +14,7 @@ func test_good_bots_win_the_real_scene() -> void:
 	check(Session.result.get("won", false), "the result says they won")
 	check_equal(Session.result.rank, "S", "near-perfect play is an S")
 	battle.queue_free()
-	Session.song_path = Session.SONGS[0]
+	Session.song_path = Session.SONGS[1]
 
 
 ## Practice from the last part: it plays to the end, can be won, and only counts what was played.
@@ -27,6 +27,6 @@ func test_practice_from_the_last_part() -> void:
 	check(Session.result.is_practice, "it is marked as practice")
 	check_equal(Session.result.players[0].counts[3] + Session.result.players[1].counts[3], 0, "nothing before that part counts as missed")
 	Session.start_phase = 0
-	Session.song_path = Session.SONGS[0]
+	Session.song_path = Session.SONGS[1]
 	battle.queue_free()
 

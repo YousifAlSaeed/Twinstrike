@@ -19,6 +19,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,controls,calibration,buttons,warning,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio`, `controls` and `calibration` are the tabs of the options, `buttons` is the page for changing them, `warning` asks for a calibration, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
+| Take them with one board for both players | add `board=shared`, and `alone=1` for one person with a CPU |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |
@@ -89,6 +90,7 @@ The parts of `BattleSim`:
 | Buttons in a fight | `control_scheme.gd`. The constants are only the normal ones: ask `inputs()`, because people can change them |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
 | An option, or its tab | `options_list.gd` for its row, its help and what left and right do, `settings.gd` for the value (`SAVED`, `LIMITS`, `apply()`) |
+| The board that both players can share (the BOARD option) | `shared_board.gd`. It is a `Highway` that draws everything in the middle, and `arrange()` moves the rest of the screen. `docs/ONE_BOARD.md` has the reasons |
 | Colours | `palette.gd` |
 | How a hit looks and sounds | `feedback.gd` |
 | What the two computers tell each other | `wire.gd` for the layout, `online.gd` for the rest. Raise `SameGame.PROTOCOL` when a message changes, or when a rule changes that isn't a constant |

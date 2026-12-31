@@ -3,16 +3,15 @@ extends Node
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
+##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
 ##   calm=1                        with LESS FLASHING on
 ##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),buttons,warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
-##   board=shared                  an idea for ONE board instead of two: shared, wide, clash or meet (docs/ONE_BOARD.md)
-##   mine=1                        with board=: how it could look online for this player, with the partner's notes dimmed
+##   board=shared                  one board for both players, as in the options
 ##   real=1                        draw at 60 frames per second, so that big words are gone as soon as in the real game
 ##   part=2                        start at this part of the song, as in practice, counted from 0
 
-const OneBoard := preload("res://tests/one_board.gd")
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
 var _out: String = "user://snapshots"
@@ -35,6 +34,7 @@ func _ready() -> void:
 	Session.is_pinned = true
 	Records.path = "user://snapshot_records.cfg"
 	var keep_keys := false
+	var is_alone := false
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.split("=")
 		match parts[0]:
@@ -46,14 +46,16 @@ func _ready() -> void:
 			"labels": keep_keys = true
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
-			"board": SceneDriver.prepare = OneBoard.prepare.bind(OneBoard.Kind[parts[1].to_upper()])
-			"mine": OneBoard.mine = parts[1].to_int() - 1
+			"board": Settings.one_board = parts[1] == "shared"
+			"alone": is_alone = parts[1] == "1"
 			"real": Engine.max_fps = 60 if parts[1] == "1" else 0
 			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
 	if keep_keys:
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
+	if is_alone:
+		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH), ControlScheme.create(ControlScheme.Type.CPU)]
 	for screen in _screens:
 		await _take_screen(screen)
 	if not _beats.is_empty():

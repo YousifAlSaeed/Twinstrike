@@ -61,6 +61,11 @@ var _paused_early: bool = false               ## online: the partner paused befo
 var _is_late: bool = false                    ## online: the song started after the agreed moment
 
 
+func _enter_tree() -> void:
+	if Settings.one_board:
+		SharedBoard.put_into(self)
+
+
 func _ready() -> void:
 	chart = Chart.load_from(Session.song_path)
 	chart.start_at_phase(Session.start_phase)
@@ -86,6 +91,8 @@ func _ready() -> void:
 	hud.setup(sim, clock, inputs, boss.accent)
 	(backdrop.material as ShaderMaterial).set_shader_parameter("hall", chart.hall)
 	feedback.setup(self)
+	if Settings.one_board:
+		SharedBoard.arrange(self)
 
 	sim.judge.note_hit.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 1.0)
 	sim.judge.note_missed.connect(func(note: ChartNote) -> void: _stem_wanted[note.role] = 0.0)

@@ -56,7 +56,7 @@ The options have five tabs. Switch with `Q` and `E`, with `LB` and `RB`, or clic
 
 | Tab | What is in it |
 |---|---|
-| **GAME** | No-fail, note speed, hints |
+| **GAME** | No-fail, note speed, hints, and one shared board instead of one each (a try-out) |
 | **DISPLAY** | Window, borderless or full screen, resolution of the window, V-Sync, FPS limit and counter, screen shake, less flashing |
 | **AUDIO** | Where the sound comes out, how loud everything is, mute in the background |
 | **CONTROLS** | Every key and gamepad button, rumble |

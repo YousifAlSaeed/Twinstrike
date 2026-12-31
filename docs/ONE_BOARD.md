@@ -1,6 +1,21 @@
-# One board for both players: concepts
+# One board for both players
 
-An idea that is being looked at, not a part of the game. The pictures come from the real game with real notes (Iron Cantor), but nobody has played on these boards yet. All of them assume the MODERN buttons, where a lane is always the same finger.
+SHARED can be played: OPTIONS, GAME, BOARD. It is off by default, and a try-out: only bots have played on it so far. The rest of this page is how it was chosen, and what the other ideas were.
+
+## How SHARED works
+
+![Two holds in one lane, a gold Window, a swap gate, and notes that save the partner](images/one-board/5_playable.jpg)
+
+It only changes the picture. The rules, the songs and the buttons are the same, and bots get exactly the same score on both (`tests/test_board.gd`). Online, each player picks the board for their own screen.
+
+- **One lane, two notes.** Striker notes ride a little higher and Warden notes a little lower, so a clash is one six-sided note. The buttons are cut in two the same way. If a drill and a beam are in one lane, each gets half of its width.
+- **Whose is it?** Orange and pointing up is the Striker's, blue and pointing down the Warden's. The edges of the board, the name plates and the gate say who that is. If the partner is a CPU or at another computer, their notes are dim.
+- **A swap** changes no note. The buttons flip over, and beforehand the next buttons are shown under each name, unless they are the same ones.
+- **Gold** fills the board of both, but only Striker notes get a gold rim.
+- **Resonance Holds** have an orange roof for the Striker and a blue keel for the Warden.
+- **Cover notes** are in the colour of whoever has to hit them, with a thin rim in the partner's.
+
+The price: the boss is half its size, and big words are written on top of it.
 
 ## Do the notes get in each other's way?
 
@@ -20,6 +35,8 @@ So plain notes on top of each other don't work, but it is enough to solve one ca
 
 ## The concepts
 
+The pictures come from the real game with real notes (Iron Cantor), with the MODERN buttons, where a lane is always the same finger.
+
 | | Today | 1 SHARED | 2 WIDE | 3 CLASH |
 |---|---|---|---|---|
 | Picture | [open](images/one-board/0_before.jpg) | [open](images/one-board/1_shared.jpg) | [open](images/one-board/2_wide.jpg) | [open](images/one-board/3_clash.jpg) |
@@ -34,7 +51,7 @@ So plain notes on top of each other don't work, but it is enough to solve one ca
 
 What else would have to be done:
 
-- **SHARED**: a violet Resonance Hold in two different lanes doesn't show whose is whose. A gold Window fills the board of both, although it only matters to the Striker. Cover notes (one role's shape with the other's rim) need a new look. Twin Strike lightning has nowhere to jump, but the six-sided note says the same thing better. The third of the four main rules in [`DESIGN.md`](DESIGN.md) would have to go.
+- **SHARED**: all of it is done, see above.
 - **WIDE**: the least new. It is today's game with the gap taken out, and the boss pays for it.
 - **CLASH**: rows from top to bottom are less natural for fingers that lie from left to right. This has to be tried with real hands before anything else. Eight buttons, two hit sparks and the middle line are close together, so hits need smaller effects.
 - **All**: the lesson, the hint texts, the opening card with the role, and the place where the next buttons are shown before a swap.
@@ -44,7 +61,7 @@ A fourth picture, [orange rising and blue falling](images/one-board/4_meet.jpg),
 ## Take the pictures again
 
 ```
-godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=16.55,44.6,164.2,214.3 labels=keys level=1 real=1 board=clash
+godot --path . res://tests/snapshots.tscn -- out=<folder> beats=16.55,44.6,164.2,214.3 labels=keys level=1 real=1 board=shared
 ```
 
-`board=` is `shared`, `wide`, `clash` or `meet`. Without it you get the normal game. `mine=1` dims the partner, as it could look online. The code is in `tests/one_board.gd`, which the game never loads. In `src/battle/` some fixed places became variables with the same values.
+Without `board=shared` you get two boards. The code for WIDE, CLASH and the fourth idea was only good for pictures. It is in commit `e594a93`, in `tests/one_board.gd`.

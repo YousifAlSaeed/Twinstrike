@@ -84,6 +84,11 @@ func hint_at() -> Vector2:
 	return Vector2(center_x(), HINT_Y)
 
 
+## The middle of the card that explains the role.
+func card_x() -> float:
+	return point(2, 430.0).x
+
+
 ## Where the lightning of a Twin Strike starts: at the edge next to the partner.
 func twin_from() -> Vector2:
 	return point(4.0 if player == 0 else 0.0, HIT_Y)
@@ -276,17 +281,20 @@ func _draw_gates() -> void:
 
 func _draw_jams() -> void:
 	for lane in 4:
-		if not _sim.link.is_jammed(_role, lane):
-			continue
-		var until: float = _sim.link.jam_until[_role][lane]
-		var far := maxf(beat_y(until), TOP_Y)
-		var y := BED_END
-		while y > far:
-			var fade := _distance_fade(y)
-			var wobble := sin(y * 12.9 + Settings.steady(_time, 0.0) * 40.0) * 0.08
-			draw_line(point(lane + 0.12, y), point(lane + 0.88 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.55 * fade), 4.0)
-			draw_line(point(lane + 0.88, y), point(lane + 0.12 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.3 * fade), 3.0)
-			y -= 38.0
+		if _sim.link.is_jammed(_role, lane):
+			_draw_jam(lane)
+
+
+func _draw_jam(lane: int) -> void:
+	var until: float = _sim.link.jam_until[_role][lane]
+	var far := maxf(beat_y(until), TOP_Y)
+	var y := BED_END
+	while y > far:
+		var fade := _distance_fade(y)
+		var wobble := sin(y * 12.9 + Settings.steady(_time, 0.0) * 40.0) * 0.08
+		draw_line(point(lane + 0.12, y), point(lane + 0.88 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.55 * fade), 4.0)
+		draw_line(point(lane + 0.88, y), point(lane + 0.12 + wobble, maxf(y - 34.0, far)), Color(Palette.STATIC, 0.3 * fade), 3.0)
+		y -= 38.0
 
 
 # --- notes
@@ -517,20 +525,29 @@ func _draw_plate_text(text: String, color: Color, alpha: float) -> void:
 	VectorFont.draw(self, text, at, size, Palette.fade(color, alpha), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 
 
+func _card_alpha() -> float:
+	return clampf(_intro_end - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
+
+
+func _card_lines() -> Array[String]:
+	if _role == Role.STRIKER:
+		return ["HIT THE MACHINE.", "WHEN YOUR LANES TURN GOLD", "EVERY HIT COUNTS DOUBLE"]
+	return ["STOP ITS ATTACKS.", "A CLEAN HIT ON THIS OPENS", "A WINDOW FOR YOUR STRIKER"]
+
+
 ## Before the first note: who you are, which buttons are yours, and what to do.
 func _draw_intro_card() -> void:
-	var alpha := clampf(_intro_end - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
+	var alpha := _card_alpha()
 	if alpha <= 0.0:
 		return
 	var color := Palette.role(_role)
-	var x := point(2, 430.0).x
+	var x := card_x()
 	var card := Rect2(x - 205.0, 226.0, 410.0, 444.0)
 	draw_rect(card, Color(Palette.INK, 0.93 * alpha))
 	draw_line(card.position, card.position + Vector2(card.size.x, 0), Palette.fade(Palette.hot(color, 1.4), alpha), 4.0)
 	VectorFont.draw(self, _input.scheme.player_name(player), Vector2(x, 268.0), 26.0, Palette.fade(Palette.TEXT, alpha))
 	VectorFont.draw(self, Role.title(_role), Vector2(x, 330.0), 62.0, Palette.fade(Palette.hot(color, 1.6), alpha))
-	var lines := ["HIT THE MACHINE.", "WHEN YOUR LANES TURN GOLD", "EVERY HIT COUNTS DOUBLE"] if _role == Role.STRIKER \
-			else ["STOP ITS ATTACKS.", "A CLEAN HIT ON THIS OPENS", "A WINDOW FOR YOUR STRIKER"]
+	var lines := _card_lines()
 	for i in lines.size():
 		VectorFont.draw(self, lines[i], Vector2(x, 408.0 + 38.0 * i), 17.0, Palette.fade(Palette.TEXT, alpha), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 	draw_set_transform(Vector2(x, 562.0), 0.0, Vector2(1.25, 1.25))

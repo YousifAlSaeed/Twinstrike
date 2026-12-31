@@ -14,7 +14,7 @@ const BOSS_BAR := Rect2(400, 10, 1120, 14)
 const INTEGRITY_BAR := Rect2(770, 886, 380, 16)
 const MARGIN_X: Array[float] = [98.0, 1822.0]
 
-# Where things are. Only the pictures of other boards (tests/one_board.gd) move them.
+# Where things are. SharedBoard moves them.
 var announcer_y := ANNOUNCER_Y
 var integrity_bar := INTEGRITY_BAR
 var link_at := Vector2(MID, 934)

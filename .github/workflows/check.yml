@@ -34,11 +34,11 @@ jobs:
           if [ "$PART" = "two real games" ]; then
             failed=0
             for suite in $(grep ^twogames <<< "$suites"); do
-              GODOT=godot tools/run_tests.sh "$suite" || failed=1
+              GODOT=godot bash tools/run_tests.sh "$suite" || failed=1
             done
             exit $failed
           fi
-          GODOT=godot tools/run_tests.sh $(grep -v ^twogames <<< "$suites")
+          GODOT=godot bash tools/run_tests.sh $(grep -v ^twogames <<< "$suites")
 
   zip:
     name: Windows zip

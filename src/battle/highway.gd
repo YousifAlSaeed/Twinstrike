@@ -15,7 +15,8 @@ const CENTERS: Array[float] = [430.0, 1490.0]
 const JUDGEMENT_Y := 912.0
 const BANNER_Y := 966.0
 const HINT_Y := 1028.0
-const INTRO_END := 14.0         ## beats: the "how to play this role" card is gone by now
+const INTRO_END := 14.0         ## beats: the "how to play this role" card is gone by now...
+const INTRO_CLEAR := 1.5        ## ...and at least this many seconds before the first note has to be hit
 
 var player: int = 0
 
@@ -34,6 +35,7 @@ var _hurt: float = 0.0
 var _wrong: float = 0.0
 var _reveal: float = 0.0
 var _collapse: float = 0.0
+var _intro_end: float = INTRO_END
 var _gold: float = 0.0          ## how golden the lanes are right now
 var _bot_held: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
@@ -43,6 +45,8 @@ func setup(for_player: int, sim: BattleSim, clock: BeatManager, input: PlayerInp
 	_sim = sim
 	_clock = clock
 	_input = input
+	if not sim.chart.notes.is_empty():
+		_intro_end = minf(INTRO_END, sim.chart.notes[0].beat - INTRO_CLEAR / sim.chart.sec_per_beat)
 	sim.roles.swapped.connect(func(_s: RoleSwap) -> void: _swap_flash = 1.0)
 	sim.roles.swap_warned.connect(func(s: RoleSwap) -> void: _reveal = 1.0 if s.kind == RoleSwap.Kind.EMERGENCY else 0.0)
 	sim.judge.wrong_stance.connect(func(p: int) -> void: _wrong = 1.0 if p == player else _wrong)
@@ -128,9 +132,9 @@ func _draw() -> void:
 	_draw_gates()
 	_draw_jams()
 	_draw_receptors()
+	_draw_intro_card()  # under the notes: it must never hide one
 	_draw_notes()
 	_draw_banner()
-	_draw_intro_card()
 
 
 ## The stretches of road between swaps, nearest first: [from beat, to beat, role].
@@ -496,7 +500,7 @@ func _draw_plate_text(text: String, y: float, color: Color, alpha: float) -> voi
 
 ## Before the first note: who you are, which buttons are yours, and what to do.
 func _draw_intro_card() -> void:
-	var alpha := clampf(INTRO_END - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
+	var alpha := clampf(_intro_end - _beat, 0.0, 1.0) * clampf((_beat - 0.5) * 1.5, 0.0, 1.0)
 	if alpha <= 0.0:
 		return
 	var color := Palette.role(_role)

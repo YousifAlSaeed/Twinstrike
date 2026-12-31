@@ -24,3 +24,20 @@ func test_a_stutter_does_not_throw_the_boss() -> void:
 		var thrown := _throw_boss(frame)
 		check(thrown.x < smooth.x * 1.5, "frames of %.3f s throw it no further (%.1f, usually %.1f)" % [frame, thrown.x, smooth.x])
 		check(thrown.y < 0.5, "and it comes back to rest (%.2f)" % thrown.y)
+
+
+## The card that explains the role has to stay long enough to read, and be gone before the first note matters.
+func test_the_intro_card_leaves_the_first_notes_alone() -> void:
+	for path: String in Session.SONGS:
+		var chart := Chart.load_from(path)
+		var sim := BattleSim.new()
+		add_child(sim)
+		sim.setup(chart)
+		var road := Highway.new()
+		road.setup(0, sim, null, null)
+		var clear := (chart.notes[0].beat - road._intro_end) * chart.sec_per_beat
+		check(clear >= 1.49, "%s: the first note is in the clear for %.2f s" % [chart.id, clear])
+		var shown := (road._intro_end - 1.0) * chart.sec_per_beat
+		check(shown >= 2.4, "%s: the card can be read for %.2f s" % [chart.id, shown])
+		road.free()
+		sim.free()

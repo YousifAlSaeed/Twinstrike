@@ -23,6 +23,8 @@ const PARTNER_DIM := 0.3            ## the notes of a partner who isn't at this 
 const SIDES: Array[float] = [400.0, 1520.0]     ## the middle of what is written beside the board
 const PLATE_Y := 752.0
 
+static var trial: Script = null     ## another look to try out. Only the snapshot tool sets this
+
 var boards: Array[Highway] = []     ## both of them, by player
 
 var _lift: float = 0.0              ## of the note that is being drawn
@@ -34,7 +36,7 @@ var _squeeze_side: float = 0.0      ## ...and who gets which half
 ## Before the highways enter the tree.
 static func put_into(battle: Battle) -> void:
 	for path: String in ["Stage/Highway1", "Stage/Highway2"]:
-		battle.get_node(path).set_script(load("res://src/battle/shared_board.gd"))
+		battle.get_node(path).set_script(trial if trial != null else load("res://src/battle/shared_board.gd"))
 
 
 ## Finds a new place for everything else on the screen. After Feedback is set up, which does the same for two boards.
@@ -55,6 +57,13 @@ static func arrange(battle: Battle) -> void:
 	glass.set_shader_parameter("road_y", Vector2(FAR_Y, NEAR_Y))
 	glass.set_shader_parameter("road_half", LANE * 2.0)
 	glass.set_shader_parameter("road_lean", 0.0)
+	for board: SharedBoard in battle.highways:
+		board._arranged(battle)
+
+
+## For a look that wants something in another place.
+func _arranged(_battle: Battle) -> void:
+	pass
 
 
 # --- geometry

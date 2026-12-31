@@ -149,7 +149,7 @@ func _on_note_hit(note: ChartNote) -> void:
 	var role_color := Palette.role(note.role)
 	road.flash_lane(note.lane, Palette.JUDGEMENTS[Judgement.PERFECT] if perfect else role_color)
 	_fx.sparks(at, Palette.hot(role_color, 1.8), 12 if perfect else 6, 620.0 if perfect else 420.0, Vector2.UP, 1.1)
-	if perfect:
+	if perfect and road.wants_rings():
 		_fx.ring(at, Palette.hot(color, 1.6), 26.0, 74.0, 0.28)
 	_judgement_word(road, Judgement.TITLES[note.judgement], color, 0.0 if perfect else note.error)
 	if note.role == Role.STRIKER:
@@ -455,7 +455,7 @@ func _on_swapped(swap: RoleSwap) -> void:
 	for player in 2:
 		var road := _highways[player]
 		var color := Palette.role(_sim.roles.role_at(player, swap.beat))
-		for lane in 4:
+		for lane in 4 if road.wants_rings() else 0:
 			_fx.ring(road.receptor(lane), Palette.hot(color, 1.8), 24.0, 96.0, 0.4)
 		_rumble(player, 0.5, 0.3, 0.12)
 

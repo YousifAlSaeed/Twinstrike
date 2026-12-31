@@ -33,6 +33,18 @@ Every clash is on exactly the same beat. There is not one near miss, and no note
 
 So plain notes on top of each other don't work, but it is enough to solve one case: two notes at the very same spot. Striker notes point up and Warden notes point down, so together they make one six-sided note. No song has to be written again.
 
+## Ideas for making it easier to read
+
+Only pictures, nothing is decided. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=keys,fill,frame`.
+
+| | What is wrong now | Idea A | Idea B |
+|---|---|---|---|
+| [Buttons](images/one-board/ideas_1_buttons.jpg) | A note covers the letter it needs. A hit is yellow for both players, and a miss is only a word far away | `keys`: letters on key caps below, Player 1's always left, Player 2's always right | `notes`: letters on the notes |
+| [Switching](images/one-board/ideas_2_switching.jpg) | The letters trade places, the words of the gate run into them, and the flash is white | `fill`: the key caps fill up with the next colour | `gate`: one big bar, and words afterwards |
+| [Colours](images/one-board/ideas_3_colors.jpg) | The gold floor is close to orange | `frame`: the floor stays dark, gold is around it | - |
+
+All of them also have a wider board, targets that never flip, hits in the colour of the role, and a red cross for a miss. Hollow Warden notes were tried too. They look like empty targets, so they are gone.
+
 ## The concepts
 
 The pictures come from the real game with real notes (Iron Cantor), with the MODERN buttons, where a lane is always the same finger.

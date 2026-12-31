@@ -94,7 +94,18 @@ Good to know:
 
 Send them the [download](https://github.com/YousifAlSaeed/Twinstrike/releases/latest/download/TwinStrike-windows.zip). If you play online, you both need the same version.
 
-To put a new version there, open **Actions > Release** on GitHub, press **Run workflow**, and type a number like `0.2.0`. GitHub makes the zip by itself. Every pull request also gets a zip to try, at the bottom of its **Check** run.
+**New versions come out by themselves.** Every time something is merged into `main`, GitHub runs all the tests, makes the zip and puts it there. If a test fails, nothing comes out. The size of the change decides the number:
+
+| What changed | Example |
+|---|---|
+| Nothing in the game, only tests or documents | no new version |
+| Something small, like a fix | 0.2.4 → 0.2.5 |
+| Something big: a new level, 500 changed lines or more, or old and new can't play online together | 0.2.4 → 0.3.0 |
+| You say so | 0.2.4 → 1.0.0 |
+
+To decide it yourself, write `[minor]` or `[major]` in the title of the pull request. Or open **Actions > Check and release** on GitHub, press **Run workflow**, and type a number.
+
+Every pull request also gets a zip to try, at the bottom of its **Check and release** run.
 
 ## Working on it
 

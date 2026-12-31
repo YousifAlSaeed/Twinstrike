@@ -1,10 +1,9 @@
 class_name Title
 extends Node2D
 ## The title screen and the pages behind it: the lobby (which level, who plays on what, a live test of
-## every button), options, a guide to the notes, and the way to a partner on another computer.
+## every button), the options and changing buttons, a guide to the notes, and the way to a partner on another computer.
 
-enum Page { MAIN, LOBBY, GUIDE, OPTIONS, ONLINE, JOIN, WAIT }
-enum Tab { GAME, DISPLAY, AUDIO, CALIBRATION }   ## of the options page. Their names are on the screen
+enum Page { MAIN, LOBBY, GUIDE, OPTIONS, BUTTONS, WARNING, ONLINE, JOIN, WAIT }
 
 const CARD := Vector2(500, 424)
 const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
@@ -15,6 +14,7 @@ const TAB_KEYS := { KEY_Q: -1, KEY_E: 1 }
 const TAB_BUTTONS := { JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1 }
 const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
 const LOOK_EVERY := 1.0             ## seconds between two looks whether Tailscale is on
+const ASK_SECONDS := 5.0           ## how long the page for changing buttons waits for the new one
 const RANK_COLORS := { "S": Palette.WINDOW, "A": Palette.SAFE, "B": Palette.WARDEN, "C": Palette.RESONANCE, "D": Palette.STATIC }
 
 const LOOP := [
@@ -53,29 +53,26 @@ const HELP := {
 	&"copy": "THEN PASTE IT INTO A MESSAGE TO YOUR PARTNER",
 	&"waiting": "TRY YOUR BUTTONS. THE HOST PICKS THE LEVEL AND STARTS",
 	&"guide": "THE RULES AND EVERY NOTE ON ONE PAGE",
-	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. TAKES HALF A MINUTE",
-	&"options": "SPEED, SOUND, HINTS, FLASHING AND NO-FAIL",
+	&"options": "GAME, DISPLAY, AUDIO, CONTROLS AND CALIBRATION",
+	&"warn_calibrate": "TAP TO A BEAT YOU HEAR, THEN ON NOTES YOU SEE. AFTER THAT YOU GO ON TO PLAY",
+	&"warn_skip": "THE GAME ASKS AGAIN WHEN YOU START IT NEXT TIME",
+	&"warn_never": "CALIBRATION IS IN THE OPTIONS WHENEVER YOU WANT IT",
+	&"reset": "EVERY BUTTON IS WHERE IT WAS AT FIRST",
 	&"quit": "SEE YOU NEXT TIME",
 	&"start": "HOLD IT DOWN. A SHORT TAP ONLY TESTS YOUR BUTTON",
 	&"start_at": "START LATER IN THE SONG TO PRACTISE. THAT GIVES NO RANK AND NO RECORD",
 	&"player_1": "WHAT PLAYER 1 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"player_2": "WHAT PLAYER 2 PLAYS ON. LEFT AND RIGHT TO CHANGE",
 	&"side": "TRADE PLACES WITH THE CPU. THE SONG SWAPS YOU ANYWAY",
-	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
-	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
-	&"sound_delay": "RAISE THIS IF YOU SEE THE BEAT BEFORE YOU HEAR IT. CALIBRATE SETS IT FOR YOU",
-	&"press_delay_1": "RAISE THIS IF THE GAME KEEPS CALLING PLAYER 1 LATE",
-	&"press_delay_2": "RAISE THIS IF THE GAME KEEPS CALLING PLAYER 2 LATE",
-	&"music": "HOW LOUD THE SONG IS",
-	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
-	&"flashing": "SOFTER FLASHES, NO BLINKING, NO GLITCHES, LESS SHAKE",
-	&"hints": "SHORT TIPS UNDER YOUR LANES WHILE YOU PLAY",
-	&"fullscreen": "ALSO ON F11",
 }
 
 var _page: Page = Page.MAIN
-var _tab: Tab = Tab.GAME             ## which part of the options is open
+var _tab: OptionsList.Tab = OptionsList.Tab.GAME             ## which part of the options is open
 var _pointed_tab: int = -1           ## the tab under the mouse, or -1
+var _layout: StringName = &"gamepad" ## whose buttons are being changed, see OptionsList.LAYOUTS
+var _asking: StringName = &""        ## the row that waits for its new button, or empty
+var _ask_time: float = 0.0           ## seconds until it stops waiting
+var _wanted: StringName = &""        ## what they chose before the warning about calibration came up
 var _time: float = 0.0
 var _beat: float = 0.0
 var _device: int = KEYBOARD          ## what was used last
@@ -107,8 +104,11 @@ func _ready() -> void:
 	if _page == Page.MAIN:
 		_open(Page.LOBBY if Session.opens_lobby or Online.is_linked() else Page.MAIN)
 	Session.opens_lobby = false
+	if Session.opens_online and _page == Page.MAIN:
+		_open_online()
+	Session.opens_online = false
 	if Session.opens_calibration and _page == Page.MAIN:
-		_open_tab(Tab.CALIBRATION)
+		_open_tab(OptionsList.Tab.CALIBRATION)
 	Session.opens_calibration = false
 	_music.finished.connect(_music.play)
 	_play_music()
@@ -123,15 +123,15 @@ func _play_music() -> void:
 
 func _open(page: Page, start_at: int = 0) -> void:
 	_page = page
+	_menu.width = 900.0 if page == Page.OPTIONS else 690.0  # sound cards have long names
 	match page:
 		Page.MAIN:
-			_menu.position = Vector2(960, 470)
+			_menu.position = Vector2(960, 490)
 			_menu.open([
 				[&"duo", "TWO PLAYERS"],
 				[&"solo", "PLAY WITH CPU"],
 				[&"online", "PLAY ONLINE"],
 				[&"guide", "HOW TO PLAY"],
-				[&"calibrate", "CALIBRATE"],
 				[&"options", "OPTIONS"],
 				[&"quit", "QUIT"],
 			], 0.15, start_at)
@@ -179,39 +179,20 @@ func _open(page: Page, start_at: int = 0) -> void:
 			_menu.open([[&"copy", "COPY THE ADDRESS"], [&"back", "CANCEL"]] if Online.is_host else [[&"back", "CANCEL"]])
 		Page.OPTIONS:
 			_menu.position = Vector2(960, 430)
-			_menu.open(_option_rows() + [[&"back", "BACK"]], 0.15, start_at)
+			_menu.open(OptionsList.rows(_tab) + [[&"back", "BACK"]], 0.15, start_at)
+		Page.BUTTONS:
+			_menu.position = Vector2(960, 260)
+			_menu.open(_button_rows(), 0.15, start_at)
+			_menu.wait_for_release()
+		Page.WARNING:
+			_menu.position = Vector2(960, 620)
+			_menu.open([[&"warn_calibrate", "CALIBRATE NOW"], [&"warn_skip", "NOT NOW"], [&"warn_never", "DON'T ASK AGAIN"]])
 
 
-func _open_tab(tab: Tab) -> void:
+func _open_tab(tab: OptionsList.Tab, start_at: int = 0) -> void:
 	_tab = tab
-	_open(Page.OPTIONS)
+	_open(Page.OPTIONS, start_at)
 	_menu.wait_for_release()  # whoever still holds left or right meant the tab before
-
-
-func _option_rows() -> Array:
-	match _tab:
-		Tab.GAME:
-			return [
-				[&"no_fail", "NO-FAIL", func() -> String: return _on_off(Settings.no_fail)],
-				[&"note_speed", "NOTE SPEED", func() -> String: return "%d" % Settings.note_speed],
-				[&"hints", "HINTS", func() -> String: return _on_off(Settings.show_hints)],
-			]
-		Tab.DISPLAY:
-			return [
-				[&"fullscreen", "FULL SCREEN", func() -> String: return _on_off(Settings.fullscreen)],
-				[&"flashing", "LESS FLASHING", func() -> String: return _on_off(Settings.reduced_flashing)],
-			]
-		Tab.AUDIO:
-			return [
-				[&"music", "MUSIC", func() -> String: return "%d%%" % roundi(Settings.music_volume * 100.0)],
-				[&"sfx", "EFFECTS", func() -> String: return "%d%%" % roundi(Settings.sfx_volume * 100.0)],
-			]
-	return [
-		[&"calibrate", "CALIBRATE"],
-		[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
-		[&"press_delay_1", "PRESS DELAY P1", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p1_ms)],
-		[&"press_delay_2", "PRESS DELAY P2", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p2_ms)],
-	]
 
 
 func _process(delta: float) -> void:
@@ -228,6 +209,10 @@ func _process(delta: float) -> void:
 	_backdrop.set_shader_parameter("energy", 0.45)
 	if _page == Page.ONLINE and _time >= _next_look:
 		_look_for_tailscale()
+	if not _asking.is_empty():
+		_ask_time -= delta
+		if _ask_time <= 0.0:
+			_stop_asking()
 	queue_redraw()
 
 
@@ -247,6 +232,8 @@ func _input(event: InputEvent) -> void:
 			_menu.lock(0.3)  # that press meant "I'm in", nothing else
 	elif (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed():
 		_device = KEYBOARD
+	if not _asking.is_empty():
+		_read_new_button(event)
 	if _page == Page.JOIN and event is InputEventKey and event.is_pressed():
 		_type(event as InputEventKey)
 
@@ -278,22 +265,47 @@ func _read_tabs(event: InputEvent) -> void:
 	if tab != _tab:
 		get_viewport().set_input_as_handled()
 		Sfx.play("ui_move")
-		_open_tab(posmod(tab, Tab.size()) as Tab)
+		_open_tab(posmod(tab, OptionsList.Tab.size()) as OptionsList.Tab)
 
 
 func _tab_area(tab: int) -> Rect2:
-	return Rect2(TABS_AT + Vector2((tab - Tab.size() * 0.5) * TAB_SIZE.x, -TAB_SIZE.y * 0.5), TAB_SIZE)
+	return Rect2(TABS_AT + Vector2((tab - OptionsList.Tab.size() * 0.5) * TAB_SIZE.x, -TAB_SIZE.y * 0.5), TAB_SIZE)
 
 
 func _tab_at(point: Vector2) -> int:
-	for tab: int in Tab.values():
+	for tab: int in OptionsList.Tab.values():
 		if _tab_area(tab).has_point(point):
 			return tab
 	return -1
 
 
 func _on_chosen(id: StringName) -> void:
+	if id in [&"duo", &"solo", &"online"] and _should_warn():
+		_wanted = id
+		_open(Page.WARNING)
+		return
+	if id.begins_with("bind_"):
+		_asking = id
+		_ask_time = ASK_SECONDS
+		_menu.lock(ASK_SECONDS + 1.0)
+		return
+	if OptionsList.LAYOUTS.has(id):
+		_layout = id
+		_open(Page.BUTTONS)
+		return
 	match id:
+		&"reset":
+			ControlScheme.reset(_layout_type())
+			Settings.commit()
+		&"warn_calibrate":
+			Session.has_warned = true
+			_go_on_after_calibration()
+			Session.go_to(Session.CALIBRATE)
+		&"warn_skip", &"warn_never":
+			Session.has_warned = true
+			Settings.skip_calibration_warning = id == &"warn_never"
+			Settings.commit()
+			_on_chosen(_wanted)
 		&"duo":
 			Session.start_duo()
 			_open(Page.LOBBY)
@@ -325,7 +337,7 @@ func _on_chosen(id: StringName) -> void:
 		&"calibrate":
 			Session.opens_calibration = _page == Page.OPTIONS  # come back to where it was started
 			Session.go_to(Session.CALIBRATE)
-		&"options": _open_tab(Tab.GAME)
+		&"options": _open_tab(OptionsList.Tab.GAME)
 		&"back": _go_back()
 		&"quit":
 			_music.stop()
@@ -343,7 +355,9 @@ func _go_back() -> void:
 		Page.JOIN: _open(Page.ONLINE, 1)
 		Page.WAIT: Online.leave()
 		Page.GUIDE: _open(Page.MAIN, 3)
-		Page.OPTIONS: _open(Page.MAIN, 5)
+		Page.OPTIONS: _open(Page.MAIN, 4)
+		Page.BUTTONS: _open_tab(OptionsList.Tab.CONTROLS, OptionsList.LAYOUTS.keys().find(_layout))
+		Page.WARNING: _open(Page.MAIN, [&"duo", &"solo", &"online"].find(_wanted))
 
 
 func _on_adjusted(id: StringName, direction: int) -> void:
@@ -356,19 +370,92 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 			Session.schemes.reverse()
 			_open(Page.LOBBY, _menu.selected)
 		&"skill": Settings.cpu_skill = posmod(Settings.cpu_skill + direction, BotPlayer.SKILLS.size())
-		&"no_fail": Settings.no_fail = not Settings.no_fail
-		&"note_speed": Settings.nudge("note_speed", 5.0 * direction)
-		&"sound_delay": Settings.nudge("sound_delay_ms", 5.0 * direction)
-		&"press_delay_1": Settings.nudge("press_delay_p1_ms", direction)
-		&"press_delay_2": Settings.nudge("press_delay_p2_ms", direction)
-		&"music": Settings.music_volume = clampf(snappedf(Settings.music_volume + 0.05 * direction, 0.05), 0.0, 1.0)
-		&"sfx": Settings.sfx_volume = clampf(snappedf(Settings.sfx_volume + 0.05 * direction, 0.05), 0.0, 1.0)
-		&"flashing": Settings.reduced_flashing = not Settings.reduced_flashing
-		&"hints": Settings.show_hints = not Settings.show_hints
-		&"fullscreen": Settings.fullscreen = not Settings.fullscreen
+		_: OptionsList.adjust(id, direction, _device)
 	Settings.commit()
 	if Online.is_linked():
 		Online.share_lobby()
+
+
+# --- calibrated yet?
+
+func _should_warn() -> bool:
+	return Settings.calibrated_on.is_empty() and not Settings.skip_calibration_warning and not Session.has_warned
+
+
+## Whoever calibrates because of the warning wanted to play, so that is where they come back to.
+func _go_on_after_calibration() -> void:
+	match _wanted:
+		&"duo": Session.start_duo()
+		&"solo": Session.start_solo(_device)
+	Session.opens_lobby = _wanted != &"online"
+	Session.opens_online = _wanted == &"online"
+
+
+# --- changing buttons
+
+func _layout_type() -> ControlScheme.Type:
+	return OptionsList.LAYOUTS[_layout][0]
+
+
+## The scheme that knows how the buttons of this page are called. For a gamepad that depends on whose it is.
+func _hands(type: ControlScheme.Type) -> ControlScheme:
+	var pads := Input.get_connected_joypads()
+	return ControlScheme.create(type, _device if _device != KEYBOARD else pads[0] if not pads.is_empty() else 0)
+
+
+func _button_rows() -> Array:
+	var rows := []
+	for part in 3:
+		for lane in 4 if part != ControlScheme.LINK else 1:
+			var id := StringName("bind_%d_%d" % [part, lane])
+			var label := "LINK" if part == ControlScheme.LINK else "%s %d" % [Role.title(part), lane + 1]
+			rows.append([id, label, _button_name.bind(id, part, lane), MenuList.Kind.PICK])
+	return rows + [[&"reset", "BACK TO NORMAL"], [&"back", "BACK"]]
+
+
+func _button_name(id: StringName, part: int, lane: int) -> String:
+	if id == _asking:
+		return "PRESS A BUTTON  %d" % ceili(_ask_time) if _layout == &"gamepad" else "PRESS A KEY  %d" % ceili(_ask_time)
+	var hands := _hands(_layout_type())
+	return hands.link_label() if part == ControlScheme.LINK else hands.button_label(part, lane)
+
+
+## The next press goes to the row that was chosen. Esc, Start or a click changes nothing, and while the page
+## waits no press does what it normally does in a menu.
+func _read_new_button(event: InputEvent) -> void:
+	var input := -1
+	if event is InputEventKey:
+		if event.keycode == KEY_F11:
+			return
+		if event.is_pressed() and not event.is_echo():
+			input = event.physical_keycode
+	elif event is InputEventJoypadButton:
+		if event.is_pressed():
+			input = event.button_index
+	elif event is InputEventJoypadMotion:
+		if event.axis in ControlScheme.TRIGGER_AXES and event.axis_value >= PlayerInput.TRIGGER_ON:
+			input = ControlScheme.TRIGGER + event.axis
+	elif event is InputEventMouseButton:
+		input = KEY_ESCAPE if event.is_pressed() else -1
+	else:
+		return
+	get_viewport().set_input_as_handled()
+	if input < 0:
+		return
+	var is_pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if event is InputEventMouseButton or (event is InputEventKey and event.physical_keycode == KEY_ESCAPE) or (is_pad and input in ControlScheme.RESERVED_BUTTONS):
+		_stop_asking()
+	elif is_pad == (_layout == &"gamepad") and ControlScheme.is_allowed(_layout_type(), input):
+		var place := _asking.split("_")
+		ControlScheme.bind(_layout_type(), place[1].to_int(), place[2].to_int(), input)
+		Settings.commit()
+		Sfx.play("ui_ok")
+		_stop_asking()
+
+
+func _stop_asking() -> void:
+	_asking = &""
+	_open(Page.BUTTONS, _menu.selected)
 
 
 # --- online
@@ -437,10 +524,6 @@ func _choose_level(index: int) -> void:
 	_play_music()
 
 
-func _on_off(value: bool) -> String:
-	return "ON" if value else "OFF"
-
-
 # --- drawing
 
 func _draw() -> void:
@@ -448,8 +531,6 @@ func _draw() -> void:
 		Page.MAIN:
 			_draw_logo(Vector2(960, 210), 150.0)
 			VectorFont.draw(self, "ONE STRIKES. ONE GUARDS. THEN YOU SWAP.", Vector2(960, 366), 24.0, Palette.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 0.12)
-			if Settings.calibrated_on.is_empty():
-				VectorFont.draw(self, "FIRST TIME HERE? CALIBRATE ONCE, THE GAME REMEMBERS IT", Vector2(960, 924), 17.0, Palette.hot(Palette.WINDOW, 1.1), HORIZONTAL_ALIGNMENT_CENTER, 0.13)
 			_draw_help(980.0)
 		Page.LOBBY:
 			_draw_logo(Vector2(960, 84), 64.0)
@@ -467,34 +548,61 @@ func _draw() -> void:
 			_draw_logo(Vector2(960, 160), 110.0)
 			_draw_tabs()
 			_draw_help(980.0)
+		Page.BUTTONS: _draw_buttons()
+		Page.WARNING: _draw_warning()
 
 
 ## The open tab stands on the line, the others hang back. The buttons that switch are at both ends, by the
 ## name they have on whatever was used last.
 func _draw_tabs() -> void:
 	var line := TABS_AT.y + TAB_SIZE.y * 0.5
-	var half := Tab.size() * TAB_SIZE.x * 0.5
-	for tab: int in Tab.values():
+	var half := OptionsList.Tab.size() * TAB_SIZE.x * 0.5
+	for tab: int in OptionsList.Tab.values():
 		var area := _tab_area(tab).grow_individual(-4.0, 0.0, -4.0, 0.0)
 		var is_open := tab == _tab
 		draw_rect(area, Color(Palette.INK.lerp(Palette.WARDEN, 0.20), 0.94) if is_open else Color(Palette.PANEL, 0.90))
 		if is_open:
 			draw_line(area.position, area.position + Vector2(area.size.x, 0), Palette.hot(Palette.TEXT, 1.2), 5.0)
-		VectorFont.draw(self, Tab.keys()[tab], area.get_center(), 19.0, Palette.TEXT if is_open or tab == _pointed_tab else Palette.DIM)
+		VectorFont.draw(self, OptionsList.Tab.keys()[tab], area.get_center(), 19.0, Palette.TEXT if is_open or tab == _pointed_tab else Palette.DIM)
 	draw_line(Vector2(TABS_AT.x - half, line), Vector2(TABS_AT.x + half, line), Palette.hot(Palette.TEXT, 1.0), 3.0)
-	var hands := ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT if _device == KEYBOARD else ControlScheme.Type.GAMEPAD, _device)
+	var hands := _hands(ControlScheme.Type.KEYBOARD_LEFT if _device == KEYBOARD else ControlScheme.Type.GAMEPAD)
+	var buttons := TAB_KEYS.keys() if _device == KEYBOARD else TAB_BUTTONS.keys()
 	for side in 2:
 		var at := TABS_AT + Vector2((half + 48.0) * (side * 2 - 1), 0)
-		var lane := side * 2 if _device == KEYBOARD else side + 1  # Q and E, LB and RB
 		var cap := Rect2(at - Vector2(30, 23), Vector2(60, 46))
 		draw_rect(cap, Color(Palette.PANEL, 0.90))
 		draw_rect(cap, Palette.DIM, false, 2.0)
-		VectorFont.draw(self, hands.button_label(Role.WARDEN, lane), at, 19.0, Palette.TEXT)
+		VectorFont.draw(self, hands.input_label(buttons[side]), at, 19.0, Palette.TEXT)
+
+
+func _draw_buttons() -> void:
+	_line(OptionsList.LAYOUTS[_layout][1], 120.0, 54.0, Palette.hot(Palette.TEXT, 1.2))
+	for i in 8:
+		@warning_ignore("integer_division")
+		var role := i / 4
+		draw_set_transform(_menu.position + Vector2(-_menu.width * 0.5 - 50.0, i * _menu.row_height), 0.0, Vector2(0.42, 0.42))
+		draw_colored_polygon(NoteArt.base_shape(role), Palette.hot(Palette.role(role), 1.1))
+	draw_set_transform(Vector2.ZERO)
+	if not _asking.is_empty():
+		_line("ESC OR START: LEAVE IT AS IT IS", 980.0, 19.0)
+	elif _menu.selected_id().begins_with("bind_"):
+		_line("A BUTTON THAT IS IN USE TRADES PLACES WITH THIS ONE", 980.0, 19.0)
+	else:
+		_draw_help(980.0)
+
+
+func _draw_warning() -> void:
+	_draw_logo(Vector2(960, 140), 100.0)
+	_line("YOU HAVEN'T CALIBRATED YET", 320.0, 40.0, Palette.hot(Palette.WINDOW, 1.2))
+	_line("EVERY SCREEN, SPEAKER AND GAMEPAD IS A LITTLE LATE.", 410.0, 21.0)
+	_line("UNTIL THE GAME KNOWS HOW MUCH, GOOD HITS CAN COUNT AS MISSES.", 454.0, 21.0)
+	_line("IT TAKES HALF A MINUTE, AND ONLY ONCE.", 498.0, 21.0)
+	_draw_help(980.0)
 
 
 func _draw_help(y: float) -> void:
 	var id := _menu.selected_id()
-	var text: String = HELP.get(id, "")
+	var text: String = HELP.get(id, OptionsList.HELP.get(id, ""))
 	match id:
 		&"skill": text = BotPlayer.SKILLS[Settings.cpu_skill].about
 		&"level": text = _levels[_level].about

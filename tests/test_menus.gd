@@ -110,7 +110,7 @@ func test_cpu_agrees_to_every_swap() -> void:
 func test_pages_open_and_go_back() -> void:
 	_use(LEFT, RIGHT)
 	var title := _title()
-	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"online", Title.Page.ONLINE, 2], [&"guide", Title.Page.GUIDE, 3], [&"options", Title.Page.OPTIONS, 5]]:
+	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"online", Title.Page.ONLINE, 2], [&"guide", Title.Page.GUIDE, 3], [&"options", Title.Page.OPTIONS, 4]]:
 		title._on_chosen(step[0])
 		check_equal(title._page, step[1], "%s opens" % step[0])
 		title._go_back()
@@ -127,15 +127,15 @@ func test_pages_open_and_go_back() -> void:
 func test_every_option_has_one_tab() -> void:
 	var title := _title()
 	var found: Array[StringName] = []
-	for tab: int in Title.Tab.values():
+	for tab: int in OptionsList.Tab.values():
 		title._open_tab(tab)
 		var rows := title._menu._rows
-		check_equal(rows[-1].id, &"back", "%s ends with BACK" % Title.Tab.keys()[tab])
+		check_equal(rows[-1].id, &"back", "%s ends with BACK" % OptionsList.Tab.keys()[tab])
 		for row: Dictionary in rows.slice(0, -1):
 			check(not row.id in found, "%s is there once" % row.id)
-			check(Title.HELP.has(row.id), "%s is explained" % row.id)
+			check(OptionsList.HELP.has(row.id), "%s is explained" % row.id)
 			found.append(row.id)
-	for id: StringName in [&"no_fail", &"note_speed", &"hints", &"fullscreen", &"flashing", &"music", &"sfx", &"calibrate", &"sound_delay", &"press_delay_1", &"press_delay_2"]:
+	for id: StringName in [&"no_fail", &"note_speed", &"hints", &"display_mode", &"resolution", &"flashing", &"output", &"music", &"sfx", &"gamepad", &"rumble", &"calibrate", &"sound_delay", &"press_delay_1", &"press_delay_2"]:
 		check(id in found, "%s can be reached" % id)
 	title.free()
 
@@ -144,14 +144,15 @@ func test_tabs_with_keys_and_gamepad() -> void:
 	_use(LEFT, RIGHT)
 	var title := _title()
 	title._on_chosen(&"options")
-	check_equal(title._tab, Title.Tab.GAME, "it opens on the first tab")
+	check_equal(title._tab, OptionsList.Tab.GAME, "it opens on the first tab")
 	for step: Array in [
-		[_key(KEY_E), Title.Tab.DISPLAY], [_key(KEY_E), Title.Tab.AUDIO], [_key(KEY_Q), Title.Tab.DISPLAY],
-		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.AUDIO], [_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.CALIBRATION],
-		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), Title.Tab.GAME], [_pad_button(JOY_BUTTON_LEFT_SHOULDER), Title.Tab.CALIBRATION],
+		[_key(KEY_E), OptionsList.Tab.DISPLAY], [_key(KEY_E), OptionsList.Tab.AUDIO], [_key(KEY_Q), OptionsList.Tab.DISPLAY],
+		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), OptionsList.Tab.AUDIO], [_pad_button(JOY_BUTTON_RIGHT_SHOULDER), OptionsList.Tab.CONTROLS],
+		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), OptionsList.Tab.CALIBRATION],
+		[_pad_button(JOY_BUTTON_RIGHT_SHOULDER), OptionsList.Tab.GAME], [_pad_button(JOY_BUTTON_LEFT_SHOULDER), OptionsList.Tab.CALIBRATION],
 	]:
 		await _hold(step[0], 1)
-		check_equal(title._tab, step[1], "%s opens %s" % [step[0].as_text(), Title.Tab.keys()[step[1]]])
+		check_equal(title._tab, step[1], "%s opens %s" % [step[0].as_text(), OptionsList.Tab.keys()[step[1]]])
 	await _hold(_pad_button(JOY_BUTTON_B), 1)
 	check_equal(title._page, Title.Page.MAIN, "B leaves from any tab")
 	await _hold(_key(KEY_E), 1)
@@ -162,13 +163,13 @@ func test_tabs_with_keys_and_gamepad() -> void:
 func test_tabs_with_the_mouse() -> void:
 	var title := _title()
 	title._on_chosen(&"options")
-	for tab: int in [Title.Tab.AUDIO, Title.Tab.GAME, Title.Tab.CALIBRATION, Title.Tab.DISPLAY]:
+	for tab: int in [OptionsList.Tab.AUDIO, OptionsList.Tab.GAME, OptionsList.Tab.CALIBRATION, OptionsList.Tab.DISPLAY]:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = true
 		click.position = title._tab_area(tab).get_center()
 		get_viewport().push_input(click, true)
-		check_equal(title._tab, tab, "a click opens %s" % Title.Tab.keys()[tab])
+		check_equal(title._tab, tab, "a click opens %s" % OptionsList.Tab.keys()[tab])
 	title.free()
 
 
@@ -184,8 +185,9 @@ func test_tabs_and_values_do_not_mix() -> void:
 	Input.action_press("ui_right")
 	await _wait(0.1)
 	check(Settings.note_speed > speed, "right makes the notes faster")
-	check_equal(title._tab, Title.Tab.GAME, "on the same tab")
-	title._open_tab(Title.Tab.AUDIO)
+	check_equal(title._tab, OptionsList.Tab.GAME, "on the same tab")
+	title._open_tab(OptionsList.Tab.AUDIO, 2)
+	check_equal(title._menu.selected_id(), &"music", "on the music")
 	await _wait(0.2 + MenuList.REPEAT_DELAY + 0.2)
 	check_near(Settings.music_volume, music, "still holding it leaves the music alone")
 	Input.action_release("ui_right")
@@ -202,20 +204,112 @@ func test_tabs_and_values_do_not_mix() -> void:
 
 func test_calibration_comes_back_to_where_it_was_started() -> void:
 	var title := _title()
-	title._open_tab(Title.Tab.CALIBRATION)
+	title._open_tab(OptionsList.Tab.CALIBRATION)
 	title._on_chosen(&"calibrate")
 	check_equal(Session.last_request, Session.CALIBRATE, "it can be started from its tab")
 	title.free()
 	title = _title()
 	check_equal(title._page, Title.Page.OPTIONS, "and then the options are open again")
-	check_equal(title._tab, Title.Tab.CALIBRATION, "with the new values")
-	title._go_back()
-	title._on_chosen(&"calibrate")
+	check_equal(title._tab, OptionsList.Tab.CALIBRATION, "with the new values")
 	title.free()
 	title = _title()
-	check_equal(title._page, Title.Page.MAIN, "from the main menu it goes back there")
+	check_equal(title._page, Title.Page.MAIN, "but only once")
 	title.free()
 
+
+func test_the_warning_about_calibration() -> void:
+	_use(LEFT, RIGHT)
+	Session.has_warned = false
+	for id: StringName in [&"duo", &"solo", &"online"]:
+		var title := _title()
+		check(not title._menu._rows.any(func(row: Dictionary) -> bool: return row.id == &"calibrate"), "calibration isn't on the main menu")
+		title._on_chosen(id)
+		check_equal(title._page, Title.Page.WARNING, "%s warns first" % id)
+		title._go_back()
+		check_equal(title._menu.selected_id(), id, "going back changes nothing")
+		title._on_chosen(id)
+		title._on_chosen(&"warn_calibrate")
+		check_equal(Session.last_request, Session.CALIBRATE, "it can be done right away")
+		title.free()
+		title = _title()
+		check_equal(title._page, Title.Page.ONLINE if id == &"online" else Title.Page.LOBBY, "and then they are where they wanted to go")
+		if id != &"online":
+			check_equal(Session.is_solo(), id == &"solo", "with the right partner")
+		title._go_back()
+		title._on_chosen(id)
+		check(title._page != Title.Page.WARNING, "one warning is enough")
+		title.free()
+		Session.has_warned = false
+	var last := _title()
+	last._on_chosen(&"duo")
+	last._on_chosen(&"warn_skip")
+	check_equal(last._page, Title.Page.LOBBY, "NOT NOW goes on")
+	check(not Settings.skip_calibration_warning, "and asks again next time")
+	Session.has_warned = false
+	last._go_back()
+	last._on_chosen(&"duo")
+	last._on_chosen(&"warn_never")
+	check_equal(last._page, Title.Page.LOBBY, "DON'T ASK AGAIN goes on too")
+	Session.has_warned = false
+	last._go_back()
+	last._on_chosen(&"solo")
+	check_equal(last._page, Title.Page.LOBBY, "and never comes back")
+	Settings.skip_calibration_warning = false
+	Settings.calibrated_on = "2026-12-31"
+	last._go_back()
+	last._on_chosen(&"duo")
+	check_equal(last._page, Title.Page.LOBBY, "nobody is warned after a calibration")
+	Settings.calibrated_on = ""
+	Session.has_warned = true
+	last.free()
+
+
+# --- changing buttons
+
+func test_changing_a_gamepad_button() -> void:
+	var pad := ControlScheme.create(PAD, 0)
+	var title := _title()
+	title._open_tab(OptionsList.Tab.CONTROLS)
+	title._on_chosen(&"gamepad")
+	check_equal(title._page, Title.Page.BUTTONS, "the gamepad has a page of its own")
+	await _wait(0.2)
+	await _hold(_pad_button(JOY_BUTTON_A), 1)
+	check_equal(title._asking, &"bind_0_0", "A picks the first row")
+	await _hold(_pad_button(JOY_BUTTON_B), 1)
+	check_equal(pad.inputs()[0], [JOY_BUTTON_B, JOY_BUTTON_A, JOY_BUTTON_Y, JOY_BUTTON_X], "the next press is its button, and the two trade places")
+	check_equal(title._page, Title.Page.BUTTONS, "that B didn't also go back")
+	await _wait(0.2)
+	title._on_chosen(&"bind_0_0")
+	for event: InputEvent in [_key(KEY_G), _pad_button(JOY_BUTTON_START)]:
+		await _hold(event, 1)
+	check_equal(title._asking, &"", "a key is nothing for a gamepad, and Start stops waiting")
+	check_equal(pad.inputs()[0][0], JOY_BUTTON_B, "with nothing changed")
+	title._on_chosen(&"bind_0_1")
+	title._process(Title.ASK_SECONDS + 0.1)
+	check_equal(title._asking, &"", "it doesn't wait forever")
+	await _wait(0.2)
+	check(not title._menu.is_locked(), "and the menu works again")
+	title._on_chosen(&"reset")
+	check_equal(pad.inputs(), ControlScheme.normal_inputs(PAD), "everything back to normal")
+	title._go_back()
+	check_equal([title._page, title._menu.selected_id()], [Title.Page.OPTIONS, &"gamepad"], "back on its row")
+	title.free()
+
+
+func test_changing_a_key() -> void:
+	var title := _title()
+	title._layout = &"keyboard_both"
+	title._open(Title.Page.BUTTONS)
+	title._on_chosen(&"bind_1_2")
+	await _hold(_key(KEY_ENTER), 1)
+	check_equal(ControlScheme.inputs_of(BOTH)[1][2], KEY_ENTER, "even a key that means something in menus")
+	check_equal(title._asking, &"", "and there it only did this")
+	title._on_chosen(&"bind_1_2")
+	await _hold(_key(KEY_ESCAPE), 1)
+	check_equal([title._page, title._asking], [Title.Page.BUTTONS, &""], "Esc only stops waiting")
+	check_equal(ControlScheme.inputs_of(BOTH)[1][2], KEY_ENTER, "and changes nothing")
+	ControlScheme.reset(BOTH)
+	title.free()
 
 func test_menus_work_with_a_gamepad() -> void:
 	_use(LEFT, RIGHT)
@@ -336,6 +430,81 @@ func test_damaged_settings_are_survived() -> void:
 	check_near(Settings.note_speed, 200.0, "a good file loads")
 	Settings.note_speed = 175.0
 	DirAccess.remove_absolute(path)
+
+
+## Settings from before there were this many must mean the same as they did.
+func test_old_settings_still_work() -> void:
+	var path := "user://test_old_settings_%d.cfg" % OS.get_process_id()
+	_write(path, "[settings]\nfullscreen=true\nmusic_volume=0.4\n")
+	Settings.load_from(path)
+	check_equal(OptionsList.display_mode(), 1, "full screen was the borderless kind")
+	check_near(Settings.music_volume, 0.4, "the volume is the same")
+	Settings.fullscreen = false
+	Settings.music_volume = 0.9
+	DirAccess.remove_absolute(path)
+
+
+func test_new_settings_are_saved_and_checked() -> void:
+	var path := "user://test_new_settings_%d.cfg" % OS.get_process_id()
+	ControlScheme.bind(PAD, Role.STRIKER, 0, JOY_BUTTON_LEFT_STICK)
+	Settings.max_fps = 144
+	Settings.save_to(path)
+	Settings.max_fps = 0
+	ControlScheme.reset(PAD)
+	Settings.load_from(path)
+	check_equal(Settings.max_fps, 144, "the limit")
+	check_equal(ControlScheme.inputs_of(PAD)[0][0], JOY_BUTTON_LEFT_STICK, "and the buttons come back")
+	_write(path, "[settings]\nwindow_height=-5\nmax_fps=-1\nrumble=7.0\nshake_strength=nan\noutput_device=3\nbuttons={ \"gamepad\": [[1, 2], \"x\"] }\n")
+	Settings.load_from(path)
+	check(Settings.window_height >= 720 and Settings.max_fps >= 0 and Settings.rumble <= 1.0 and is_finite(Settings.shake_strength), "nonsense is refused")
+	check_equal(ControlScheme.inputs_of(PAD), ControlScheme.normal_inputs(PAD), "also for buttons")
+	Settings.window_height = 900
+	Settings.max_fps = 0
+	Settings.rumble = 1.0
+	DirAccess.remove_absolute(path)
+
+
+func test_rows_go_through_their_values() -> void:
+	for step: Array in [[1, 1, true], [1, 2, true], [1, 0, false]]:
+		OptionsList.adjust(&"display_mode", step[0])
+		check_equal([OptionsList.display_mode(), Settings.fullscreen], [step[1], step[2]], "window, borderless, full screen")
+	OptionsList.adjust(&"display_mode", -1)
+	OptionsList.adjust(&"display_mode", 1)
+	check_equal(OptionsList.display_mode(), 0, "and the other way")
+	Settings.borderless = true
+	for limit: int in Settings.FRAME_LIMITS.slice(1) + [0]:
+		OptionsList.adjust(&"max_fps", 1)
+		check_equal(Settings.max_fps, limit, "every limit, around the end")
+	for id: StringName in [&"rumble", &"shake", &"master"]:
+		var key: String = { &"rumble": "rumble", &"shake": "shake_strength", &"master": "master_volume" }[id]
+		for i in 25:
+			OptionsList.adjust(id, -1)
+		check_near(Settings.get(key), 0.0, "%s can be off" % id)
+		for i in 25:
+			OptionsList.adjust(id, 1)
+		check_near(Settings.get(key), 1.0, "and full again")
+	check_equal(Settings.window_heights(Vector2i(1920, 1040)), [720, 900], "only windows that fit the screen")
+	check_equal(Settings.window_heights(Vector2i(800, 600)), [720], "and always at least one")
+
+
+func test_names_of_sound_cards_can_be_drawn() -> void:
+	check_equal(OptionsList.device_label("Default"), "SAME AS THE COMPUTER", "the system's choice")
+	check_equal(OptionsList.device_label("Headphones (2- Arctis 7+)"), "HEADPHONES (2- ARCTIS 7+)", "a short name is whole")
+	check_equal(OptionsList.device_label("SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)"), "STEELSERIES SONAR - GAMING", "a long one loses its brackets")
+	check(OptionsList.device_label("x".repeat(90)).length() <= 30, "and then its end")
+	check(OptionsList.device_label("سماعات").begins_with("DEVICE"), "letters that the lettering doesn't have")
+
+
+## A held stick must not race through sound cards or window sizes.
+func test_big_steps_do_not_repeat() -> void:
+	var count := [0]
+	var menu := _list([&"size", "SIZE", func() -> String: return str(count[0]), MenuList.Kind.ONE_BY_ONE], count)
+	Input.action_press("ui_right")
+	for i in 40:
+		menu._process(0.05)
+	Input.action_release("ui_right")
+	check_equal(count[0], 1, "one press, one step")
+	menu.free()
 
 
 func _result(value: float, won: bool = true) -> Dictionary:

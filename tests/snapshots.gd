@@ -4,7 +4,7 @@ extends Node
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,display,audio,calibration (the four tabs of the options),calibrate,hear,see,measured,results,pause,severed,
+##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),buttons,warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   part=2                        start at this part of the song, as in practice, counted from 0
@@ -105,14 +105,14 @@ func _take_screen(screen: String) -> void:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
 			node._open(Title.Page.LOBBY, 4)
-		"options", "display", "audio", "calibration":
+		"options", "display", "audio", "controls", "calibration":
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open_tab({ "options": Title.Tab.GAME, "display": Title.Tab.DISPLAY, "audio": Title.Tab.AUDIO, "calibration": Title.Tab.CALIBRATION }[screen])
+			node._open_tab({ "options": OptionsList.Tab.GAME, "display": OptionsList.Tab.DISPLAY, "audio": OptionsList.Tab.AUDIO, "controls": OptionsList.Tab.CONTROLS, "calibration": OptionsList.Tab.CALIBRATION }[screen])
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "buttons": Title.Page.BUTTONS, "warning": Title.Page.WARNING }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()
@@ -152,6 +152,7 @@ func _pose_calibration(node: Node, screen: String) -> void:
 
 func _save(picture: String) -> void:
 	await RenderingServer.frame_post_draw
+	_darkroom.size = get_viewport().get_texture().get_size()  # the window may have changed its size since
 	_darkroom.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	var path := _out.path_join(picture + ".png")

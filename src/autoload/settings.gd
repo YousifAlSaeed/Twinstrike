@@ -9,12 +9,18 @@ const SAVED := [
 	"sound_delay_ms", "press_delay_p1_ms", "press_delay_p2_ms", "calibrated_on",
 	"note_speed", "music_volume", "sfx_volume", "cpu_skill",
 	"no_fail", "reduced_flashing", "fullscreen", "show_hints", "last_song", "last_host",
+	"borderless", "window_height", "vsync", "max_fps", "show_fps", "shake_strength",
+	"output_device", "master_volume", "mute_in_background", "rumble", "buttons", "skip_calibration_warning",
 ]
 ## Lowest and highest value of every number. The menus and a damaged file both have to stay inside.
 const LIMITS := {
 	"sound_delay_ms": [-200.0, 400.0], "press_delay_p1_ms": [-100.0, 300.0], "press_delay_p2_ms": [-100.0, 300.0],
 	"note_speed": [110.0, 320.0], "music_volume": [0.0, 1.0], "sfx_volume": [0.0, 1.0], "cpu_skill": [0, 2],
+	"window_height": [720, 4320], "max_fps": [0, 1000], "shake_strength": [0.0, 1.0], "master_volume": [0.0, 1.0], "rumble": [0.0, 1.0],
 }
+const WINDOW_HEIGHTS := [720, 900, 1080, 1440, 1800, 2160]   ## the game is always 16:9
+const FRAME_LIMITS := [0, 60, 120, 144, 165, 240, 360]        ## 0 is no limit
+const DEFAULT_DEVICE := "Default"                             ## Godot's name for whatever the system uses
 
 # Timing. The calibration screen measures these, see src/core/tap_test.gd for how they fit together.
 var sound_delay_ms: float = 0.0      ## how far the sound is behind the picture (Bluetooth). Below zero: the picture is behind
@@ -29,11 +35,29 @@ var cpu_skill: int = 1               ## index into BotPlayer.SKILLS
 var no_fail: bool = false
 var reduced_flashing: bool = false   ## softer flashes, less shake, and no blinking or glitches
 var fullscreen: bool = false
+var borderless: bool = true          ## what kind of full screen: a window without a frame, or the whole screen for the game alone
+var window_height: int = 900         ## of the window, when it isn't full screen
+var vsync: bool = true
+var max_fps: int = 0                 ## 0 is no limit
+var show_fps: bool = false
+var shake_strength: float = 1.0
+var output_device: String = DEFAULT_DEVICE
+var master_volume: float = 1.0
+var mute_in_background: bool = false
+var rumble: float = 1.0
+var skip_calibration_warning: bool = false
+## Which buttons people changed. ControlScheme has them and checks what comes out of a file.
+var buttons: Dictionary:
+	get: return ControlScheme.bound_to_save()
+	set(saved): ControlScheme.load_bound(saved)
 var show_hints: bool = true
 var last_host: String = ""           ## the address that was joined most recently
 var last_song: String = ""           ## the level that was started most recently, so the lobby opens on it
 
 var _can_save: bool = true
+## See _has_changed(). It starts with what the project settings do anyway.
+var _applied: Dictionary = { "window_height": 900, "vsync": true, "output_device": DEFAULT_DEVICE }
+var _is_in_background: bool = false
 
 
 func _ready() -> void:
@@ -50,6 +74,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.pressed and not key.echo and (key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed)):
 		fullscreen = not fullscreen
 		commit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_is_in_background = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		_apply_mute()
 
 
 func press_delay_ms(player: int) -> float:
@@ -70,12 +100,61 @@ func commit() -> void:
 
 
 func apply() -> void:
+	AudioServer.set_bus_volume_linear(0, master_volume)
+	_apply_mute()
 	_set_bus_volume(&"Music", music_volume)
 	_set_bus_volume(&"SFX", sfx_volume)
+	if not _can_save:
+		return  # tests and recordings decide these for themselves
+	_apply_window()
+	if _has_changed("vsync"):
+		# Mailbox shows the newest picture without waiting. Where there is none, Godot takes the normal kind.
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX if vsync else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = max_fps
+	if _has_changed("output_device") and output_device in AudioServer.get_output_device_list():
+		AudioServer.output_device = output_device
+
+
+func _apply_window() -> void:
+	var mode := DisplayServer.WINDOW_MODE_WINDOWED
+	if fullscreen:
+		mode = DisplayServer.WINDOW_MODE_FULLSCREEN if borderless else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	var now := DisplayServer.window_get_mode()
+	var was_full := now == DisplayServer.WINDOW_MODE_FULLSCREEN or now == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if now != mode and (fullscreen or was_full):
+		DisplayServer.window_set_mode(mode)
+	# Only when it was changed here: people can also drag the window to any size they like.
+	if not fullscreen and (_has_changed("window_height") or was_full):
+		var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		var size := window_size(mini(window_height, window_heights(screen.size)[-1]))
+		if DisplayServer.window_get_size() != size:
+			DisplayServer.window_set_size(size)
+			@warning_ignore("integer_division")
+			DisplayServer.window_set_position(screen.position + (screen.size - size) / 2)
+
+
+static func window_size(height: int) -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(height * 16 / 9, height)
+
+
+## The window sizes that fit on this screen. There is always at least one.
+static func window_heights(screen: Vector2i) -> Array:
+	var fitting := WINDOW_HEIGHTS.filter(func(height: int) -> bool: return height <= screen.y and window_size(height).x <= screen.x)
+	return fitting if not fitting.is_empty() else [WINDOW_HEIGHTS[0]]
+
+
+## True whenever the setting is not what it was the last time somebody asked.
+func _has_changed(key: String) -> bool:
+	if _applied.get(key) == get(key):
+		return false
+	_applied[key] = get(key)
+	return true
+
+
+func _apply_mute() -> void:
 	if _can_save:
-		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-		if DisplayServer.window_get_mode() != mode and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
-			DisplayServer.window_set_mode(mode)
+		AudioServer.set_bus_mute(0, master_volume <= 0.001 or (mute_in_background and _is_in_background))
 
 
 ## Multiply any flash or shake by this.

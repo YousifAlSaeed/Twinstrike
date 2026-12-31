@@ -47,6 +47,7 @@ func show_stopped(title: String, message: String) -> void:
 
 ## `progress` is how far into the song they got, from 0 to 1. `part` is the name of the part they got to.
 func show_severed(progress: float, advice: String, part: String = "") -> void:
+	notice = ""  # an old one from a pause would cover the first line
 	_open("LINK SEVERED", ["YOU GOT %d%% OF THE WAY" % floori(progress * 100.0), advice], Palette.DANGER, false, 0.7, part)
 
 

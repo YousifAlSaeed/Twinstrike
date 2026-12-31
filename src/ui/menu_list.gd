@@ -26,6 +26,7 @@ var _rows: Array[Dictionary] = []   ## { id, label, value } where value is a Cal
 var _locked_for: float = 0.0
 var _patience: float = 0.0
 var _no_clicks_for: float = 0.0     ## the second half of a double click must not land on the next page
+var _pointed_at: int = -1           ## the row under the mouse, or -1
 var _held_for: float = 0.0
 var _accept_for: float = -1.0       ## how long accept has been held on `hold_row`, below 0 when it isn't
 var _time: float = 0.0
@@ -44,6 +45,7 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 	_accept_for = -1.0
 	_locked_for = lock
 	_no_clicks_for = 0.5
+	_pointed_at = -1
 	_patience = PATIENCE if lock >= LONG_LOCK else 0.0
 	queue_redraw()
 
@@ -142,9 +144,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var mouse: Vector2 = (make_input_local(event) as InputEventMouse).position
 	var row := floori(mouse.y / row_height + 0.5)
+	var is_new := row != _pointed_at  # a mouse that only trembles must not undo what the keyboard chose
+	_pointed_at = row
 	if absf(mouse.x) > width * 0.5 or row < 0 or row >= _rows.size():
+		_pointed_at = -1
 		return
-	if event is InputEventMouseMotion and row != selected:
+	if event is InputEventMouseMotion and is_new and row != selected:
 		selected = row
 		Sfx.play("ui_move")
 	elif event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _no_clicks_for <= 0.0:

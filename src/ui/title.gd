@@ -9,6 +9,7 @@ const CARD := Vector2(500, 424)
 const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
 const LEVEL_CARD := Rect2(615, 176, 690, 262)
 const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
+const LOOK_EVERY := 1.0             ## seconds between two looks whether Tailscale is on
 const RANK_COLORS := { "S": Palette.WINDOW, "A": Palette.SAFE, "B": Palette.WARDEN, "C": Palette.RESONANCE, "D": Palette.STATIC }
 
 const LOOP := [
@@ -76,6 +77,7 @@ var _best: Dictionary = {}          ## the record of the chosen level, empty if 
 var _level: int = 0
 var _address: String = ""            ## what is typed on the join page
 var _has_tailscale: bool = false
+var _next_look: float = 0.0         ## when to look again whether Tailscale is on
 var _copied_for: float = 0.0        ## seconds that COPIED is still shown
 
 @onready var _menu: MenuList = $Menu
@@ -194,6 +196,8 @@ func _process(delta: float) -> void:
 	_backdrop.set_shader_parameter("pulse", _pulse() * 0.6 * Settings.flash_scale())
 	_backdrop.set_shader_parameter("flash", Settings.flash_scale())
 	_backdrop.set_shader_parameter("energy", 0.45)
+	if _page == Page.ONLINE and _time >= _next_look:
+		_look_for_tailscale()
 	queue_redraw()
 
 
@@ -248,7 +252,7 @@ func _on_chosen(id: StringName) -> void:
 		&"join":
 			_address = Online.clean(Settings.last_host)
 			_open(Page.JOIN)
-		&"paste": _address = Online.clean(DisplayServer.clipboard_get())
+		&"paste": _set_address(DisplayServer.clipboard_get())
 		&"call":
 			if not _address.is_empty():
 				Settings.last_host = _address
@@ -308,9 +312,17 @@ func _on_adjusted(id: StringName, direction: int) -> void:
 # --- online
 
 func _open_online() -> void:
-	_has_tailscale = not Online.tailscale_address().is_empty()
+	_look_for_tailscale()
 	Session.start_duo()  # whoever was the partner before is not here any more
 	_open(Page.ONLINE, 0 if Online.is_host or Settings.last_host.is_empty() else 1)
+
+
+## Again and again while the page is open: people read here that it is off, and go and turn it on.
+func _look_for_tailscale() -> void:
+	_next_look = _time + LOOK_EVERY
+	_has_tailscale = not Online.tailscale_address().is_empty()
+	if _has_tailscale and Online.notice == Online.MESSAGES[Online.End.NO_TAILSCALE]:
+		Online.notice = ""
 
 
 func _on_online_changed() -> void:
@@ -339,11 +351,18 @@ func _take_hosts_level() -> void:
 ## The keyboard writes into the address. A gamepad can only pick the one that was used last time.
 func _type(key: InputEventKey) -> void:
 	if key.keycode == KEY_BACKSPACE:
-		_address = "" if key.ctrl_pressed else _address.left(-1)
+		_set_address("" if key.ctrl_pressed else _address.left(-1))
 	elif key.keycode == KEY_V and key.is_command_or_control_pressed():
-		_address = Online.clean(DisplayServer.clipboard_get())
+		_set_address(DisplayServer.clipboard_get())
 	elif key.unicode > 32:
-		_address = Online.clean(_address + String.chr(key.unicode))
+		_set_address(_address + String.chr(key.unicode))
+
+
+## Whatever row was chosen before, Enter joins now, as it says at the bottom of the page.
+func _set_address(text: String) -> void:
+	_address = Online.clean(text)
+	if not _address.is_empty():
+		_menu.selected = 0
 
 
 func _choose_level(index: int) -> void:

@@ -153,6 +153,21 @@ func test_addresses() -> void:
 		check(not Online.is_tailscale(bad), "%s is not" % bad)
 
 
+func test_only_tailscale_counts_as_tailscale() -> void:
+	var home := { "name": "{1}", "friendly": "Wi-Fi", "addresses": ["fe80::1", "192.168.1.5"] }
+	var provider := { "name": "wwan0", "friendly": "Mobile", "addresses": ["100.70.1.1"] }
+	var windows := { "name": "{2}", "friendly": "Tailscale", "addresses": ["fd7a:115c:a1e0::1", "100.101.1.2"] }
+	var linux := { "name": "tailscale0", "friendly": "tailscale0", "addresses": ["100.101.1.3"] }
+	var mac := { "name": "utun4", "friendly": "utun4", "addresses": ["100.101.1.4"] }
+	var off := { "name": "{2}", "friendly": "Tailscale", "addresses": ["fe80::2", "169.254.83.107"] }
+	check_equal(Online.pick_address([home, provider, windows], false), "100.101.1.2", "on Windows")
+	check_equal(Online.pick_address([provider, linux], false), "100.101.1.3", "on Linux")
+	check_equal(Online.pick_address([home, mac], true), "100.101.1.4", "on a Mac")
+	check_equal(Online.pick_address([home, provider, off], false), "", "a provider's address is not enough when Tailscale is off")
+	check_equal(Online.pick_address([home, provider], true), "", "on a Mac neither")
+	check_equal(Online.pick_address([], false), "", "no network at all")
+
+
 func test_every_message_can_be_drawn() -> void:
 	for message: String in Online.MESSAGES.values():
 		for letter in message:

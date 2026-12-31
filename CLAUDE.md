@@ -107,6 +107,7 @@ After a balance change, run `tools/run_tests.sh playthrough playthrough2 playthr
 - **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, and both tools point `Records.path` somewhere else.
 - **Losing window focus pauses the fight.** When you automate the game, set `battle.pause_on_focus_loss = false`.
 - **Two online games on one PC keep pausing each other**, because only one window can have the focus. The tests turn `pause_on_focus_loss` off.
+- **An online fight outlives itself for a moment.** After START AGAIN the old `Battle` is still there while the screen goes dark, but `Online` is already at the next fight. Anything a `Battle` tells the partner has to ask `_is_on()` first.
 - **ENet's reliable packets are too slow after a gap**: it doubles the waiting time with every try. `Online._post()` repeats important messages itself, and ENet's own way is only used for hello and goodbye.
 - **Without a window there is no real sound card.** Godot's pretend one starts songs up to 93 ms late, so the two-game tests can't be strict about time. `TWIN_AUDIO=WASAPI tools/run_tests.sh twogames` uses the real one, muted, on Windows.
 - **Don't edit `tools/run_tests.sh` while it runs.** Bash reads it bit by bit and gets lost.

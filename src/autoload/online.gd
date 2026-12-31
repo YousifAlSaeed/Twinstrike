@@ -106,6 +106,11 @@ func me() -> int:
 	return 0 if is_host else 1
 
 
+## The number of the fight that is on, or that is being loaded.
+func fight_number() -> int:
+	return _fight
+
+
 ## Milliseconds a message needs to the partner.
 func lag_ms() -> float:
 	return _clock.lag_ms()
@@ -118,12 +123,19 @@ func quiet_for() -> float:
 
 ## This computer's own address in the Tailscale network, or nothing if it is off.
 static func tailscale_address() -> String:
-	var found := ""
-	for network in IP.get_local_interfaces():
-		for one: String in network.addresses:
-			if is_tailscale(one) and (found.is_empty() or "tailscale" in str(network.friendly).to_lower()):
-				found = one
-	return found
+	return pick_address(IP.get_local_interfaces(), OS.get_name() == "macOS")
+
+
+## Some internet providers use the same range of addresses, and nobody there should be able to knock. So the network
+## has to be called Tailscale. Only a Mac gives it a name that says nothing, like utun4.
+static func pick_address(networks: Array, is_mac: bool) -> String:
+	for network: Dictionary in networks:
+		var name := ("%s %s" % [network.name, network.friendly]).to_lower()
+		if "tailscale" in name or (is_mac and "utun" in name):
+			for one: String in network.addresses:
+				if is_tailscale(one):
+					return one
+	return ""
 
 
 ## Tailscale gives every computer an address from 100.64.0.0 to 100.127.255.255.

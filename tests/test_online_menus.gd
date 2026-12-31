@@ -76,6 +76,11 @@ func test_typing_an_address() -> void:
 		title._type(_letter(letter))
 	check_equal(title._address, "my-pc.7", "nothing else can")
 	check_equal(title._page, Title.Page.JOIN, "typing does nothing else in the menu")
+	title._menu.selected = 1
+	title._set_address("")
+	check_equal(title._menu.selected_id(), &"paste", "after pasting nothing one can try again")
+	title._set_address(" 100.64.1.2\n")
+	check_equal([title._address, title._menu.selected_id()], ["100.64.1.2", &"call"], "after pasting an address Enter joins")
 	await _tap(KEY_ESCAPE)
 	check_equal(title._page, Title.Page.ONLINE, "Escape goes back")
 	Settings.last_host = ""
@@ -87,6 +92,33 @@ func _letter(letter: String) -> InputEventKey:
 	event.unicode = letter.unicode_at(0)
 	event.pressed = true
 	return event
+
+
+## The pointer is still on PASTE after a click there, and nobody holds a mouse perfectly still.
+func test_a_mouse_that_trembles_after_paste() -> void:
+	var title := _title()
+	title._on_chosen(&"online")
+	title._on_chosen(&"join")
+	title._address = ""
+	var paste := title._menu.global_position + Vector2(0, title._menu.row_height)
+	await _wait(0.2)
+	_point_at(title, paste)
+	check_equal(title._menu.selected_id(), &"paste", "pointing at a row chooses it")
+	title._set_address("100.64.1.2")
+	_point_at(title, paste + Vector2(3, 2))
+	check_equal(title._menu.selected_id(), &"call", "a small movement there doesn't take Enter away from JOIN")
+	_point_at(title, paste + Vector2(0, title._menu.row_height))
+	check_equal(title._menu.selected_id(), &"back", "moving to another row does")
+	_point_at(title, paste + Vector2(900, 0))
+	_point_at(title, paste)
+	check_equal(title._menu.selected_id(), &"paste", "and so does coming back")
+	await _put_away(title)
+
+
+func _point_at(title: Title, at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	title._menu._unhandled_input(event)
 
 
 func test_the_whole_way_in_with_the_keyboard() -> void:
@@ -185,6 +217,85 @@ func test_cancelling() -> void:
 	title._go_back()
 	check_equal([title._page, Online.notice], [Title.Page.MAIN, ""], "leaving the page forgets the message")
 	await _put_away(title)
+
+
+func test_the_page_notices_that_tailscale_was_turned_on() -> void:
+	var title := _title()
+	title._open_online()
+	var really := title._has_tailscale
+	title._has_tailscale = not really  # as if somebody had just changed it
+	check(await _until(func() -> bool: return title._has_tailscale == really, Title.LOOK_EVERY + 1.0), "it looks again by itself")
+	Online.host("")
+	title._look_for_tailscale()
+	check_equal(Online.notice.is_empty(), really, "the message that it is off goes away when it is on")
+	await _put_away(title)
+
+
+func _fight_with_a_guest(title: Title) -> Battle:
+	check(await _host_with_a_guest(title), "a guest comes in")
+	title._on_chosen(&"start")
+	var battle: Battle = (load(Session.BATTLE) as PackedScene).instantiate()
+	battle.pause_on_focus_loss = false
+	add_child(battle)
+	return battle
+
+
+func test_the_lost_screen_forgets_old_messages() -> void:
+	var title := _title()
+	var battle := await _fight_with_a_guest(title)
+	battle.menu.show_pause()
+	battle.menu.notice = "YOUR PARTNER PAUSED"
+	battle.menu.show_severed(0.5, "ADVICE")
+	check_equal(battle.menu.notice, "", "which is not said again when the fight is lost")
+	battle.state = Battle.State.SEVERED
+	Online.ready_came.emit()
+	check_equal(battle.menu.notice, "", "and a late answer to the pause changes nothing")
+	battle.free()
+	await _put_away(title)
+
+
+## The partner paused just before the end, and doesn't come back.
+func test_nobody_has_to_wait_for_ever_at_the_end() -> void:
+	var title := _title()
+	var battle := await _fight_with_a_guest(title)
+	var called := [0]
+	guest.lobby_called.connect(func() -> void: called[0] += 1)
+	var escape := InputEventAction.new()
+	escape.action = &"ui_cancel"
+	escape.pressed = true
+	battle._finish()
+	battle._unhandled_input(escape)
+	await _wait(0.3)
+	check_equal(called[0], 0, "a press at the very end doesn't throw the results away")
+	await _wait(1.0)
+	battle._unhandled_input(escape)
+	check(await _until(func() -> bool: return called[0] == 1 and Session.last_request == Session.TITLE), "after a while Escape takes both to the lobby")
+	battle.free()
+	await _put_away(title)
+
+
+## Changes scenes for real, so this test steps out of the way first.
+func test_a_partner_who_leaves_while_the_screen_goes_dark() -> void:
+	var title := _title()
+	check(await _host_with_a_guest(title), "a guest comes in")
+	var tests := get_tree().current_scene
+	get_tree().current_scene = null  # so that the tests stay
+	Session.is_pinned = false
+	title._on_chosen(&"start")
+	check(Session._is_changing, "the fight is on its way")
+	Online._fail(Online.End.LEFT)
+	title.free()
+	check(await _until(func() -> bool: return get_tree().current_scene != null and not Session._is_changing), "the scene changes")
+	var scene := get_tree().current_scene
+	Session.is_pinned = true
+	check(scene is Title and scene._page == Title.Page.ONLINE, "to the online page, not to a fight without a partner (%s)" % scene.name)
+	check_equal(Online.notice, Online.MESSAGES[Online.End.LEFT], "which says what happened")
+	scene.free()
+	get_tree().current_scene = tests
+	Online.leave()
+	_hang_up()
+	Session.schemes = [ControlScheme.create(LEFT), ControlScheme.create(RIGHT)]
+	await _wait(Session.FADE + 0.1)
 
 
 func test_results_with_and_without_the_partner() -> void:

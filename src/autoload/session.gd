@@ -51,7 +51,9 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(_on_pad_changed)
 
 
-func go_to(scene: String) -> void:
+## `needs_partner` is for an online fight. If the partner leaves before the screen is dark, it goes to the title
+## instead, which says what happened.
+func go_to(scene: String, needs_partner: bool = false) -> void:
 	last_request = scene
 	if _is_changing or is_pinned:
 		return
@@ -59,6 +61,8 @@ func go_to(scene: String) -> void:
 	var fade := create_tween()
 	fade.tween_property(_curtain, "color:a", 1.0, FADE)
 	await fade.finished
+	if needs_partner and not Online.is_linked():
+		scene = TITLE
 	get_tree().paused = false
 	get_tree().change_scene_to_file(scene)
 	await get_tree().process_frame
@@ -69,19 +73,19 @@ func go_to(scene: String) -> void:
 
 ## The partner's computer has already gone to a scene, so this one has to go there too, even if it is in the
 ## middle of a change.
-func follow(scene: String) -> void:
+func follow(scene: String, needs_partner: bool = false) -> void:
 	_followed = scene
 	while _is_changing:
 		await get_tree().process_frame
 	if _followed == scene:
 		_followed = ""
-		go_to(scene)
+		go_to(scene, needs_partner)
 
 
 func _on_online_fight() -> void:
 	song_path = SONGS[Online.song]
 	start_phase = Online.part
-	follow(BATTLE)
+	follow(BATTLE, true)
 
 
 func _on_online_lobby() -> void:

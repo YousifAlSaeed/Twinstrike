@@ -17,7 +17,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Some of them | `tools/run_tests.sh link judge` |
 | Two real games playing one whole song together over a bad line | `tools/run_tests.sh twogameslong`. Takes minutes, so it is not in the usual set |
 | Take pictures of the game at any beat | `godot --path . res://tests/snapshots.tscn -- out=<folder> beats=27,61.5 labels=keys level=1` (0 is the lesson) |
-| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed`. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
+| Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,calibration,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio` and `calibration` are the four tabs of the options, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
@@ -88,6 +88,7 @@ The parts of `BattleSim`:
 | Adding a level or a boss | the list in `docs/CHARTING.md`, under "Adding a level" |
 | Buttons in a fight | `control_scheme.gd` |
 | Buttons in menus | `ui_accept` and `ui_cancel` in the project settings. Godot 4.8 gives them no gamepad button by itself |
+| An option, or its tab | `_option_rows()`, `HELP` and `_on_adjusted()` in `title.gd`, `SAVED` in `settings.gd` |
 | Colours | `palette.gd` |
 | How a hit looks and sounds | `feedback.gd` |
 | What the two computers tell each other | `wire.gd` for the layout, `online.gd` for the rest. Raise `SameGame.PROTOCOL` when a message changes, or when a rule changes that isn't a constant |
@@ -104,7 +105,8 @@ After a balance change, run `tools/run_tests.sh playthrough playthrough2 playthr
 - **The first entry of `Session.SONGS` is the lesson.** It has its own balance test, because nobody should be able to lose it. The lobby opens on the level that was started last.
 - **Commit the `.uid` files.** Godot uses them to find scripts.
 - **Some fight buttons also mean "accept"**: A on a gamepad, Space and Enter. That is why START in the lobby has to be held (`MenuList.hold_row`), and why menus after a fight ignore input for a moment.
-- **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, and both tools point `Records.path` somewhere else.
+- **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, the snapshot tool turns that off, and both tools point `Records.path` somewhere else.
+- **A gamepad is ignored while another window has the focus** (a project setting). Without it, Godot hears a gamepad that is playing a different game, and that once changed somebody's saved options.
 - **Losing window focus pauses the fight.** When you automate the game, set `battle.pause_on_focus_loss = false`.
 - **Two online games on one PC keep pausing each other**, because only one window can have the focus. The tests turn `pause_on_focus_loss` off.
 - **An online fight outlives itself for a moment.** After START AGAIN the old `Battle` is still there while the screen goes dark, but `Online` is already at the next fight. Anything a `Battle` tells the partner has to ask `_is_on()` first.

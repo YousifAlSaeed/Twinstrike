@@ -154,7 +154,7 @@ Measured from the exact beat, either side:
 - A press counts for the note it is closest to, so one missed note in a fast run doesn't spoil the next ones.
 - Pressing a lane with nothing in it costs nothing, but it uses up the press, so mashing gives you early Goods and no Windows.
 - Holds only need a good start and to be held. There is no release timing.
-- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The average of the middle half counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned under Options, and the results screen offers to correct whatever error is left.
+- **Calibration.** A TV and a laptop differ by more than a whole Perfect window, so the game measures it. Each player taps to 16 beats they only hear, then on 16 notes they only see (plus four to warm up in each part). Taps on the picture give that player's *press delay*. Taps on the sound minus taps on the picture give the *sound delay*, which is shared. The average of the middle half counts, so a slip or two changes nothing, and taps that scatter by more than 45 ms are refused. Everything is saved, can be fine-tuned in the Calibration tab of the options, and the results screen offers to correct whatever error is left.
 
 ## 2.7 Combos and score
 
@@ -180,7 +180,7 @@ S needs 95, A 86, B 75, C 60, and anything lower is a D. Accuracy alone is only 
 
 - **Link severed** (hard fail): the shared Integrity bar reaches 0. The song winds down like a dying motor, the screen says what cost you the most, and one button restarts. There are no separate lives, so nobody ever sits out.
 - **It's still running** (soft fail): the song ends and the boss is alive. You see your results, but the rank is capped at D. This is what happens if you defend perfectly and never cash in your Windows.
-- **No-fail** is a switch in the options for learning a level or playing with someone new.
+- **No-fail** is a switch in the options, under Game, for learning a level or playing with someone new.
 - **The lesson**, Metronome, can't be lost either, and its last hit always finishes the machine if at least one of you lands it. A first try should end with the ending.
 - **Practice** starts at a later part of the song. Pick the part in the lobby, or take the offer on the losing screen to go back to the part that beat you. The music comes in 8 beats early so hands can find their place. The boss has already taken its share of the damage, and a little more, because your Charge starts out empty. Practice gives no rank and no record: both are for the whole song.
 

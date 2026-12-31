@@ -115,6 +115,30 @@ func test_stopping_changes_nothing() -> void:
 	screen.free()
 
 
+func test_b_goes_back_but_not_while_tapping() -> void:
+	var b := InputEventJoypadButton.new()
+	b.button_index = JOY_BUTTON_B
+	b.pressed = true
+	Session.last_request = ""
+	var screen := _open_screen()
+	screen._devices = [0, 1] as Array[int]
+	screen._on_chosen(&"start")
+	screen._input(b)
+	check_equal(screen._step, 1, "here it is a tap")
+	check_equal(screen._tests[0].count(TapTest.Row.HEARD), 1, "and it counts")
+	screen._show_result()
+	screen._input(b)
+	check_equal(screen._step, 3, "one tap too many doesn't close the result")
+	screen._menu._locked_for = 0.0
+	screen._input(b)
+	check_equal(screen._step, 0, "a later one does")
+	check_equal(Session.last_request, "", "one page at a time")
+	screen._menu._locked_for = 0.0
+	screen._input(b)
+	check_equal(Session.last_request, Session.TITLE, "then it leaves")
+	screen.free()
+
+
 func _open_screen() -> Node2D:
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
 	Session.is_pinned = true

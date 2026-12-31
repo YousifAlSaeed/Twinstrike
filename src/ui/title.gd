@@ -4,10 +4,15 @@ extends Node2D
 ## every button), options, a guide to the notes, and the way to a partner on another computer.
 
 enum Page { MAIN, LOBBY, GUIDE, OPTIONS, ONLINE, JOIN, WAIT }
+enum Tab { GAME, DISPLAY, AUDIO, CALIBRATION }   ## of the options page. Their names are on the screen
 
 const CARD := Vector2(500, 424)
 const CARD_AT: Array[Vector2] = [Vector2(48, 340), Vector2(1372, 340)]
 const LEVEL_CARD := Rect2(615, 176, 690, 262)
+const TAB_SIZE := Vector2(236, 56)
+const TABS_AT := Vector2(960, 330)  ## the middle of the row of tabs
+const TAB_KEYS := { KEY_Q: -1, KEY_E: 1 }
+const TAB_BUTTONS := { JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1 }
 const KEYBOARD := -1               ## stands for the keyboard and mouse where a gamepad's number is expected
 const LOOK_EVERY := 1.0             ## seconds between two looks whether Tailscale is on
 const RANK_COLORS := { "S": Palette.WINDOW, "A": Palette.SAFE, "B": Palette.WARDEN, "C": Palette.RESONANCE, "D": Palette.STATIC }
@@ -69,6 +74,8 @@ const HELP := {
 }
 
 var _page: Page = Page.MAIN
+var _tab: Tab = Tab.GAME             ## which part of the options is open
+var _pointed_tab: int = -1           ## the tab under the mouse, or -1
 var _time: float = 0.0
 var _beat: float = 0.0
 var _device: int = KEYBOARD          ## what was used last
@@ -100,6 +107,9 @@ func _ready() -> void:
 	if _page == Page.MAIN:
 		_open(Page.LOBBY if Session.opens_lobby or Online.is_linked() else Page.MAIN)
 	Session.opens_lobby = false
+	if Session.opens_calibration and _page == Page.MAIN:
+		_open_tab(Tab.CALIBRATION)
+	Session.opens_calibration = false
 	_music.finished.connect(_music.play)
 	_play_music()
 
@@ -168,20 +178,40 @@ func _open(page: Page, start_at: int = 0) -> void:
 			_menu.position = Vector2(960, 720)
 			_menu.open([[&"copy", "COPY THE ADDRESS"], [&"back", "CANCEL"]] if Online.is_host else [[&"back", "CANCEL"]])
 		Page.OPTIONS:
-			_menu.position = Vector2(960, 290)
-			_menu.open([
+			_menu.position = Vector2(960, 430)
+			_menu.open(_option_rows() + [[&"back", "BACK"]], 0.15, start_at)
+
+
+func _open_tab(tab: Tab) -> void:
+	_tab = tab
+	_open(Page.OPTIONS)
+	_menu.wait_for_release()  # whoever still holds left or right meant the tab before
+
+
+func _option_rows() -> Array:
+	match _tab:
+		Tab.GAME:
+			return [
 				[&"no_fail", "NO-FAIL", func() -> String: return _on_off(Settings.no_fail)],
 				[&"note_speed", "NOTE SPEED", func() -> String: return "%d" % Settings.note_speed],
-				[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
-				[&"press_delay_1", "PRESS DELAY P1", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p1_ms)],
-				[&"press_delay_2", "PRESS DELAY P2", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p2_ms)],
+				[&"hints", "HINTS", func() -> String: return _on_off(Settings.show_hints)],
+			]
+		Tab.DISPLAY:
+			return [
+				[&"fullscreen", "FULL SCREEN", func() -> String: return _on_off(Settings.fullscreen)],
+				[&"flashing", "LESS FLASHING", func() -> String: return _on_off(Settings.reduced_flashing)],
+			]
+		Tab.AUDIO:
+			return [
 				[&"music", "MUSIC", func() -> String: return "%d%%" % roundi(Settings.music_volume * 100.0)],
 				[&"sfx", "EFFECTS", func() -> String: return "%d%%" % roundi(Settings.sfx_volume * 100.0)],
-				[&"flashing", "LESS FLASHING", func() -> String: return _on_off(Settings.reduced_flashing)],
-				[&"hints", "HINTS", func() -> String: return _on_off(Settings.show_hints)],
-				[&"fullscreen", "FULL SCREEN", func() -> String: return _on_off(Settings.fullscreen)],
-				[&"back", "BACK"],
-			])
+			]
+	return [
+		[&"calibrate", "CALIBRATE"],
+		[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
+		[&"press_delay_1", "PRESS DELAY P1", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p1_ms)],
+		[&"press_delay_2", "PRESS DELAY P2", func() -> String: return "%+d MS" % roundi(Settings.press_delay_p2_ms)],
+	]
 
 
 func _process(delta: float) -> void:
@@ -223,6 +253,8 @@ func _input(event: InputEvent) -> void:
 
 ## B goes back, except in the lobby: there it is one of the buttons people are trying out.
 func _unhandled_input(event: InputEvent) -> void:
+	if _page == Page.OPTIONS:
+		_read_tabs(event)
 	if _page == Page.MAIN or not event.is_action_pressed("ui_cancel"):
 		return
 	if _page == Page.LOBBY and event is InputEventJoypadButton:
@@ -230,6 +262,34 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	Sfx.play("ui_move")
 	_go_back()
+
+
+## The two buttons next to the tabs, or a click on one. Left and right are taken: they change a value.
+func _read_tabs(event: InputEvent) -> void:
+	var tab: int = _tab
+	if event is InputEventMouse:
+		_pointed_tab = _tab_at((make_input_local(event) as InputEventMouse).position)
+		if event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT and _pointed_tab >= 0:
+			tab = _pointed_tab
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+		tab += TAB_KEYS.get(event.physical_keycode, 0)
+	elif event is InputEventJoypadButton and event.is_pressed():
+		tab += TAB_BUTTONS.get(event.button_index, 0)
+	if tab != _tab:
+		get_viewport().set_input_as_handled()
+		Sfx.play("ui_move")
+		_open_tab(posmod(tab, Tab.size()) as Tab)
+
+
+func _tab_area(tab: int) -> Rect2:
+	return Rect2(TABS_AT + Vector2((tab - Tab.size() * 0.5) * TAB_SIZE.x, -TAB_SIZE.y * 0.5), TAB_SIZE)
+
+
+func _tab_at(point: Vector2) -> int:
+	for tab: int in Tab.values():
+		if _tab_area(tab).has_point(point):
+			return tab
+	return -1
 
 
 func _on_chosen(id: StringName) -> void:
@@ -262,8 +322,10 @@ func _on_chosen(id: StringName) -> void:
 			DisplayServer.clipboard_set(Online.address)
 			_copied_for = 2.0
 		&"guide": _open(Page.GUIDE)
-		&"calibrate": Session.go_to(Session.CALIBRATE)
-		&"options": _open(Page.OPTIONS)
+		&"calibrate":
+			Session.opens_calibration = _page == Page.OPTIONS  # come back to where it was started
+			Session.go_to(Session.CALIBRATE)
+		&"options": _open_tab(Tab.GAME)
 		&"back": _go_back()
 		&"quit":
 			_music.stop()
@@ -402,8 +464,32 @@ func _draw() -> void:
 		Page.GUIDE:
 			_draw_guide()
 		Page.OPTIONS:
-			_draw_logo(Vector2(960, 116), 84.0)
-			_draw_help(1016.0)
+			_draw_logo(Vector2(960, 160), 110.0)
+			_draw_tabs()
+			_draw_help(980.0)
+
+
+## The open tab stands on the line, the others hang back. The buttons that switch are at both ends, by the
+## name they have on whatever was used last.
+func _draw_tabs() -> void:
+	var line := TABS_AT.y + TAB_SIZE.y * 0.5
+	var half := Tab.size() * TAB_SIZE.x * 0.5
+	for tab: int in Tab.values():
+		var area := _tab_area(tab).grow_individual(-4.0, 0.0, -4.0, 0.0)
+		var is_open := tab == _tab
+		draw_rect(area, Color(Palette.INK.lerp(Palette.WARDEN, 0.20), 0.94) if is_open else Color(Palette.PANEL, 0.90))
+		if is_open:
+			draw_line(area.position, area.position + Vector2(area.size.x, 0), Palette.hot(Palette.TEXT, 1.2), 5.0)
+		VectorFont.draw(self, Tab.keys()[tab], area.get_center(), 19.0, Palette.TEXT if is_open or tab == _pointed_tab else Palette.DIM)
+	draw_line(Vector2(TABS_AT.x - half, line), Vector2(TABS_AT.x + half, line), Palette.hot(Palette.TEXT, 1.0), 3.0)
+	var hands := ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT if _device == KEYBOARD else ControlScheme.Type.GAMEPAD, _device)
+	for side in 2:
+		var at := TABS_AT + Vector2((half + 48.0) * (side * 2 - 1), 0)
+		var lane := side * 2 if _device == KEYBOARD else side + 1  # Q and E, LB and RB
+		var cap := Rect2(at - Vector2(30, 23), Vector2(60, 46))
+		draw_rect(cap, Color(Palette.PANEL, 0.90))
+		draw_rect(cap, Palette.DIM, false, 2.0)
+		VectorFont.draw(self, hands.button_label(Role.WARDEN, lane), at, 19.0, Palette.TEXT)
 
 
 func _draw_help(y: float) -> void:

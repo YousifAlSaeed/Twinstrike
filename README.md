@@ -48,7 +48,7 @@ You use a different set of buttons for each role, so a swap means moving your ha
 | **Alone, keyboard, two hands** | `D` `F` `J` `K` | `E` `R` `U` `I` | `Space` |
 | **Gamepad** | `X` `A` `Y` `B` | `LT` `LB` `RB` `RT` | D-pad |
 
-`Esc` or Start pauses. `F11` switches full screen. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
+`Esc` or Start pauses, and again to carry on. `F11` switches full screen. In the menus, `A` on a gamepad picks and `B` goes back. In the lobby `B` is one of the buttons you try out, so pick **BACK** there. The options have four tabs: **GAME**, **DISPLAY**, **AUDIO** and **CALIBRATION**. Switch with `Q` and `E`, with `LB` and `RB`, or click one. To use a gamepad, press any button on it in the lobby, where you also pick the level and can try your buttons. If a gamepad comes loose during a fight, the game pauses until it is back. Two gamepads are the most comfortable way to play. Many keyboards can't register eight fingers at once.
 
 ## How a fight works
 
@@ -58,9 +58,9 @@ You use a different set of buttons for each role, so a swap means moving your ha
 4. All of this fills the **Charge**. When it is full, the Striker's next big hit is a **Breaker**, and for a while every block the Warden makes opens a Window.
 5. When a bright line comes down the lanes, you swap roles as it reaches your buttons.
 
-**HOW TO PLAY** on the title screen shows every note. Playing for the first time? Start with the lesson, **METRONOME**, or turn on **NO-FAIL** in the options. Stuck on one part? **START AT** in the lobby lets you practise from there, and so does the menu after a loss.
+**HOW TO PLAY** on the title screen shows every note. Playing for the first time? Start with the lesson, **METRONOME**, or turn on **NO-FAIL** under **OPTIONS > GAME**. Stuck on one part? **START AT** in the lobby lets you practise from there, and so does the menu after a loss.
 
-**Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. If your hits still read as early or late, the results screen says by how much and can fix it for you.
+**Do CALIBRATE once** before your first fight. It takes half a minute: tap to a beat you hear, then on notes you see. The game works out how late your sound, screen and buttons are and remembers it for every fight after that. Do it again when you change headphones, speakers, screen or gamepads. It is on the title screen, and also under **OPTIONS > CALIBRATION**, where you can change the numbers yourself. If your hits still read as early or late, the results screen says by how much and can fix it for you.
 
 ![A role swap coming down the lanes](docs/images/swap.jpg)
 

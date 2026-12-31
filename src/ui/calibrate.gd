@@ -175,11 +175,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event.is_pressed() or event.is_echo() or not (event is InputEventKey or event is InputEventJoypadButton):
 		return
-	if event.is_action("ui_cancel") and event is InputEventKey or _is_pad_menu_button(event):
+	if event.is_action("ui_cancel") and (event is InputEventKey or _is_menu_open()) or _is_pad_menu_button(event):
 		get_viewport().set_input_as_handled()
 		if _is_testing() or _step == Step.RESULT:
 			_show_intro()
-		elif event is InputEventKey:
+		elif not _is_pad_menu_button(event):
 			Session.go_to(Session.TITLE)
 		return
 	_tap(event)
@@ -203,6 +203,11 @@ func _tap(event: InputEvent) -> void:
 		return
 	_flash[player] = 1.0
 	_tests[player].add(_row(), TapTest.after_beat_ms(_clock.input_time(player), _chart.sec_per_beat))
+
+
+## B is one of the buttons people tap with, so it only goes back while a menu is there and listening.
+func _is_menu_open() -> bool:
+	return not _is_testing() and not _menu.is_locked()
 
 
 func _is_pad_menu_button(event: InputEvent) -> bool:

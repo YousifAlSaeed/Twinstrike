@@ -4,7 +4,7 @@ extends Node
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,calibrate,hear,see,measured,results,pause,severed,
+##   screens=title,lobby,solo,guide,options,display,audio,calibration (the four tabs of the options),calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   part=2                        start at this part of the song, as in practice, counted from 0
@@ -20,6 +20,9 @@ var _darkroom := SubViewport.new()
 
 
 func _ready() -> void:
+	Settings._can_save = false  # a real window saves, and these are the player's own settings
+	for action in InputMap.get_actions():
+		InputMap.action_erase_events(action)  # nobody may move the cursor while the pictures are taken
 	_set_up_darkroom()
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -52,6 +55,10 @@ func _ready() -> void:
 		voice.stop()
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
+
+
+func _input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
 
 
 func _take_beats() -> void:
@@ -98,10 +105,14 @@ func _take_screen(screen: String) -> void:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
 			node._open(Title.Page.LOBBY, 4)
+		"options", "display", "audio", "calibration":
+			node = (load(Session.TITLE) as PackedScene).instantiate()
+			add_child(node)
+			node._open_tab({ "options": Title.Tab.GAME, "display": Title.Tab.DISPLAY, "audio": Title.Tab.AUDIO, "calibration": Title.Tab.CALIBRATION }[screen])
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "options": Title.Page.OPTIONS }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()

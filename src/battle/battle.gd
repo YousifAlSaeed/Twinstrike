@@ -133,6 +133,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		wants_pause = (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
 	if event is InputEventJoypadButton and event.is_pressed() and state == State.PAUSED:
 		Session.give_back(event.device)
+		if wants_pause and menu.visible:
+			menu.carry_on()  # Start ends a pause the way it began
+			get_viewport().set_input_as_handled()
+			return
 	if wants_pause and fight != null and state == State.PLAYING and not clock.is_running and Online.is_linked():
 		_leave()  # still waiting for the partner to load
 	if wants_pause and _waits_at_end and _is_on():

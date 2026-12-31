@@ -28,6 +28,7 @@ var _patience: float = 0.0
 var _no_clicks_for: float = 0.0     ## the second half of a double click must not land on the next page
 var _pointed_at: int = -1           ## the row under the mouse, or -1
 var _held_for: float = 0.0
+var _waits_for_release: bool = false   ## left or right is held, but it was meant for other rows
 var _accept_for: float = -1.0       ## how long accept has been held on `hold_row`, below 0 when it isn't
 var _time: float = 0.0
 var _accepted: bool = false         ## someone pressed accept since the last frame
@@ -53,6 +54,11 @@ func open(rows: Array, lock: float = 0.15, start_at: int = 0) -> void:
 ## Ignores input for a moment, for example after a button press that meant something else.
 func lock(seconds: float) -> void:
 	_locked_for = maxf(_locked_for, seconds)
+
+
+## Left or right, if someone is holding it right now, does nothing until they let go.
+func wait_for_release() -> void:
+	_waits_for_release = true
 
 
 func is_locked() -> bool:
@@ -114,7 +120,9 @@ func _read_buttons(delta: float) -> void:
 		selected = posmod(selected + down, _rows.size())
 		Sfx.play("ui_move")
 	var sideways := int(Input.is_action_pressed("ui_right")) - int(Input.is_action_pressed("ui_left"))
-	if sideways == 0 or not _rows[selected].value.is_valid():
+	if sideways == 0:
+		_waits_for_release = false
+	if sideways == 0 or _waits_for_release or not _rows[selected].value.is_valid():
 		_held_for = 0.0
 	else:
 		if _held_for == 0.0 or (_held_for > REPEAT_DELAY + REPEAT_EVERY and not _rows[selected].value.call() in ["ON", "OFF"]):

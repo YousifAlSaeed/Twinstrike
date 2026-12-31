@@ -26,6 +26,7 @@ var song_path: String = SONGS[0]
 var start_phase: int = 0           ## which part of the song to start at. Later than 0 is practice, and doesn't count
 var result: Dictionary = {}
 var opens_lobby: bool = false      ## the title scene starts at the level select, for example after a fight
+var opens_calibration: bool = false ## the title scene starts at the options tab that calibration was started from
 var is_pinned: bool = false        ## tests set this, so nothing can change the scene under them
 var last_request: String = ""      ## the scene that was asked for most recently
 

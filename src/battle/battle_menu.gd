@@ -75,6 +75,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## For the Start button. It never leaves: after a lost fight it does nothing.
+func carry_on() -> void:
+	if _on_escape == &"resume" and not _list.is_locked():
+		_on_chosen(&"resume")
+
+
 func _on_chosen(id: StringName) -> void:
 	match id:
 		&"resume": resume_pressed.emit()

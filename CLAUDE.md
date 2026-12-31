@@ -105,7 +105,8 @@ After a balance change, run `tools/run_tests.sh playthrough playthrough2 playthr
 - **The first entry of `Session.SONGS` is the lesson.** It has its own balance test, because nobody should be able to lose it. The lobby opens on the level that was started last.
 - **Commit the `.uid` files.** Godot uses them to find scripts.
 - **Some fight buttons also mean "accept"**: A on a gamepad, Space and Enter. That is why START in the lobby has to be held (`MenuList.hold_row`), and why menus after a fight ignore input for a moment.
-- **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, and both tools point `Records.path` somewhere else.
+- **Tests and snapshots must not touch the player's files.** `Settings` only saves in a real window, the snapshot tool turns that off, and both tools point `Records.path` somewhere else.
+- **A gamepad is ignored while another window has the focus** (a project setting). Without it, Godot hears a gamepad that is playing a different game, and that once changed somebody's saved options.
 - **Losing window focus pauses the fight.** When you automate the game, set `battle.pause_on_focus_loss = false`.
 - **Two online games on one PC keep pausing each other**, because only one window can have the focus. The tests turn `pause_on_focus_loss` off.
 - **An online fight outlives itself for a moment.** After START AGAIN the old `Battle` is still there while the screen goes dark, but `Online` is already at the next fight. Anything a `Battle` tells the partner has to ask `_is_on()` first.

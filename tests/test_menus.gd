@@ -302,6 +302,10 @@ func test_start_ends_a_pause() -> void:
 	battle.free()
 
 
+func test_a_gamepad_in_the_background_is_ignored() -> void:
+	check(Input.ignore_joypad_on_unfocused_application, "it is playing another game")
+
+
 func test_unplugged_gamepad_never_takes_the_partners_keys() -> void:
 	_use(PAD, LEFT)
 	Session._on_pad_changed(0, false)

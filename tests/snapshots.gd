@@ -20,6 +20,9 @@ var _darkroom := SubViewport.new()
 
 
 func _ready() -> void:
+	Settings._can_save = false  # a real window saves, and these are the player's own settings
+	for action in InputMap.get_actions():
+		InputMap.action_erase_events(action)  # nobody may move the cursor while the pictures are taken
 	_set_up_darkroom()
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -52,6 +55,10 @@ func _ready() -> void:
 		voice.stop()
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
+
+
+func _input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
 
 
 func _take_beats() -> void:

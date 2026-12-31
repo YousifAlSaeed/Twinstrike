@@ -1,0 +1,19 @@
+name: Windows zip
+description: Makes TwinStrike-windows.zip, with the game and a short note about how to start it.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/godot
+      with:
+        export: "true"
+    - shell: bash
+      run: |
+        mkdir -p build
+        godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe 2>&1 | tee /tmp/export.log
+        if grep -qE "^(SCRIPT )?ERROR" /tmp/export.log; then exit 1; fi
+        [ "$(stat -c %s build/TwinStrike.exe)" -gt 90000000 ]   # Godot alone is smaller than that
+        sed 's/$/\r/' .github/READ-ME-FIRST.txt > "build/READ ME FIRST.txt"
+        cd build
+        zip -q ../TwinStrike-windows.zip TwinStrike.exe "READ ME FIRST.txt"
+        ls -l .. | grep zip

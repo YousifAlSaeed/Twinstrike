@@ -56,7 +56,11 @@ func _tap(player: int, role: int, lane: int, until: float) -> void:
 
 
 func _send(scheme: ControlScheme, role: int, lane: int, down: bool) -> void:
-	var input: int = scheme.inputs()[ControlScheme.LINK][0] if lane == LINK else scheme.inputs()[role][lane]
+	send_input(scheme, scheme.inputs()[ControlScheme.LINK][0] if lane == LINK else scheme.inputs()[role][lane], down)
+
+
+## A real key or button goes down or up.
+static func send_input(scheme: ControlScheme, input: int, down: bool) -> void:
 	if scheme.type != ControlScheme.Type.GAMEPAD:
 		var key := InputEventKey.new()
 		key.physical_keycode = input as Key

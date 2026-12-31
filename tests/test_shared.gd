@@ -114,7 +114,7 @@ func test_impossible_packets_are_refused() -> void:
 		"presses in the wrong order": func(p: SharedFight.Packet) -> void: p.presses[0].at = 3.5,
 		"a press after what is known": func(p: SharedFight.Packet) -> void: p.known = 2.5,
 		"a fifth lane": func(p: SharedFight.Packet) -> void: p.presses[0].lane = 4,
-		"a third role": func(p: SharedFight.Packet) -> void: p.presses[0].role = 2,
+		"a role that nobody has": func(p: SharedFight.Packet) -> void: p.presses[0].role = 3,
 		"an unknown button": func(p: SharedFight.Packet) -> void: p.presses[0].what = 9 as SharedFight.What,
 		"a hole in the list": func(p: SharedFight.Packet) -> void: p.first = 7,
 		"news of presses I never made": func(p: SharedFight.Packet) -> void: p.got = 1,
@@ -144,7 +144,7 @@ func test_bytes_survive_the_trip_and_rubbish_does_not() -> void:
 		var press := SharedFight.Press.new()
 		press.at = i * 0.1
 		press.what = i % 3 as SharedFight.What
-		press.role = i % 2
+		press.role = i % 3
 		press.lane = i % 4
 		packet.presses.append(press)
 	var bytes := Wire.pack_input(7, packet)

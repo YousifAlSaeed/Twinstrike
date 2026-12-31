@@ -3,7 +3,7 @@ extends Node
 ## Turns key and gamepad events into "player pressed Striker lane 2". One node per player.
 ## It does not know about notes, roles in play, or timing.
 
-signal button_pressed(player: int, role: int, lane: int)
+signal button_pressed(player: int, role: int, lane: int)    ## Role.EITHER if both roles use this button
 signal button_released(player: int, role: int, lane: int)
 signal link_pressed(player: int)
 
@@ -15,6 +15,7 @@ const TRIGGER_OFF := 0.22   ## ...and released below this, so they don't flutter
 var scheme: ControlScheme
 var held: Array[Array] = [[false, false, false, false], [false, false, false, false]]   ## [role][lane]
 var _pulled: Dictionary = {}   ## the triggers that are down now
+var _down: Dictionary = {}     ## the buttons that are down now: { input: [role, lane] }
 
 
 func _input(event: InputEvent) -> void:
@@ -39,9 +40,10 @@ func _notification(what: int) -> void:
 
 func release_all() -> void:
 	_pulled.clear()
+	for input: int in _down.keys():
+		_let_go(input)
 	for role in 2:
-		for lane in 4:
-			_set_held(role, lane, false)
+		held[role].fill(false)
 
 
 func _read_key(event: InputEventKey) -> void:
@@ -65,21 +67,39 @@ func _read_trigger(event: InputEventJoypadMotion) -> void:
 
 
 func _read(input: int, down: bool) -> void:
+	if not down:
+		_let_go(input)
+		return
+	if _down.has(input):
+		return
 	var inputs := scheme.inputs()
 	for role in 2:
 		var lane: int = inputs[role].find(input)
 		if lane >= 0:
-			_set_held(role, lane, down)
+			_down[input] = [Role.EITHER if scheme.keeps_hands() else role, lane]
+			show_held(_down[input][0], lane, true)
+			button_pressed.emit(player, _down[input][0], lane)
 			return
-	if down and input in inputs[ControlScheme.LINK]:
+	if input in inputs[ControlScheme.LINK]:
 		link_pressed.emit(player)
 
 
-func _set_held(role: int, lane: int, down: bool) -> void:
-	if held[role][lane] == down:
+## It lets go of what it pressed, even if the button means something else by now.
+func _let_go(input: int) -> void:
+	if not _down.has(input):
 		return
-	held[role][lane] = down
-	if down:
-		button_pressed.emit(player, role, lane)
-	else:
-		button_released.emit(player, role, lane)
+	var was: Array = _down[input]
+	_down.erase(input)
+	show_held(was[0], was[1], false)
+	button_released.emit(player, was[0], was[1])
+
+
+## A button for both roles is held for both, so it stays lit through a swap.
+func show_held(role: int, lane: int, down: bool) -> void:
+	for role_here in 2:
+		if role == role_here or role == Role.EITHER:
+			held[role_here][lane] = down
+
+
+func is_held(role: int, lane: int) -> bool:
+	return held[Role.STRIKER if role == Role.EITHER else role][lane]

@@ -73,7 +73,7 @@ If something can't be read, the game prints the bar and what is wrong with it, a
 - An emergency swap is at least 4 beats away from any other swap.
 - A swap's warning starts after the previous swap has landed.
 - At least 0.45 beats between two notes in the same lane, and 0.2 beats between any two moments on one track.
-- Striker chords must be playable with one thumb on a pad: never lanes 1+4 or 2+3.
+- Striker chords must be playable with one thumb on a pad with CLASSIC buttons: never lanes 1+4 or 2+3.
 - After a Drill ends, half a beat before the Striker's next note, because the same thumb has to get there.
 - Two Striker notes less than 0.19 seconds apart must be on buttons next to each other: never 1 and 4, or 2 and 3. One thumb can roll from A to B, but it can't jump from A to Y that fast.
 - Every Cover has something to protect: a note in that lane of the other track within the next 4 beats, before a swap.
@@ -86,7 +86,7 @@ If something can't be read, the game prints the bar and what is wrong with it, a
 - **A Window needs an ending.** Parry, a few Strikes, one clear gap, Finisher. The gap is what makes the Finisher feel big.
 - **Give full Charge a Heavy.** It takes about 30 Striker hits to fill. Put a Heavy just before a run of Blocks, so a Breaker turns them into Parries.
 - **Introduce one idea at a time.** Metronome and Iron Cantor bring in a new note about every four bars, in a safe place, before they mix them.
-- **After a swap, start simple.** The player's hands are moving. Two or three plain notes, then the pattern.
+- **After a swap, start simple.** The players are changing jobs, and some of them move their hands. Two or three plain notes, then the pattern.
 - **Hide nothing important in the last beats before a swap.** Both players are reading the gate.
 
 ## Checking the difficulty

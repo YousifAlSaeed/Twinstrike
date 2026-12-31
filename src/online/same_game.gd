@@ -3,7 +3,7 @@ extends RefCounted
 ## Two computers can only share a fight if they have the same rules and the same levels. These numbers are equal
 ## on both exactly when that is so.
 
-const PROTOCOL := 2          ## raise this with every change to the messages, or to how the rules in src/core work
+const PROTOCOL := 3          ## raise this with every change to the messages, or to how the rules in src/core work
 
 static var RULES: Array[GDScript] = [LinkSystem, Judge, Judgement, RoleManager, ScoreKeeper, NoteSpawner, Chart, ChartNote, RoleSwap, SharedFight]
 

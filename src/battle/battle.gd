@@ -268,7 +268,7 @@ func _carry_on() -> void:
 	# Holds that were let go during the pause are forgiven: only buttons held now matter from here on.
 	clock.set_paused(false)
 	for press: Array in _early:  # a note may come right after the count: whoever was a little early still means it
-		if Time.get_ticks_msec() - press[3] <= 100 and inputs[press[0]].held[press[1]][press[2]]:
+		if Time.get_ticks_msec() - press[3] <= 100 and inputs[press[0]].is_held(press[1], press[2]):
 			_press(press[0], press[1], press[2])
 	_early.clear()
 
@@ -419,7 +419,7 @@ func _end_time() -> float:
 
 func _show_partner(player: int, role: int, lane: int, down: bool) -> void:
 	if player != Online.me():
-		inputs[player].held[role][lane] = down
+		inputs[player].show_held(role, lane, down)
 
 
 func _on_packet(packet: SharedFight.Packet) -> void:

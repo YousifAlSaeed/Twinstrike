@@ -2,10 +2,14 @@ extends Node
 ## Plays the level with two bots, as fast as it can, and saves a picture at every beat you ask for:
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
-##   labels=keys                   show keyboard labels instead of blank bot buttons
 ##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
+##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
+##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)
+##   pad=ps5                       what the gamepads are called, for the names of their buttons: xbox, ps5, switch
+##   layout=keyboard_both          whose buttons are on the CONTROLS tab, see ControlScheme.NAMES
+##   hold=1                        with the buttons for lanes 1 and 3 held down
 ##   calm=1                        with LESS FLASHING on
-##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),buttons,warning,calibrate,hear,see,measured,results,pause,severed,
+##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
 ##   board=shared                  one board for both players, as in the options
@@ -19,6 +23,7 @@ var _beats: Array[float] = []
 var _jitter: float = 0.012
 var _miss: float = 0.0
 var _screens: PackedStringArray = []
+var _layout: String = "gamepad"
 var _darkroom := SubViewport.new()
 
 
@@ -33,8 +38,9 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	Session.is_pinned = true
 	Records.path = "user://snapshot_records.cfg"
-	var keep_keys := false
 	var is_alone := false
+	var seats := ""
+	var holds := false
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.split("=")
 		match parts[0]:
@@ -43,7 +49,11 @@ func _ready() -> void:
 			"jitter": _jitter = parts[1].to_float()
 			"miss": _miss = parts[1].to_float()
 			"screens": _screens = parts[1].split(",")
-			"labels": keep_keys = true
+			"labels": seats = parts[1]
+			"preset": _pick(ControlScheme.Preset.keys().find(parts[1].to_upper()) as ControlScheme.Preset)
+			"pad": ControlScheme.pretend_pad = parts[1]
+			"layout": _layout = parts[1]
+			"hold": holds = parts[1] == "1"
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
 			"board": Settings.one_board = parts[1] == "shared"
@@ -52,10 +62,14 @@ func _ready() -> void:
 			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
-	if keep_keys:
+	if seats == "pads":
+		Session.schemes = [ControlScheme.create(ControlScheme.Type.GAMEPAD, 0), ControlScheme.create(ControlScheme.Type.GAMEPAD, 1)]
+	elif not seats.is_empty():
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
 	if is_alone:
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH), ControlScheme.create(ControlScheme.Type.CPU)]
+	if holds:
+		_hold_buttons()
 	for screen in _screens:
 		await _take_screen(screen)
 	if not _beats.is_empty():
@@ -64,6 +78,21 @@ func _ready() -> void:
 		voice.stop()
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
+
+
+func _pick(preset: ControlScheme.Preset) -> void:
+	for type: ControlScheme.Type in ControlScheme.PRESETS:
+		ControlScheme.pick(type, preset)
+	if preset == ControlScheme.Preset.CUSTOM:
+		ControlScheme.bind(ControlScheme.Type.GAMEPAD, Role.STRIKER, 3, JOY_BUTTON_B)
+		ControlScheme.bind(ControlScheme.Type.KEYBOARD_BOTH, Role.STRIKER, 3, KEY_F5)
+		ControlScheme.share(ControlScheme.Type.KEYBOARD_BOTH, false)
+
+
+func _hold_buttons() -> void:
+	for type: ControlScheme.Type in ControlScheme.PRESETS:
+		for lane: int in [0, 2]:
+			InputRobot.send_input(ControlScheme.create(type, 0), ControlScheme.inputs_of(type)[Role.STRIKER][lane], true)
 
 
 func _input(_event: InputEvent) -> void:
@@ -117,11 +146,14 @@ func _take_screen(screen: String) -> void:
 		"options", "display", "audio", "controls", "calibration":
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
+			node._shows_pad = _layout == "gamepad"
+			if _layout != "gamepad":
+				node._part = ControlScheme.NAMES.find_key(_layout)
 			node._open_tab({ "options": OptionsList.Tab.GAME, "display": OptionsList.Tab.DISPLAY, "audio": OptionsList.Tab.AUDIO, "controls": OptionsList.Tab.CONTROLS, "calibration": OptionsList.Tab.CALIBRATION }[screen])
 		_:
 			node = (load(Session.TITLE) as PackedScene).instantiate()
 			add_child(node)
-			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "buttons": Title.Page.BUTTONS, "warning": Title.Page.WARNING }[screen])
+			node._open({ "title": Title.Page.MAIN, "lobby": Title.Page.LOBBY, "guide": Title.Page.GUIDE, "warning": Title.Page.WARNING }[screen])
 	await get_tree().create_timer(1.5).timeout
 	await _save(screen)
 	node.queue_free()

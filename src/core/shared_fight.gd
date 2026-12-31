@@ -25,7 +25,7 @@ class Press:
 	var at: float
 	var player: int
 	var what: What
-	var role: int
+	var role: int       ## or Role.EITHER: both computers find out which one from the same state of the fight
 	var lane: int
 
 
@@ -217,7 +217,7 @@ func receive(from: Packet) -> bool:
 	var before: float = _known[them]
 	for new in fresh:
 		if not is_finite(new.at) or new.at < before or new.what not in [What.UP, What.DOWN, What.LINK] \
-				or new.role < 0 or new.role > 1 or new.lane < 0 or new.lane > 3:
+				or new.role < 0 or new.role > Role.EITHER or new.lane < 0 or new.lane > 3:
 			return false
 		new.player = them
 		before = new.at

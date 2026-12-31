@@ -5,14 +5,6 @@ extends RefCounted
 
 enum Tab { GAME, DISPLAY, AUDIO, CONTROLS, CALIBRATION }   ## their names are on the screen
 
-## [the layout, how it is called on its row and on its page]
-const LAYOUTS := {
-	&"gamepad": [ControlScheme.Type.GAMEPAD, "GAMEPAD BUTTONS"],
-	&"keyboard_left": [ControlScheme.Type.KEYBOARD_LEFT, "KEYBOARD, LEFT SIDE"],
-	&"keyboard_right": [ControlScheme.Type.KEYBOARD_RIGHT, "KEYBOARD, RIGHT SIDE"],
-	&"keyboard_both": [ControlScheme.Type.KEYBOARD_BOTH, "KEYBOARD, TWO HANDS"],
-}
-
 const HELP := {
 	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
@@ -30,10 +22,10 @@ const HELP := {
 	&"music": "HOW LOUD THE SONG IS",
 	&"sfx": "HOW LOUD HITS, PARRIES AND WARNINGS ARE",
 	&"mute": "NO SOUND WHILE YOU ARE IN ANOTHER WINDOW",
-	&"gamepad": "PICK YOUR OWN BUTTONS. THEY ARE THE SAME ON EVERY GAMEPAD",
-	&"keyboard_left": "PICK YOUR OWN KEYS FOR PLAYER 1, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_right": "PICK YOUR OWN KEYS FOR PLAYER 2, WHEN TWO SHARE A KEYBOARD",
-	&"keyboard_both": "PICK YOUR OWN KEYS FOR PLAYING ALONE",
+	&"device": "LEFT AND RIGHT TO SWITCH",
+	&"layout": "MODERN AND CLASSIC ARE FIXED. PICK CUSTOM TO CHANGE THE BUTTONS",
+	&"keys_for": "TWO PEOPLE CAN SHARE THE KEYBOARD, EACH WITH KEYS OF THEIR OWN",
+	&"shared": "WHETHER YOUR HANDS STAY OR MOVE WHEN THE SONG SWAPS YOUR ROLES",
 	&"rumble": "HOW STRONG GAMEPADS SHAKE IN YOUR HANDS",
 	&"calibrate": "LINES UP SOUND, PICTURE AND YOUR PRESSES. ONE PERSON IS ENOUGH, HALF A MINUTE",
 	&"sound_delay": "ONE FOR THE WHOLE COMPUTER. RAISE IT IF YOU SEE THE BEAT BEFORE YOU HEAR IT",
@@ -42,7 +34,7 @@ const HELP := {
 }
 
 
-## In the form that MenuList.open() wants.
+## In the form that MenuList.open() wants. The rows of CONTROLS are in title.gd, around the picture.
 static func rows(tab: Tab) -> Array:
 	match tab:
 		Tab.GAME:
@@ -70,11 +62,6 @@ static func rows(tab: Tab) -> Array:
 				[&"sfx", "EFFECTS", func() -> String: return _percent(Settings.sfx_volume)],
 				[&"mute", "MUTE IN BACKGROUND", func() -> String: return on_off(Settings.mute_in_background)],
 			]
-		Tab.CONTROLS:
-			var all := []
-			for id: StringName in LAYOUTS:
-				all.append([id, LAYOUTS[id][1]])
-			return all + [[&"rumble", "RUMBLE", func() -> String: return _percent(Settings.rumble)]]
 	return [
 		[&"calibrate", "CALIBRATE"],
 		[&"sound_delay", "SOUND DELAY", func() -> String: return "%+d MS" % roundi(Settings.sound_delay_ms)],
@@ -118,6 +105,11 @@ static func adjust(id: StringName, direction: int, pad: int = -1) -> void:
 		&"press_delay_2": Settings.nudge("press_delay_p2_ms", direction)
 
 
+static func preset_name(of_type: ControlScheme.Type) -> String:
+	return ControlScheme.Preset.keys()[ControlScheme.picked(of_type)]
+
+
+## What the layout that is in use is good for.
 static func on_off(value: bool) -> String:
 	return "ON" if value else "OFF"
 

@@ -307,10 +307,8 @@ func _draw_intro_card() -> void:
 ## The buttons this player is about to need, under their name. On the board they would hide the partner's.
 func _draw_next_buttons(swap: RoleSwap) -> void:
 	var next_role := _sim.roles.role_at(player, swap.beat)
-	for lane in 4:
-		if _input.scheme.button_label(next_role, lane) != _input.scheme.button_label(_role, lane):
-			_draw_buttons_of(next_role, PLATE_Y + 118.0, 1.0, Palette.hot(Palette.role(next_role), 1.0 + 0.8 * _clock.pulse()))
-			return
+	if not _input.scheme.keeps_hands():
+		_draw_buttons_of(next_role, PLATE_Y + 118.0, 1.0, Palette.hot(Palette.role(next_role), 1.0 + 0.8 * _clock.pulse()))
 
 
 func _draw_buttons_of(role: int, y: float, alpha: float, color: Color) -> void:

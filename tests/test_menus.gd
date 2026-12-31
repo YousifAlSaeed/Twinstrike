@@ -110,7 +110,7 @@ func test_cpu_agrees_to_every_swap() -> void:
 func test_pages_open_and_go_back() -> void:
 	_use(LEFT, RIGHT)
 	var title := _title()
-	for step: Array in [[&"duo", Title.Page.LOBBY, 0], [&"solo", Title.Page.LOBBY, 1], [&"online", Title.Page.ONLINE, 2], [&"guide", Title.Page.GUIDE, 3], [&"options", Title.Page.OPTIONS, 4]]:
+	for step: Array in [[&"online", Title.Page.ONLINE, 0], [&"duo", Title.Page.LOBBY, 1], [&"solo", Title.Page.LOBBY, 2], [&"guide", Title.Page.GUIDE, 3], [&"options", Title.Page.OPTIONS, 4]]:
 		title._on_chosen(step[0])
 		check_equal(title._page, step[1], "%s opens" % step[0])
 		title._go_back()
@@ -426,9 +426,10 @@ func test_menus_work_with_a_gamepad() -> void:
 	check(InputMap.event_is_action(_pad_button(JOY_BUTTON_B), "ui_cancel"), "B goes back")
 	var title := _title()
 	await _wait(0.2)
-	await _hold(_pad_button(JOY_BUTTON_DPAD_DOWN), 1)
+	for i in 2:
+		await _hold(_pad_button(JOY_BUTTON_DPAD_DOWN), 1)
 	await _hold(_pad_button(JOY_BUTTON_A), 1)
-	check_equal(title._page, Title.Page.LOBBY, "down and A open the CPU lobby")
+	check_equal(title._page, Title.Page.LOBBY, "down twice and A open the CPU lobby")
 	check_equal(Session.schemes[0].type, PAD, "and whoever pressed A plays on that gamepad")
 	title.free()
 

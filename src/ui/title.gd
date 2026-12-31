@@ -131,9 +131,9 @@ func _open(page: Page, start_at: int = 0) -> void:
 		Page.MAIN:
 			_menu.position = Vector2(960, 490)
 			_menu.open([
+				[&"online", "PLAY ONLINE"],
 				[&"duo", "TWO PLAYERS"],
 				[&"solo", "PLAY WITH CPU"],
-				[&"online", "PLAY ONLINE"],
 				[&"guide", "HOW TO PLAY"],
 				[&"options", "OPTIONS"],
 				[&"quit", "QUIT"],
@@ -384,16 +384,22 @@ func _on_chosen(id: StringName) -> void:
 func _go_back() -> void:
 	match _page:
 		Page.LOBBY when Online.is_linked(): Online.leave()  # and _on_online_changed() opens the page before
-		Page.LOBBY: _open(Page.MAIN, 1 if Session.is_solo() else 0)
+		Page.LOBBY: _open_main(&"solo" if Session.is_solo() else &"duo")
 		Page.ONLINE:
 			Online.notice = ""
-			_open(Page.MAIN, 2)
+			_open_main(&"online")
 		Page.JOIN: _open(Page.ONLINE, 1)
 		Page.WAIT: Online.leave()
-		Page.GUIDE: _open(Page.MAIN, 3)
-		Page.OPTIONS: _open(Page.MAIN, 4)
+		Page.GUIDE: _open_main(&"guide")
+		Page.OPTIONS: _open_main(&"options")
 		Page.BUTTONS: _open_tab(OptionsList.Tab.CONTROLS, OptionsList.LAYOUTS.keys().find(_layout))
-		Page.WARNING: _open(Page.MAIN, [&"duo", &"solo", &"online"].find(_wanted))
+		Page.WARNING: _open_main(_wanted)
+
+
+## Back to the main menu, on the row that led here.
+func _open_main(row: StringName) -> void:
+	_open(Page.MAIN)
+	_menu.selected = _menu.find(row)
 
 
 func _on_adjusted(id: StringName, direction: int) -> void:

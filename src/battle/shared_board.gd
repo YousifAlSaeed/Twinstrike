@@ -276,26 +276,13 @@ func _draw_bed() -> void:
 			_strip(2 * side, 2 * side + 2, BED_END, TOP_Y, Color(glow, _swap_flash * _swap_flash * 0.5 * Settings.flash_scale()), Color(glow, 0.0))
 
 
-## No note changes in a swap, only who plays it. So the gate says who gets which colour.
+## Only the line. The big ball on it, the edges of the board and the name plates say who gets which colour.
 func _draw_gates() -> void:
 	for swap in _sim.roles.swaps:
 		if swap.done or not _is_announced(swap) or swap.beat > top_beat():
 			continue
 		var y := beat_y(swap.beat)
 		var fade := _distance_fade(y)
-		var size := _scale_at(y)
-		var tall := 48.0 * size
-		var words := fade * clampf((swap.beat - _beat) * 2.5 - 0.6, 0.0, 1.0)   # gone before they get to the targets
-		for side in 2:
-			var role := _sim.roles.role_at(side, swap.beat)
-			var color := Palette.role(role)
-			var from := point(2 * side, y) - Vector2(0, tall)   # on top of the line, which is where the swap is
-			var area := Rect2(from, Vector2(point(2 * side + 2, y).x - from.x, tall))
-			draw_rect(area, Color(Palette.INK.lerp(color, 0.15), 0.95 * words))
-			draw_rect(area, Palette.fade(Palette.hot(color, 1.5), words), false, 3.0)
-			area = area.grow_side(SIDE_RIGHT if side == 0 else SIDE_LEFT, -BIG_BALL * size)   # the big ball is in front of the rest
-			var text := "%s %s" % [boards[side]._input.scheme.short_name(side), Role.title(role)]
-			VectorFont.draw(self, text, area.get_center(), VectorFont.fitting(text, 28.0, 2.0 * LANE - BIG_BALL - 24.0) * size, Palette.fade(Palette.hot(color, 1.6), words))
 		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
 		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
 		draw_line(point(-0.12, y), point(4.12, y), Palette.fade(glow, fade), 7.0)

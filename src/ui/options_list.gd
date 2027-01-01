@@ -10,6 +10,8 @@ const HELP := {
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
 	&"hints": "SHORT TIPS UNDER YOUR LANES WHILE YOU PLAY",
 	&"one_board": "SHARED PUTS THE NOTES OF BOTH PLAYERS ON ONE BOARD. HIT ONLY YOUR OWN COLOUR",
+	&"board_letters": "WHICH BUTTON IS FOR WHICH LANE, WRITTEN UNDER THE SHARED BOARD",
+	&"timing_ball": "ON THE SHARED BOARD, EVERY NOTE HAS A BALL. PRESS WHEN IT IS IN THE RING",
 	&"display_mode": "F11 SWITCHES BETWEEN THE WINDOW AND THE REST",
 	&"resolution": "HOW BIG THE WINDOW IS. WITHOUT A WINDOW IT IS ALWAYS AS SHARP AS YOUR SCREEN",
 	&"vsync": "OFF CAN BE A LITTLE FASTER, BUT THE PICTURE MAY TEAR. CALIBRATE AGAIN AFTER A CHANGE",
@@ -43,6 +45,8 @@ static func rows(tab: Tab) -> Array:
 				[&"note_speed", "NOTE SPEED", func() -> String: return "%d" % Settings.note_speed],
 				[&"hints", "HINTS", func() -> String: return on_off(Settings.show_hints)],
 				[&"one_board", "BOARD", func() -> String: return "SHARED" if Settings.one_board else "ONE EACH"],
+				[&"board_letters", "BUTTON LETTERS", func() -> String: return on_off(Settings.board_letters)],
+				[&"timing_ball", "TIMING BALL", func() -> String: return on_off(Settings.timing_ball)],
 			]
 		Tab.DISPLAY:
 			return [
@@ -77,6 +81,8 @@ static func adjust(id: StringName, direction: int, pad: int = -1) -> void:
 		&"note_speed": Settings.nudge("note_speed", 5.0 * direction)
 		&"hints": Settings.show_hints = not Settings.show_hints
 		&"one_board": Settings.one_board = not Settings.one_board
+		&"board_letters": Settings.board_letters = not Settings.board_letters
+		&"timing_ball": Settings.timing_ball = not Settings.timing_ball
 		&"display_mode":
 			var mode := posmod(display_mode() + direction, 3)
 			Settings.fullscreen = mode > 0

@@ -11,7 +11,7 @@ const SAVED := [
 	"no_fail", "reduced_flashing", "fullscreen", "show_hints", "last_song", "last_host",
 	"borderless", "window_height", "vsync", "max_fps", "show_fps", "shake_strength",
 	"output_device", "master_volume", "mute_in_background", "rumble", "buttons", "skip_calibration_warning",
-	"one_board",
+	"one_board", "board_letters", "timing_ball",
 ]
 ## Lowest and highest value of every number. The menus and a damaged file both have to stay inside.
 const LIMITS := {
@@ -53,6 +53,8 @@ var buttons: Dictionary:
 	set(saved): ControlScheme.load_bound(saved)
 var show_hints: bool = true
 var one_board: bool = false          ## both players' notes on one board, see SharedBoard. The next fight has it
+var board_letters: bool = false      ## that board also says which button is for which lane
+var timing_ball: bool = false        ## and its notes have a ball that has to be in a ring on the beat
 var last_host: String = ""           ## the address that was joined most recently
 var last_song: String = ""           ## the level that was started most recently, so the lobby opens on it
 

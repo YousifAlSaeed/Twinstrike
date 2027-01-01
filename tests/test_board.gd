@@ -93,6 +93,33 @@ func test_the_ball_is_on_the_flat_side() -> void:
 	battle.free()
 
 
+## In a swap the notes on the road turn over. Each of them has to be still again half a beat before it is hit.
+func test_notes_are_still_again_after_a_swap() -> void:
+	var seen := { "swaps": 0, "turning": 0, "late": 0, "asleep": 0, "ball": 0 }
+	var looked := func(battle: Battle) -> void:
+		var board: SharedBoard = battle.highways[0]
+		seen.swaps += int(board._since_swap < 0.03)
+		for note in battle.sim.spawner.live:
+			var is_turning := board._turned(note) < 1.0
+			seen.turning += int(is_turning)
+			if note.state == ChartNote.State.PENDING and note.beat >= board._beat and note.beat - board._beat < 0.5:
+				seen.late += int(is_turning)
+				seen.asleep += int(board._light_of(note) < 1.0)
+				seen.ball += int(board._since_swap < 0.95 and note.beat - board._beat < 0.04)
+	for level in range(1, 4):
+		Settings.one_board = true
+		Session.song_path = Session.SONGS[level]
+		var swaps: Array = Chart.load_from(Session.song_path).swaps.map(func(swap: RoleSwap) -> float: return swap.beat)
+		var battle := await SceneDriver.play(self, 0.0, 0.0, 1.0, looked, func(beat: float) -> bool: return swaps.any(func(at: float) -> bool: return beat > at - 0.3 and beat < at + 2.0))
+		battle.free()
+	Settings.one_board = false
+	Session.song_path = Session.SONGS[1]
+	check(seen.swaps > 15 and seen.turning > 500, "notes turn over (%d)" % seen.turning)
+	check_equal(seen.late, 0, "but none when it is about to be hit")
+	check_equal(seen.asleep, 0, "and all of them are lit by then")
+	check_equal(seen.ball, 0, "and the big ball is gone")
+
+
 ## The highest and the lowest pixel of a note on its beat.
 func _ends_on_the_line(board: SharedBoard, note: ChartNote) -> Array:
 	board._lift = board._lift_of(note)

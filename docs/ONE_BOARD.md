@@ -16,7 +16,7 @@ It only changes the picture. The rules, the songs and the buttons are the same, 
 - **No letters.** OPTIONS, GAME, BUTTON LETTERS brings them back, below the lanes: Player 1's always on the left, Player 2's on the right. Without them, the buttons are still on the card before the song, and they appear for a moment after a press of the other role's buttons (that can only happen with CLASSIC and CUSTOM).
 - **A ball for the exact moment**, if you want one: OPTIONS, GAME, TIMING BALL, off by default ([picture](images/one-board/7_timing_ball.jpg)). Every target gets a ring, and every note a ball on its flat side. Ball in the ring means now. Orange notes are then always above their ball and blue ones below it, so look at the ball and not at the note. Two notes together share one. Stars, diamonds and Resonance Holds have a bright middle already, so they only get one when they share their spot. The arrows of catch and throw notes move to both sides of the ball.
 - **Whose is it?** Orange and pointing up is the Striker's, blue and pointing down the Warden's. The edges of the board, the name plates and the gate say who that is. If the partner is a CPU or at another computer, their notes are dim.
-- **A swap** changes no note and no target. The gate says who gets which colour, and then each half of the board lights up in the new colour of the player on that side. With letters on, the next buttons are shown under each name beforehand, unless they are the same ones.
+- **A swap** ([picture](images/one-board/8_swap.jpg)) changes no note and no target, only who plays which colour. The gate says who gets which, and carries a big ball: its left half has Player 1's colour and its right half Player 2's, with an arrow in each. The ball winds up a little on each of the last three beats. On the line it spins half around, so the colours trade sides, and each half of the board lights up in its new one. The notes behind the gate are only half as bright. When the ball spins, a wave goes up the road and every note turns over once and lights up. It lands as it was, because orange always points up. Every note is still again at least half a beat before it is hit, and the ball is gone by then (a test looks at all of them). With letters on, the next buttons are shown under each name beforehand, unless they are the same ones.
 - **Gold** fills the board of both, but only Striker notes get a gold rim.
 - **Resonance Holds** have an orange roof for the Striker and a blue keel for the Warden.
 - **Cover notes** are in the colour of whoever has to hit them, with a thin rim in the partner's.
@@ -41,12 +41,13 @@ So plain notes on top of each other don't work, but it is enough to solve one ca
 
 ## Ideas that wait for a decision
 
-Only pictures. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=bars,colors`.
+Only pictures. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=colors`.
 
-- **How you see a swap**, [picture](images/one-board/ideas_2_switching.jpg). `bars`: a bar in your colour below your half of the board, which fills up with the next colour before a swap. `trade`: the same bars, but they move over to the partner. With the TIMING BALL there are two more, [picture](images/one-board/ideas_5_spin.jpg). `spin`: the ring of every target is a ball in two colours, Player 1's on the left and Player 2's on the right. It winds up on the last three beats and spins half around in the swap. `bigspin`: one big ball does that, and comes down on the gate.
 - **One meaning for every colour**, [picture](images/one-board/ideas_3_colors.jpg) and [the whole list](images/one-board/ideas_4_color_list.jpg). `colors`: gold is only around the board, so it doesn't lie under orange notes. The words for hits go from white to grey, because PERFECT looked like the gold of a Window and GREAT like the green of Integrity. The star of the Striker gets an orange body.
 
 Tried and thrown out: hollow Warden notes, because they look like empty targets.
+
+For the swap there were [bars in your colour](images/one-board/ideas_2_switching.jpg) below the board, and [small balls](images/one-board/ideas_5_spin.jpg) that spin in every target. The big ball won. Their code is in commit `76d41f8`, in `tests/board_ideas.gd`.
 
 For seeing the exact moment there were [five ways](images/one-board/five_ways.jpg), and number 2 became TIMING BALL. The others: notes that lie sideways, with or without the ball, where the left half of every lane is Player 1's. Both notes are level then, but only half as wide. A piece of the line on every note, which covers its arrow. And a ring that closes around the target, which runs into the rings of its neighbours. Their code is in commit `0aa0710`, in `tests/board_ideas.gd`.
 

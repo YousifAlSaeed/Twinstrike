@@ -12,6 +12,10 @@ extends Highway
 ##
 ## With the option TIMING BALL, a ball on the flat side of every note is what has to be on the line, and there is a ring
 ## for it. Then the Striker's notes are always above their ball and the Warden's below it, also when they are alone.
+##
+## In a swap the notes keep their role, and the players trade colours. A big ball comes down on the gate to show it: its
+## left half has Player 1's colour and its right half Player 2's. On the line it spins half around, and from there every
+## note on the road turns over once and lights up. They all look the same again before the first one can be hit.
 
 const CENTER := 960.0
 const LANE := 134.0
@@ -27,6 +31,12 @@ const LIFTS := {                    ## bigger notes need more room beside their 
 const TARGET: PackedVector2Array = [Vector2(-47, 20), Vector2(-47, -20), Vector2(0, -39), Vector2(47, -20), Vector2(47, 20), Vector2(0, 39)]   ## as big as two notes together
 const BALL := 12.0                  ## with the option TIMING BALL: the radius of the ball on a note...
 const RING := 17.0                  ## ...and of the ring it has to be in
+const BIG_BALL := 46.0              ## the radius of the one on the gate
+const WIND := 0.24                  ## how far it winds up on each of the last three beats
+const SPIN := 0.6                   ## beats
+const TURN := 0.4                   ## beats that a note needs to turn over. The first one comes one beat after the swap
+const WAVE := 0.1                   ## beats later for every beat that a note is further away
+const ASLEEP := 0.5                 ## how bright the notes behind a gate are
 const PARTNER_DIM := 0.3            ## the notes of a partner who isn't at this computer
 const SIDES: Array[float] = [430.0, 1490.0]     ## the middle of what is written beside the board
 const PLATE_Y := 752.0
@@ -38,6 +48,10 @@ var boards: Array[Highway] = []     ## both of them, by player
 
 var _lift: float = 0.0              ## of the note that is being drawn
 var _dim: float = 1.0
+var _swapped_at: float = -99.0      ## the beat of the last swap that was seen here. Practice can start right behind one
+var _since_swap: float = 99.0       ## in beats
+var _asleep: float = 0.0            ## the notes behind the next gate: from 0, awake, to 1
+var _turn: float = 0.0              ## of the note that is being drawn
 var _is_shared: Dictionary = {}     ## by the id of a note: is there one for the partner at the very same spot?
 var _hit: Array = [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]      ## by role and lane, from 1 down to 0
 var _missed: Array = [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
@@ -81,6 +95,7 @@ func _arranged(_battle: Battle) -> void:
 
 func setup(for_player: int, sim: BattleSim, clock: BeatManager, input: PlayerInput) -> void:
 	super(for_player, sim, clock, input)
+	sim.roles.swapped.connect(func(swap: RoleSwap) -> void: _swapped_at = swap.beat)
 	sim.judge.note_hit.connect(func(note: ChartNote) -> void: _remember(_hit, note, 1.0))
 	sim.judge.hold_ticked.connect(func(note: ChartNote) -> void: _remember(_hit, note, 0.6))
 	sim.judge.note_missed.connect(func(note: ChartNote) -> void: _remember(_missed, note, 1.0))
@@ -189,7 +204,11 @@ func _process(delta: float) -> void:
 		for lane in 4:
 			_hit[role][lane] = maxf(0.0, _hit[role][lane] - delta * 4.0)
 			_missed[role][lane] = maxf(0.0, _missed[role][lane] - delta * 2.2)
-	if _sim != null and player == 0:  # it is the board of both
+	if _sim == null:
+		return
+	_since_swap = _beat - _swapped_at if _beat >= _swapped_at else 99.0
+	_asleep = move_toward(_asleep, 1.0 if _next_swap_soon() != null else 0.0, delta * 5.0) if _since_swap > 0.5 else _asleep
+	if player == 0:  # it is the board of both
 		position.x = sin(_time * 90.0) * maxf(_hurt, boards[1]._hurt) * 4.0 * Settings.flash_scale()
 
 
@@ -207,6 +226,7 @@ func _draw() -> void:
 		_draw_targets()
 		_draw_notes()
 		_draw_misses()
+		_draw_big_ball()
 		for board: SharedBoard in boards:
 			if Settings.board_letters or board._wrong > 0.0:
 				_draw_letters(board)
@@ -273,11 +293,68 @@ func _draw_gates() -> void:
 			var area := Rect2(from, Vector2(point(2 * side + 2, y).x - from.x, tall))
 			draw_rect(area, Color(Palette.INK.lerp(color, 0.15), 0.95 * words))
 			draw_rect(area, Palette.fade(Palette.hot(color, 1.5), words), false, 3.0)
+			area = area.grow_side(SIDE_RIGHT if side == 0 else SIDE_LEFT, -BIG_BALL * size)   # the big ball is in front of the rest
 			var text := "%s %s" % [boards[side]._input.scheme.short_name(side), Role.title(role)]
-			VectorFont.draw(self, text, area.get_center(), VectorFont.fitting(text, 28.0, 2.0 * LANE - 40.0) * size, Palette.fade(Palette.hot(color, 1.6), words))
+			VectorFont.draw(self, text, area.get_center(), VectorFont.fitting(text, 28.0, 2.0 * LANE - BIG_BALL - 24.0) * size, Palette.fade(Palette.hot(color, 1.6), words))
 		var urgent := swap.kind == RoleSwap.Kind.EMERGENCY
 		var glow := Palette.hot(Palette.DANGER if urgent else Color.WHITE, 1.6 + 0.6 * Settings.steady(sin(_time * 22.0), 0.0))
 		draw_line(point(-0.12, y), point(4.12, y), Palette.fade(glow, fade), 7.0)
+
+
+## Backwards a little on each of the last three beats, and then all the way to the other side. It gets there in the
+## colours from before the swap, but turned around, and those are the new ones.
+func _big_ball_angle() -> float:
+	if _since_swap < SPIN:
+		var way := _since_swap / SPIN
+		return lerpf(-3.0 * WIND, PI, 1.0 - pow(1.0 - way, 3.0)) + 0.35 * sin(way * PI) * way
+	var next := _next_swap_soon()
+	var wound := 3.0 - (next.beat - _beat) if next != null else 0.0
+	return -WIND * (floorf(wound) + minf(1.0, fposmod(wound, 1.0) * 4.0)) if wound > 0.0 else 0.0
+
+
+func _draw_big_ball() -> void:
+	var left := 1.0 - smoothstep(SPIN, 0.95, _since_swap)   # gone before the first note can be there
+	if left > 0.05:
+		_draw_two_colours(point(2.0, HIT_Y), BIG_BALL * left, left, _since_swap < SPIN)
+	for swap in _sim.roles.swaps:
+		if not swap.done and _is_announced(swap) and swap.beat <= top_beat():
+			var y := beat_y(swap.beat)
+			_draw_two_colours(point(2.0, y), BIG_BALL * _scale_at(y), _distance_fade(y), false)
+			return   # the one behind it doesn't know yet who will have which colour
+
+
+func _draw_two_colours(at: Vector2, radius: float, alpha: float, is_old: bool) -> void:
+	draw_circle(at, radius + 5.0, Color(Palette.INK, 0.9 * alpha))
+	var angle := _big_ball_angle()
+	for side in 2:
+		var role := _sim.roles.role_at(side, _beat)
+		if is_old:
+			role = Role.other(role)
+		var middle := (PI if side == 0 else 0.0) + angle
+		var half := PackedVector2Array()
+		for i in 17:
+			half.append(at + Vector2.from_angle(middle - PI / 2.0 + PI * i / 16.0) * radius)
+		draw_colored_polygon(half, Palette.fade(Palette.hot(Palette.role(role), 1.3), alpha))
+		# The arrow says the same as the colour, so its up stays up while the ball spins.
+		var spot := at + Vector2.from_angle(middle) * radius * 0.5
+		var arm := Vector2(0.24, 0.13 * _toward(role)) * radius
+		draw_polyline(PackedVector2Array([spot - arm, spot + Vector2(0, arm.y), spot + Vector2(arm.x, -arm.y)]), Palette.fade(Palette.hot(Color.WHITE, 1.3), alpha), 1.0 + 5.0 * radius / BIG_BALL)
+	var across := Vector2.from_angle(angle + PI / 2.0) * radius
+	draw_line(at - across, at + across, Color(Palette.INK, alpha), 4.0)
+	draw_arc(at, radius, 0.0, TAU, 40, Palette.fade(Palette.hot(Color.WHITE, 1.3), alpha), 4.0)
+
+
+## How far a note is in turning over because of the swap that was just now, from 0 to 1.
+func _turned(note: ChartNote) -> float:
+	var behind := note.beat - (_beat - _since_swap)   # beats after the swap
+	return clampf((_since_swap - maxf(0.0, behind - 1.0) * WAVE) / TURN, 0.0, 1.0) if behind >= 0.0 else 1.0
+
+
+## Notes behind a gate are for after the swap, so they aren't lit yet.
+func _light_of(note: ChartNote) -> float:
+	var next := _next_swap_soon()
+	var is_behind := next != null and note.beat >= next.beat
+	return lerpf(1.0, ASLEEP, _asleep if is_behind else 1.0 - minf(1.0, _turned(note) * 2.0))
 
 
 ## A lane is only jammed for one role, so the static takes only that role's half: see _draw_ribbon().
@@ -385,9 +462,12 @@ func _draw_notes() -> void:
 		if note.state == ChartNote.State.DONE or not _sim.roles.is_revealed(note.beat) or note.beat >= top_beat() + 0.2:
 			continue
 		_dim = _dim_for(note.player if note.player >= 0 else _sim.roles.player_for(note.role, note.beat))
+		_dim *= _light_of(note)
 		_lift = _lift_of(note)
+		_turn = TAU * smoothstep(0.0, 1.0, _turned(note))
 		_draw_note(note)
 	_lift = 0.0
+	_turn = 0.0
 	_dim = 1.0
 
 
@@ -410,7 +490,7 @@ func _draw_ball(note: ChartNote) -> void:
 	_lift = 0.0  # the ball is on the beat, whatever had to make room
 	var at := point(note.lane + 0.5, y)
 	_lift = lift
-	var up := _toward(note.role) * PI / 2.0
+	var up := _toward(note.role) * PI / 2.0 + _turn
 	var reach := PI / 2.0 if _shares(note) else PI
 	var edge := PackedVector2Array()
 	for i in 25:
@@ -420,6 +500,11 @@ func _draw_ball(note: ChartNote) -> void:
 
 
 func _draw_note_face(note: ChartNote, alpha: float) -> void:
+	if _turn > 0.0 and _turn < TAU:  # around the line, so two notes together turn as one
+		var y := beat_y(note.beat)
+		var size := _note_size(note, y)
+		var arm := Vector2(0, _lift * STRETCH.y * _scale_at(y))
+		draw_set_transform_matrix(Transform2D(_turn, point(note.lane + 0.5, y) - arm) * Transform2D(0.0, size, 0.0, arm))
 	if note.kind == ChartNote.Kind.COVER:
 		# Here the colour says who has to hit it, so the partner's is only a thin rim around it.
 		var partners := Palette.fade(Palette.hot(Palette.role(Role.other(note.role)), 1.3), alpha)

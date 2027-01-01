@@ -4,7 +4,7 @@ extends Node
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
 ##   letters=1                     with BUTTON LETTERS on, for board=shared
 ##   ball=1                        with TIMING BALL on, for board=shared
-##   try=bars                      ideas for the shared board that nobody has decided on yet, see board_ideas.gd
+##   try=colors                    ideas for the shared board that nobody has decided on yet, see board_ideas.gd
 ##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
 ##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
 ##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)

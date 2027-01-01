@@ -2,6 +2,9 @@ extends Node
 ## Plays the level with two bots, as fast as it can, and saves a picture at every beat you ask for:
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
+##   letters=1                     with BUTTON LETTERS on, for board=shared
+##   ball=1                        with TIMING BALL on, for board=shared
+##   try=colors                    ideas for the shared board that nobody has decided on yet, see board_ideas.gd
 ##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
 ##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
 ##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)
@@ -15,11 +18,16 @@ extends Node
 ##   board=shared                  one board for both players, as in the options
 ##   real=1                        draw at 60 frames per second, so that big words are gone as soon as in the real game
 ##   part=2                        start at this part of the song, as in practice, counted from 0
+##   film=76.6,82.2                30 pictures a second from this beat to that one. Also needs --fixed-fps 60 before the --,
+##                                 or everything that fades does it at the speed of the computer
+##   height=1080                   how big the pictures are, whatever window the player has chosen. Smaller is quicker
 
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
 var _out: String = "user://snapshots"
 var _beats: Array[float] = []
+var _film: Array[float] = []        ## from beat, to beat
+var _frames: int = 0
 var _jitter: float = 0.012
 var _miss: float = 0.0
 var _screens: PackedStringArray = []
@@ -46,6 +54,9 @@ func _ready() -> void:
 		match parts[0]:
 			"out": _out = parts[1]
 			"beats": _beats.assign(Array(parts[1].split(",")).map(func(b: String) -> float: return b.to_float()))
+			"film":
+				_film.assign(Array(parts[1].split(",")).map(func(b: String) -> float: return b.to_float()))
+				_beats.assign(range(ceili(_film[0]), ceili(_film[1]) + 1))
 			"jitter": _jitter = parts[1].to_float()
 			"miss": _miss = parts[1].to_float()
 			"screens": _screens = parts[1].split(",")
@@ -57,9 +68,17 @@ func _ready() -> void:
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
 			"board": Settings.one_board = parts[1] == "shared"
+			"letters": Settings.board_letters = parts[1] == "1"
+			"ball": Settings.timing_ball = parts[1] == "1"
+			"try":
+				BoardIdeas.ideas = parts[1].split(",")
+				SharedBoard.trial = load("res://tests/board_ideas.gd")
 			"alone": is_alone = parts[1] == "1"
 			"real": Engine.max_fps = 60 if parts[1] == "1" else 0
 			"part": Session.start_phase = parts[1].to_int()
+			"height":
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+				DisplayServer.window_set_size(Vector2i(parts[1].to_int() * 16 / 9, parts[1].to_int()))
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
 	if seats == "pads":
@@ -107,6 +126,12 @@ func _take_beats() -> void:
 
 
 func _take(battle: Battle) -> void:
+	if not _film.is_empty():
+		if battle.clock.song_beat >= _film[0] and battle.clock.song_beat <= _film[1]:
+			if _frames % 2 == 0:
+				await _save("film_%03d" % (_frames / 2))
+			_frames += 1
+		return
 	if not _beats.is_empty() and battle.clock.song_beat >= _beats[0]:
 		await _save("beat_%06.2f" % _beats.pop_front())
 
@@ -193,9 +218,11 @@ func _pose_calibration(node: Node, screen: String) -> void:
 
 func _save(picture: String) -> void:
 	await RenderingServer.frame_post_draw
+	Engine.time_scale = 0.0  # nothing may go on while the picture is developed
 	_darkroom.size = get_viewport().get_texture().get_size()  # the window may have changed its size since
 	_darkroom.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	Engine.time_scale = 1.0
 	var path := _out.path_join(picture + ".png")
 	_darkroom.get_texture().get_image().save_png(path)
 	print("saved ", path)

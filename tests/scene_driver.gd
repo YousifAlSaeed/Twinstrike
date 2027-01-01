@@ -14,7 +14,7 @@ static func play(parent: Node, jitter: float, miss_chance: float, part: float,
 	battle.pause_on_focus_loss = false
 	parent.add_child(battle)
 	for i in 2:
-		if battle.sim.bots.size() <= i:  # a keyboard side: a bot plays it too, but the key labels stay
+		if not battle.sim.bots.any(func(bot: BotPlayer) -> bool: return bot.player == i):  # a keyboard side: a bot plays it too, but the key labels stay
 			battle.sim.add_bot(i, jitter, miss_chance)
 		battle.sim.bots[i].jitter = jitter
 		battle.sim.bots[i].miss_chance = miss_chance

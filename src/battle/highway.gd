@@ -106,7 +106,21 @@ func _scale_at(y: float) -> float:
 	return lerpf(TOP_SCALE, 1.0, (y - TOP_Y) / (HIT_Y - TOP_Y))
 
 
+func _note_size(_note: ChartNote, y: float) -> Vector2:
+	return Vector2.ONE * _scale_at(y)
+
+
 # --- reactions, called by Feedback
+
+## The colour of the word for a hit.
+func word_color(judgement: int) -> Color:
+	return Palette.JUDGEMENTS[judgement]
+
+
+## Is it Feedback that draws the rings around the buttons? SharedBoard can do that itself.
+func wants_rings() -> bool:
+	return true
+
 
 func flash_lane(lane: int, color: Color) -> void:
 	_lane_flash[lane] = 1.0
@@ -339,12 +353,12 @@ func _draw_note(note: ChartNote) -> void:
 		return
 
 	var at := point(note.lane + 0.5, y)
-	var size := _scale_at(y)
+	var size := _note_size(note, y)
 	if is_lost or note.jammed:
-		draw_set_transform(at, 0.0, Vector2(size, size))
+		draw_set_transform(at, 0.0, size)
 		NoteArt.plate(self, NoteArt.base_shape(note.role), Palette.STATIC if note.jammed or note.state == ChartNote.State.VOID else Palette.DANGER.darkened(0.2), alpha * 0.7)
 	else:
-		draw_set_transform(at, 0.0, Vector2(size, size))
+		draw_set_transform(at, 0.0, size)
 		_draw_note_face(note, alpha)
 	draw_set_transform(Vector2.ZERO)
 

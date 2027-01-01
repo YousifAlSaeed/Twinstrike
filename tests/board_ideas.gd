@@ -4,6 +4,9 @@ extends SharedBoard
 ##
 ##   bars     a bar in your colour below your half of the board. Before a swap it fills up with the next colour
 ##   trade    the same bars, but before a swap they move over to the partner
+##   spin     with TIMING BALL: the ring of every target is a ball in two colours, Player 1's on the left and Player 2's
+##            on the right. It winds up on the last three beats before a swap, and then spins half around
+##   bigspin  the same with one big ball, which comes down on the gate
 ##   colors   gold is only around the board, a star has an orange rim, and words about hits are white
 ##
 ## Tried and thrown out: hollow Warden notes. They look like empty targets.
@@ -28,6 +31,8 @@ func _draw() -> void:
 	super()
 	if _sim != null and player == 0 and (ideas.has("bars") or ideas.has("trade")):
 		_draw_bars()
+	if _sim != null and player == 0 and ideas.has("bigspin"):
+		_draw_big_ball()
 
 
 # --- whose colour is it?
@@ -78,6 +83,65 @@ func _bar(at: Vector2, role: int, from: float, to: float) -> PackedVector2Array:
 	shape.append(at + Vector2((to - 0.5) * BAR.x, -BAR.y * 0.5 * up))
 	shape.append(at + Vector2((from - 0.5) * BAR.x, -BAR.y * 0.5 * up))
 	return shape
+
+
+# --- a ball that spins
+
+const SPIN := 0.7                   ## beats
+const BIG := 46.0
+const WIND := 0.24                  ## how far it winds up on every beat
+
+
+func _draw_targets() -> void:
+	super()
+	if ideas.has("spin") and Settings.timing_ball:
+		for lane in 4:
+			_draw_two_colours(receptor(lane), RING + 5.0, _spin(), 1.0, false)
+
+
+func _draw_big_ball() -> void:
+	var gone := smoothstep(SPIN, SPIN + 0.5, _since_swap)
+	if gone < 0.95:
+		_draw_two_colours(point(2.0, HIT_Y), BIG * (1.0 - gone), _spin(), 1.0 - gone, true)
+	for swap in _sim.roles.swaps:
+		if not swap.done and _is_announced(swap) and swap.beat <= top_beat():
+			var y := beat_y(swap.beat)
+			_draw_two_colours(point(2.0, y), BIG * _scale_at(y), _spin(), _distance_fade(y), true)
+
+
+## Backwards a little on each of the last three beats, and then all the way to the other side. It gets there in the
+## colours from before the swap, turned around, and those are the new ones.
+func _spin() -> float:
+	if _since_swap < SPIN:
+		var way := _since_swap / SPIN
+		return lerpf(-3.0 * WIND, PI, 1.0 - pow(1.0 - way, 3.0)) + 0.35 * sin(way * PI) * way
+	var next := _next_swap_soon()
+	if next == null:
+		return 0.0
+	var wound := 3.0 - (next.beat - _beat)
+	return -WIND * (floorf(wound) + minf(1.0, fposmod(wound, 1.0) * 4.0)) if wound > 0.0 else 0.0
+
+
+func _draw_two_colours(at: Vector2, radius: float, angle: float, alpha: float, has_arrows: bool) -> void:
+	draw_circle(at, radius + 5.0, Color(Palette.INK, 0.9 * alpha))
+	for side in 2:
+		var role := _sim.roles.role_at(side, _beat)
+		if _since_swap < SPIN:
+			role = Role.other(role)
+		var middle := (PI if side == 0 else 0.0) + angle
+		var half := PackedVector2Array()
+		for i in 17:
+			half.append(at + Vector2.from_angle(middle - PI / 2.0 + PI * i / 16.0) * radius)
+		var is_busy := _since_swap < SPIN or _next_swap_soon() != null
+		draw_colored_polygon(half, Palette.fade(Palette.hot(Palette.role(role), 1.3), alpha) if is_busy else Color(Palette.role(role).darkened(0.25), alpha))
+		if has_arrows:  # shape says the same as colour, and up stays up while it spins
+			var spot := at + Vector2.from_angle(middle) * radius * 0.5
+			var up := _toward(role)
+			var arm := radius * 0.22
+			draw_polyline(PackedVector2Array([spot + Vector2(-arm, -arm * 0.5 * up), spot + Vector2(0, arm * 0.5 * up), spot + Vector2(arm, -arm * 0.5 * up)]), Palette.fade(Palette.hot(Color.WHITE, 1.3), alpha), 5.0 * radius / BIG + 1.0)
+	var across := Vector2.from_angle(angle + PI / 2.0) * radius
+	draw_line(at - across, at + across, Color(Palette.INK, alpha), 4.0)
+	draw_arc(at, radius, 0.0, TAU, 40, Palette.fade(Palette.hot(Color.WHITE, 1.3), alpha), 4.0)
 
 
 # --- colours

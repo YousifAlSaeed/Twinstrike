@@ -43,7 +43,7 @@ So plain notes on top of each other don't work, but it is enough to solve one ca
 
 Only pictures. They are in `tests/board_ideas.gd`, and only the snapshot tool can turn them on, with `board=shared try=bars,colors`.
 
-- **How you see a swap**, [picture](images/one-board/ideas_2_switching.jpg). `bars`: a bar in your colour below your half of the board, which fills up with the next colour before a swap. `trade`: the same bars, but they move over to the partner.
+- **How you see a swap**, [picture](images/one-board/ideas_2_switching.jpg). `bars`: a bar in your colour below your half of the board, which fills up with the next colour before a swap. `trade`: the same bars, but they move over to the partner. With the TIMING BALL there are two more, [picture](images/one-board/ideas_5_spin.jpg). `spin`: the ring of every target is a ball in two colours, Player 1's on the left and Player 2's on the right. It winds up on the last three beats and spins half around in the swap. `bigspin`: one big ball does that, and comes down on the gate.
 - **One meaning for every colour**, [picture](images/one-board/ideas_3_colors.jpg) and [the whole list](images/one-board/ideas_4_color_list.jpg). `colors`: gold is only around the board, so it doesn't lie under orange notes. The words for hits go from white to grey, because PERFECT looked like the gold of a Window and GREAT like the green of Integrity. The star of the Striker gets an orange body.
 
 Tried and thrown out: hollow Warden notes, because they look like empty targets.
@@ -81,4 +81,4 @@ A fourth picture, [orange rising and blue falling](images/one-board/4_meet.jpg),
 godot --path . res://tests/snapshots.tscn -- out=<folder> beats=16.55,44.6,164.2,214.3 labels=keys level=1 real=1 board=shared
 ```
 
-Add `ball=1` for the TIMING BALL and `letters=1` for the BUTTON LETTERS. Without `board=shared` you get two boards. The code for WIDE, CLASH and the fourth idea was only good for pictures. It is in commit `e594a93`, in `tests/one_board.gd`.
+Add `ball=1` for the TIMING BALL and `letters=1` for the BUTTON LETTERS. Without `board=shared` you get two boards. For a film, put `film=76.6,82.2` instead of `beats` and `--fixed-fps 60` before the `--`: that makes 30 pictures a second. The code for WIDE, CLASH and the fourth idea was only good for pictures. It is in commit `e594a93`, in `tests/one_board.gd`.

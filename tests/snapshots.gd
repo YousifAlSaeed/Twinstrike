@@ -18,12 +18,16 @@ extends Node
 ##   board=shared                  one board for both players, as in the options
 ##   real=1                        draw at 60 frames per second, so that big words are gone as soon as in the real game
 ##   part=2                        start at this part of the song, as in practice, counted from 0
+##   film=76.6,82.2                30 pictures a second from this beat to that one. Also needs --fixed-fps 60 before the --,
+##                                 or everything that fades does it at the speed of the computer
 ##   height=1080                   how big the pictures are, whatever window the player has chosen. Smaller is quicker
 
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
 
 var _out: String = "user://snapshots"
 var _beats: Array[float] = []
+var _film: Array[float] = []        ## from beat, to beat
+var _frames: int = 0
 var _jitter: float = 0.012
 var _miss: float = 0.0
 var _screens: PackedStringArray = []
@@ -50,6 +54,9 @@ func _ready() -> void:
 		match parts[0]:
 			"out": _out = parts[1]
 			"beats": _beats.assign(Array(parts[1].split(",")).map(func(b: String) -> float: return b.to_float()))
+			"film":
+				_film.assign(Array(parts[1].split(",")).map(func(b: String) -> float: return b.to_float()))
+				_beats.assign(range(ceili(_film[0]), ceili(_film[1]) + 1))
 			"jitter": _jitter = parts[1].to_float()
 			"miss": _miss = parts[1].to_float()
 			"screens": _screens = parts[1].split(",")
@@ -119,6 +126,12 @@ func _take_beats() -> void:
 
 
 func _take(battle: Battle) -> void:
+	if not _film.is_empty():
+		if battle.clock.song_beat >= _film[0] and battle.clock.song_beat <= _film[1]:
+			if _frames % 2 == 0:
+				await _save("film_%03d" % (_frames / 2))
+			_frames += 1
+		return
 	if not _beats.is_empty() and battle.clock.song_beat >= _beats[0]:
 		await _save("beat_%06.2f" % _beats.pop_front())
 
@@ -205,9 +218,11 @@ func _pose_calibration(node: Node, screen: String) -> void:
 
 func _save(picture: String) -> void:
 	await RenderingServer.frame_post_draw
+	Engine.time_scale = 0.0  # nothing may go on while the picture is developed
 	_darkroom.size = get_viewport().get_texture().get_size()  # the window may have changed its size since
 	_darkroom.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	Engine.time_scale = 1.0
 	var path := _out.path_join(picture + ".png")
 	_darkroom.get_texture().get_image().save_png(path)
 	print("saved ", path)

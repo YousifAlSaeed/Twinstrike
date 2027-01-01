@@ -10,6 +10,7 @@ extends SharedBoard
 ##   knob     a ball on the flat side of every note, and a ring on the line that it has to be in
 ##   side     the same ball, but Striker notes point left and Warden notes point right, so they are level
 ##   mine     like side, but the left half is always Player 1's and the right half Player 2's, whatever their role is
+##   bare     with side or mine: no ball and no ring. Both notes are level, so their tips show the moment
 ##   needle   every note carries a piece of the line with it
 ##   closing  a ring around the target gets smaller, and fits when it is time
 ##
@@ -221,7 +222,8 @@ func _draw_note_with_ball(note: ChartNote, alpha: float) -> void:
 		draw_set_transform(at + Vector2(side * 28.0 * size.x, 0), 0.0, size * Vector2(0.56, 0.9))
 		super._draw_note_face(note, alpha)
 		draw_set_transform(at, 0.0, size)
-	_draw_ball(ball, color, alpha, _shares(note), side)
+	if not ideas.has("bare"):
+		_draw_ball(ball, color, alpha, _shares(note), side)
 
 
 ## Two notes together have one ball, and each colours its own half.
@@ -262,7 +264,7 @@ func _draw_targets() -> void:
 					_strip(middle - 0.21, middle + 0.21, HIT_Y - 40.0, HIT_Y - 220.0, Color(Palette.role(role), light), Color(Palette.role(role), 0.0))
 	for lane in 4:
 		var at := receptor(lane)
-		if _has_ball():
+		if _has_ball() and not ideas.has("bare"):
 			draw_circle(at, BALL + 6.0, Color(Palette.INK, 0.9))
 			draw_arc(at, BALL + 5.0, 0.0, TAU, 32, Palette.hot(Color.WHITE, 1.2 + 0.4 * _clock.pulse(3.0)), 4.0)
 		if ideas.has("closing"):

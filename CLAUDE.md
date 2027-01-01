@@ -20,7 +20,7 @@ Read [`docs/DESIGN.md`](docs/DESIGN.md) first. It has every rule and the reason 
 | Take pictures of the menus | the same with `screens=title,lobby,solo,guide,options,display,audio,controls,calibration,warning,calibrate,hear,see,measured,results,pause,severed`. `options`, `display`, `audio`, `controls` and `calibration` are the tabs of the options, `warning` asks for a calibration, `calibrate` is the screen that measures. The online pages, with a made-up partner: `online,join,calling,hosting,hostlobby,guestlobby,stopped` |
 | Choose the buttons in those pictures | add `labels=pads` or `labels=keys`, `preset=modern`, `classic` or `custom`, `pad=xbox`, `ps5` or `switch`, `layout=keyboard_both` for whose buttons are on the `controls` tab, `hold=1` to hold two buttons down |
 | Take those pictures with LESS FLASHING on | add `calm=1` |
-| Take them with one board for both players | add `board=shared`, `letters=1` for its button letters, and `alone=1` for one person with a CPU |
+| Take them with one board for both players | add `board=shared`, `letters=1` for its button letters, `ball=1` for its TIMING BALL, and `alone=1` for one person with a CPU |
 | Start those pictures at a later part of the song, as in practice | add `part=2` |
 | Make a program for Windows | `godot --headless --path . --export-release "Windows Desktop" build/TwinStrike.exe` (needs a `build` folder and Godot's export templates). The preset leaves the tests out |
 | Render the music and sounds again | `python tools/render_audio.py`, or only one song: `python tools/render_audio.py janus` (needs numpy, and ffmpeg on PATH) |

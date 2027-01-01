@@ -14,6 +14,7 @@ It only changes the picture. The rules, the songs and the buttons are the same, 
 - **One lane, two notes.** Only two notes in the same lane on the same beat move apart: the Striker's up, the Warden's down. Together they are one six-sided note with the line in its middle. If a drill and a beam are in one lane, each gets half of its width.
 - **The targets belong to nobody.** They are white and never change. A hit fills one with the colour of the role, and a miss puts a red cross on it. For two notes together, the upper half is the Striker's.
 - **No letters.** OPTIONS, GAME, BUTTON LETTERS brings them back, below the lanes: Player 1's always on the left, Player 2's on the right. Without them, the buttons are still on the card before the song, and they appear for a moment after a press of the other role's buttons (that can only happen with CLASSIC and CUSTOM).
+- **A ball for the exact moment**, if you want one: OPTIONS, GAME, TIMING BALL, off by default ([picture](images/one-board/7_timing_ball.jpg)). Every target gets a ring, and every note a ball on its flat side. Ball in the ring means now. Orange notes are then always above their ball and blue ones below it, so look at the ball and not at the note. Two notes together share one. Stars, diamonds and Resonance Holds have a bright middle already, so they only get one when they share their spot. The arrows of catch and throw notes move to both sides of the ball.
 - **Whose is it?** Orange and pointing up is the Striker's, blue and pointing down the Warden's. The edges of the board, the name plates and the gate say who that is. If the partner is a CPU or at another computer, their notes are dim.
 - **A swap** changes no note and no target. The gate says who gets which colour, and then each half of the board lights up in the new colour of the player on that side. With letters on, the next buttons are shown under each name beforehand, unless they are the same ones.
 - **Gold** fills the board of both, but only Striker notes get a gold rim.
@@ -45,9 +46,9 @@ Only pictures. They are in `tests/board_ideas.gd`, and only the snapshot tool ca
 - **How you see a swap**, [picture](images/one-board/ideas_2_switching.jpg). `bars`: a bar in your colour below your half of the board, which fills up with the next colour before a swap. `trade`: the same bars, but they move over to the partner.
 - **One meaning for every colour**, [picture](images/one-board/ideas_3_colors.jpg) and [the whole list](images/one-board/ideas_4_color_list.jpg). `colors`: gold is only around the board, so it doesn't lie under orange notes. The words for hits go from white to grey, because PERFECT looked like the gold of a Window and GREAT like the green of Integrity. The star of the Striker gets an orange body.
 
-- **Seeing the exact moment**, [picture](images/one-board/five_ways.jpg). `knob`: a ball on the flat side of every note, which has to be in a ring on the line. It is at the same spot for both roles. `mine`: the same ball, but notes lie sideways, and the left half of every lane is Player 1's. With `mine,bare` there is no ball: sideways notes are level anyway, so their middle is enough. `side`: sideways, with the Striker always on the left. `needle`: every note carries a piece of the line.
+Tried and thrown out: hollow Warden notes, because they look like empty targets.
 
-Tried and thrown out: hollow Warden notes, because they look like empty targets, and a ring that closes around the target (`closing`), because the rings of neighbours run into each other.
+For seeing the exact moment there were [five ways](images/one-board/five_ways.jpg), and number 2 became TIMING BALL. The others: notes that lie sideways, with or without the ball, where the left half of every lane is Player 1's. Both notes are level then, but only half as wide. A piece of the line on every note, which covers its arrow. And a ring that closes around the target, which runs into the rings of its neighbours. Their code is in commit `0aa0710`, in `tests/board_ideas.gd`.
 
 ## The concepts
 
@@ -80,4 +81,4 @@ A fourth picture, [orange rising and blue falling](images/one-board/4_meet.jpg),
 godot --path . res://tests/snapshots.tscn -- out=<folder> beats=16.55,44.6,164.2,214.3 labels=keys level=1 real=1 board=shared
 ```
 
-Without `board=shared` you get two boards. The code for WIDE, CLASH and the fourth idea was only good for pictures. It is in commit `e594a93`, in `tests/one_board.gd`.
+Add `ball=1` for the TIMING BALL and `letters=1` for the BUTTON LETTERS. Without `board=shared` you get two boards. The code for WIDE, CLASH and the fourth idea was only good for pictures. It is in commit `e594a93`, in `tests/one_board.gd`.

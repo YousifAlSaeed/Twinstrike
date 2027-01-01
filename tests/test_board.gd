@@ -27,6 +27,11 @@ func test_it_is_off_until_somebody_wants_it() -> void:
 	check(Settings.board_letters, "until somebody wants them")
 	OptionsList.adjust(&"board_letters", 1)
 	check("board_letters" in Settings.SAVED, "and that is remembered too")
+	check(not Settings.timing_ball, "the notes have no ball")
+	OptionsList.adjust(&"timing_ball", 1)
+	check(Settings.timing_ball, "until somebody wants it")
+	OptionsList.adjust(&"timing_ball", 1)
+	check(not Settings.timing_ball and "timing_ball" in Settings.SAVED, "and it goes away again, and is remembered")
 
 
 ## The same bots play the same song on both. Not a single hit may be different.
@@ -68,6 +73,26 @@ func test_both_roles_have_the_same_moment() -> void:
 	battle.free()
 
 
+## With the ball, a note is above it or below it, and never moves away from it when the partner has one there too.
+func test_the_ball_is_on_the_flat_side() -> void:
+	var battle := await _play(1, true, 0.0, 0.05)
+	var board: SharedBoard = battle.highways[0]
+	Settings.timing_ball = true
+	var seen := [0, 0]
+	for note in battle.chart.notes:
+		if note.kind not in [ChartNote.Kind.STRIKE, ChartNote.Kind.BLOCK]:
+			continue
+		seen[note.role] += 1
+		var ends := _ends_on_the_line(board, note)
+		var flat: float = ends[1] if note.role == Role.STRIKER else ends[0]
+		check(board._has_ball(note), "a plain note has a ball")
+		check(absf(flat - board.receptor(note.lane).y) < 2.0, "which is in the ring on the beat (%s, %.1f)" % [Role.title(note.role), flat - board.receptor(note.lane).y])
+	check(seen.min() > 40, "there was something to look at (%s)" % [seen])
+	Settings.timing_ball = false
+	check(not battle.chart.notes.any(board._has_ball), "without the option there is none")
+	battle.free()
+
+
 ## The highest and the lowest pixel of a note on its beat.
 func _ends_on_the_line(board: SharedBoard, note: ChartNote) -> Array:
 	board._lift = board._lift_of(note)
@@ -98,6 +123,7 @@ func test_everything_can_be_drawn() -> void:
 		var seen := { "frames": 0 }
 		Settings.one_board = true
 		Settings.board_letters = level % 2 == 1
+		Settings.timing_ball = level >= 2
 		Session.song_path = Session.SONGS[level]
 		var battle := await SceneDriver.play(self, 0.02, 0.05, 1.0, func(b: Battle) -> void:
 			seen.frames += int(b.highways[0] is SharedBoard))
@@ -106,3 +132,4 @@ func test_everything_can_be_drawn() -> void:
 	Settings.one_board = false
 	Session.song_path = Session.SONGS[1]
 	Settings.board_letters = false
+	Settings.timing_ball = false

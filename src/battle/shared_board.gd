@@ -9,6 +9,9 @@ extends Highway
 ## There is one line for everybody: whoever a note is for, it is on the beat when its middle is on the line. Only two
 ## notes in the same lane on the same beat make room for each other. The Striker's moves up and the Warden's down, so
 ## they join into one six-sided note, with the line between them.
+##
+## With the option TIMING BALL, a ball on the flat side of every note is what has to be on the line, and there is a ring
+## for it. Then the Striker's notes are always above their ball and the Warden's below it, also when they are alone.
 
 const CENTER := 960.0
 const LANE := 134.0
@@ -22,6 +25,8 @@ const LIFTS := {                    ## bigger notes need more room beside their 
 	ChartNote.Kind.RESONANCE: 0.0, ChartNote.Kind.TWIN_FINISHER: 0.0,
 }
 const TARGET: PackedVector2Array = [Vector2(-47, 20), Vector2(-47, -20), Vector2(0, -39), Vector2(47, -20), Vector2(47, 20), Vector2(0, 39)]   ## as big as two notes together
+const BALL := 12.0                  ## with the option TIMING BALL: the radius of the ball on a note...
+const RING := 17.0                  ## ...and of the ring it has to be in
 const PARTNER_DIM := 0.3            ## the notes of a partner who isn't at this computer
 const SIDES: Array[float] = [430.0, 1490.0]     ## the middle of what is written beside the board
 const PLATE_Y := 752.0
@@ -124,10 +129,17 @@ func _shares(note: ChartNote) -> bool:
 	return _is_shared[note.id]
 
 
+## A star, a diamond and a Resonance Hold are round enough: their bright middle is a ball already.
+func _has_ball(note: ChartNote) -> bool:
+	if not Settings.timing_ball or note.kind in [ChartNote.Kind.RESONANCE, ChartNote.Kind.TWIN_FINISHER]:
+		return false
+	return _shares(note) or not (note.kind in [ChartNote.Kind.FINISHER, ChartNote.Kind.PARRY] or _sim.link.acts_as_parry(note))
+
+
 ## How far a note is moved so that it fits with the partner's. Alone, its middle is on the line: the points of the
 ## shapes would pull it a little to one side.
 func _lift_of(note: ChartNote) -> float:
-	if _shares(note):
+	if _shares(note) or _has_ball(note):
 		return _toward(note.role) * LIFTS.get(note.kind, HALF)
 	var is_pointed := note.kind not in [ChartNote.Kind.RESONANCE, ChartNote.Kind.FINISHER, ChartNote.Kind.TWIN_FINISHER, ChartNote.Kind.PARRY]
 	return -3.0 * _toward(note.role) if is_pointed else 0.0
@@ -312,6 +324,9 @@ func _draw_targets() -> void:
 			if light > 0.0:
 				var color := Palette.role(role)
 				_strip(lane + 0.08, lane + 0.92, HIT_Y - 50.0, HIT_Y - 230.0, Color(color, light), Color(color, 0.0))
+		if Settings.timing_ball:
+			draw_circle(receptor(lane), RING, Color(Palette.INK, 0.9))
+			draw_arc(receptor(lane), RING, 0.0, TAU, 32, Palette.hot(Color.WHITE, 1.3), 4.0)
 
 
 func _on_target(lane: int) -> void:
@@ -378,8 +393,30 @@ func _draw_notes() -> void:
 
 ## The cross on the line says that a note was missed. It doesn't also have to fall across what is below.
 func _draw_note(note: ChartNote) -> void:
-	if note.state != ChartNote.State.MISSED or note.is_hold():
-		super(note)
+	if note.state == ChartNote.State.MISSED and not note.is_hold():
+		return
+	super(note)
+	if note.state in [ChartNote.State.PENDING, ChartNote.State.HOLDING] and not note.jammed and _has_ball(note):
+		_draw_ball(note)
+
+
+## Two notes together have one ball, and each colours its own half of it.
+func _draw_ball(note: ChartNote) -> void:
+	var y := HIT_Y if note.state == ChartNote.State.HOLDING else beat_y(note.beat)
+	var alpha := _distance_fade(y) if note.state == ChartNote.State.PENDING else _dim
+	if alpha <= 0.01:
+		return
+	var lift := _lift
+	_lift = 0.0  # the ball is on the beat, whatever had to make room
+	var at := point(note.lane + 0.5, y)
+	_lift = lift
+	var up := _toward(note.role) * PI / 2.0
+	var reach := PI / 2.0 if _shares(note) else PI
+	var edge := PackedVector2Array()
+	for i in 25:
+		edge.append(at + Vector2.from_angle(lerpf(up - reach, up + reach, i / 24.0)) * BALL * _scale_at(y) * STRETCH.y)
+	draw_colored_polygon(edge if _shares(note) else edge.slice(0, 24), Palette.fade(Palette.hot(Palette.role(note.role).lightened(0.35), 1.3), alpha))
+	draw_polyline(edge, Palette.fade(Palette.hot(Color.WHITE, 1.5), alpha), 4.0)
 
 
 func _draw_note_face(note: ChartNote, alpha: float) -> void:
@@ -388,6 +425,15 @@ func _draw_note_face(note: ChartNote, alpha: float) -> void:
 		var partners := Palette.fade(Palette.hot(Palette.role(Role.other(note.role)), 1.3), alpha)
 		NoteArt.tap(self, note.role, alpha)
 		NoteArt.outline(self, Transform2D.IDENTITY.scaled(Vector2(1.2, 1.5)) * NoteArt.base_shape(note.role), partners, 3.0)
+		return
+	if note.kind in [ChartNote.Kind.CATCH, ChartNote.Kind.THROW] and _has_ball(note):
+		# The ball is where the arrow would be, so there is a smaller one on each side of it.
+		NoteArt.plate(self, NoteArt.SHIELD, Palette.WARDEN, alpha)
+		var bright := Palette.fade(Palette.hot(Color.WHITE, 1.4), alpha)
+		var down := 1.0 if note.kind == ChartNote.Kind.CATCH else -1.0
+		for x: float in [-28.0, 28.0]:
+			draw_line(Vector2(x, -3.0 - 8.0 * down), Vector2(x, -3.0 + 6.0 * down), bright, 4.0)
+			draw_polyline(PackedVector2Array([Vector2(x - 8.0, -3.0), Vector2(x, -3.0 + 8.0 * down), Vector2(x + 8.0, -3.0)]), bright, 4.0)
 		return
 	super(note, alpha)
 	if note.kind == ChartNote.Kind.RESONANCE:
@@ -407,7 +453,10 @@ func _draw_ribbon(note: ChartNote, near: float, alpha: float, is_lost: bool) -> 
 		if other.role != note.role and other.lane == note.lane and other.is_hold() and other.kind != ChartNote.Kind.RESONANCE \
 				and other.beat < note.end_beat() and other.end_beat() > note.beat:
 			_squeeze(note.lane, note.role)
+	var lift := _lift
+	_lift = 0.0  # a hold starts and ends on the line too, only its head had to make room
 	super(note, near, alpha, is_lost)
+	_lift = lift
 	_squeeze_lane = -1.0
 
 

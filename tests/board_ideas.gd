@@ -6,14 +6,6 @@ extends SharedBoard
 ##   trade    the same bars, but before a swap they move over to the partner
 ##   colors   gold is only around the board, a star has an orange rim, and words about hits are white
 ##
-## And what shows the exact moment. All of these keep one spot for both, the middle of the lane on the line:
-##   knob     a ball on the flat side of every note, and a ring on the line that it has to be in
-##   side     the same ball, but Striker notes point left and Warden notes point right, so they are level
-##   mine     like side, but the left half is always Player 1's and the right half Player 2's, whatever their role is
-##   bare     with side or mine: no ball and no ring. Both notes are level, so their tips show the moment
-##   needle   every note carries a piece of the line with it
-##   closing  a ring around the target gets smaller, and fits when it is time
-##
 ## Tried and thrown out: hollow Warden notes. They look like empty targets.
 
 const BAR_Y := 792.0
@@ -124,15 +116,6 @@ func _draw_window_zone(from: float, until: float, is_open: bool) -> void:
 
 
 func _draw_note_face(note: ChartNote, alpha: float) -> void:
-	if _has_ball() and note.kind != ChartNote.Kind.RESONANCE:
-		_draw_note_with_ball(note, alpha)
-		return
-	if ideas.has("needle") and note.kind != ChartNote.Kind.RESONANCE:
-		super(note, alpha)
-		var y := -_lift_of(note)
-		draw_line(Vector2(-60, y), Vector2(60, y), Color(Palette.INK, alpha), 9.0)
-		draw_line(Vector2(-60, y), Vector2(60, y), Palette.fade(Palette.hot(Color.WHITE, 1.5), alpha), 4.0)
-		return
 	if not ideas.has("colors"):
 		super(note, alpha)
 		return
@@ -147,130 +130,3 @@ func _draw_note_face(note: ChartNote, alpha: float) -> void:
 		var shape := NoteArt.HEAVY if note.kind == ChartNote.Kind.HEAVY else NoteArt.BLADE
 		NoteArt.outline(self, shape, orange, 5.0)
 		NoteArt.outline(self, Transform2D.IDENTITY.scaled(Vector2(1.12, 1.28)) * shape, Palette.fade(Palette.hot(Palette.WINDOW, 1.5), alpha), 4.0)
-
-
-# --- the exact moment
-
-const BALL := 12.0
-const ARROW: PackedVector2Array = [Vector2(-53, 0), Vector2(-30, -27), Vector2(-1, -27), Vector2(-1, 27), Vector2(-30, 27)]   ## to the left
-const WIDE_TARGET: PackedVector2Array = [Vector2(-56, 0), Vector2(-31, -31), Vector2(31, -31), Vector2(56, 0), Vector2(31, 31), Vector2(-31, 31)]
-
-
-func _is_sideways() -> bool:
-	return ideas.has("side") or ideas.has("mine")
-
-
-func _has_ball() -> bool:
-	return ideas.has("knob") or _is_sideways()
-
-
-func _lift_of(note: ChartNote) -> float:
-	if note.kind == ChartNote.Kind.RESONANCE or note.kind == ChartNote.Kind.TWIN_FINISHER:
-		return 0.0
-	if _is_sideways():
-		return 0.0
-	if ideas.has("knob") and not (_has_own_ball(note) and not _shares(note)):
-		return _toward(note.role) * LIFTS.get(note.kind, HALF)
-	return super(note)
-
-
-## The bright middle of a star and of a diamond is a ball already.
-func _has_own_ball(note: ChartNote) -> bool:
-	return note.kind in [ChartNote.Kind.FINISHER, ChartNote.Kind.PARRY] or _sim.link.acts_as_parry(note)
-
-
-## Below zero for the left half of the lane.
-func _side_of(role: int, beat: float) -> float:
-	if ideas.has("mine"):
-		return -1.0 if _sim.roles.player_for(role, beat) == 0 else 1.0
-	return _toward(role)
-
-
-func _draw_ribbon(note: ChartNote, near: float, alpha: float, is_lost: bool) -> void:
-	if _is_sideways() and note.kind != ChartNote.Kind.RESONANCE:
-		_squeeze_lane = note.lane + 0.5
-		_squeeze_side = _side_of(note.role, note.beat)
-		super(note, near, alpha, is_lost)
-		_squeeze_lane = -1.0
-		return
-	super(note, near, alpha, is_lost)
-
-
-func _draw_note_with_ball(note: ChartNote, alpha: float) -> void:
-	var color := Palette.role(note.role)
-	var is_plain := note.kind in [ChartNote.Kind.STRIKE, ChartNote.Kind.BLOCK] and not _sim.link.acts_as_parry(note)
-	var ball := Vector2.ZERO
-	var side := _side_of(note.role, note.beat)
-	if not _is_sideways():
-		super._draw_note_face(note, alpha)
-		if _has_own_ball(note) and not _shares(note):
-			return
-		ball.y = -_lift_of(note)
-	elif is_plain:
-		var shape := Transform2D.IDENTITY.scaled(Vector2(-side, 1)) * ARROW
-		NoteArt.plate(self, shape, color, alpha)
-		var bright := Palette.fade(Palette.hot(color.lightened(0.5), 1.5), alpha)
-		if ideas.has("mine"):  # the way it points is the player here, so this has to say what the colour says
-			var up := _toward(note.role)
-			draw_polyline(PackedVector2Array([Vector2(side * 38, -5 * up), Vector2(side * 26, 7 * up), Vector2(side * 14, -5 * up)]), bright, 5.0)
-		else:
-			draw_polyline(PackedVector2Array([Vector2(side * 24, -11), Vector2(side * 36, 0), Vector2(side * 24, 11)]), bright, 5.0)
-	else:
-		var y := HIT_Y if note.state == ChartNote.State.HOLDING else beat_y(note.beat)
-		var size := _note_size(note, y)
-		var at := point(note.lane + 0.5, y)
-		draw_set_transform(at + Vector2(side * 28.0 * size.x, 0), 0.0, size * Vector2(0.56, 0.9))
-		super._draw_note_face(note, alpha)
-		draw_set_transform(at, 0.0, size)
-	if not ideas.has("bare"):
-		_draw_ball(ball, color, alpha, _shares(note), side)
-
-
-## Two notes together have one ball, and each colours its own half.
-func _draw_ball(at: Vector2, color: Color, alpha: float, is_half: bool, side: float) -> void:
-	var from := 0.0
-	var to := TAU
-	if is_half:
-		var middle := (0.0 if side > 0.0 else PI) if _is_sideways() else signf(-at.y if at.y != 0.0 else 1.0) * PI / 2.0
-		from = middle - PI / 2.0
-		to = middle + PI / 2.0
-	var round_shape := PackedVector2Array()
-	var squash := Vector2(1.0 / STRETCH.x * STRETCH.y, 1.0)   # round, although notes are wider than high
-	for i in 17:
-		round_shape.append(at + Vector2.from_angle(lerpf(from, to, i / 16.0)) * BALL * squash)
-	draw_colored_polygon(round_shape if is_half else round_shape.slice(0, 16), Palette.fade(Palette.hot(color.lightened(0.35), 1.3), alpha))
-	draw_polyline(round_shape, Palette.fade(Palette.hot(Color.WHITE, 1.5), alpha), 4.0)
-
-
-func _draw_targets() -> void:
-	if not _is_sideways():
-		super()
-	else:
-		draw_line(point(-0.12, HIT_Y), point(4.12, HIT_Y), Palette.hot(Palette.TEXT, 0.75 + 0.5 * _clock.pulse(3.0)), 4.0)
-		for lane in 4:
-			_on_target(lane)
-			draw_colored_polygon(WIDE_TARGET, Color(Palette.INK, 0.88))
-			for role in 2:
-				var strength: float = _hit[role][lane] * Settings.flash_scale()
-				if strength > 0.0:
-					var half := Transform2D.IDENTITY.scaled(Vector2(-_side_of(role, _beat) * 1.08, 1.18)) * ARROW
-					draw_colored_polygon(half, Palette.fade(Palette.hot(Palette.role(role).lightened(0.3), 1.6), strength))
-			NoteArt.outline(self, WIDE_TARGET, Palette.hot(Palette.TEXT, 0.8), 4.0)
-			draw_set_transform(Vector2.ZERO)
-			for role in 2:
-				var light: float = _hit[role][lane] * 0.45 * Settings.flash_scale()
-				var middle := lane + 0.5 + 0.21 * _side_of(role, _beat)
-				if light > 0.0:
-					_strip(middle - 0.21, middle + 0.21, HIT_Y - 40.0, HIT_Y - 220.0, Color(Palette.role(role), light), Color(Palette.role(role), 0.0))
-	for lane in 4:
-		var at := receptor(lane)
-		if _has_ball() and not ideas.has("bare"):
-			draw_circle(at, BALL + 6.0, Color(Palette.INK, 0.9))
-			draw_arc(at, BALL + 5.0, 0.0, TAU, 32, Palette.hot(Color.WHITE, 1.2 + 0.4 * _clock.pulse(3.0)), 4.0)
-		if ideas.has("closing"):
-			for note in _sim.spawner.live:
-				var left := note.beat - _beat
-				if note.lane == lane and note.state == ChartNote.State.PENDING and left > -0.05 and left < 1.0:
-					draw_set_transform(at, 0.0, STRETCH * SIZE * (1.05 + 0.9 * maxf(left, 0.0)))
-					NoteArt.outline(self, TARGET if _shares(note) else _half_target(note.role), Palette.fade(Palette.hot(Palette.role(note.role), 1.5), 1.0 - left), 4.0)
-					draw_set_transform(Vector2.ZERO)

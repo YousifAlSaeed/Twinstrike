@@ -433,7 +433,7 @@ func _draw_receptors() -> void:
 		var label := _input.scheme.button_label(_role, lane)
 		var bright := Palette.TEXT if _wrong <= 0.0 else Palette.hot(Palette.WINDOW, 1.0 + _wrong)
 		VectorFont.draw(self, label, at + Vector2(0, 1), VectorFont.fitting(label, 21.0, LABEL_ROOM) * (1.0 + 0.5 * _wrong), bright)
-		if next != null:
+		if next != null and not _input.scheme.keeps_hands():
 			_draw_next_button(lane, next)
 
 

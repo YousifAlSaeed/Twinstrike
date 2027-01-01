@@ -37,6 +37,8 @@ const SUITES := {
 	"fullsong3": "res://tests/test_fullsong_3.gd",
 	"keys": "res://tests/test_keys.gd",
 	"pads": "res://tests/test_pads.gd",
+	"keys2": "res://tests/test_keys_2.gd",
+	"pads2": "res://tests/test_pads_2.gd",
 }
 
 
@@ -57,7 +59,9 @@ func _ready() -> void:
 	print("ALL PASSED" if failed == 0 else "%d FAILED" % failed)
 	for voice: AudioStreamPlayer in Sfx.get_children():
 		voice.stop()  # Godot reports sounds that are still ringing at exit as errors
-	await get_tree().create_timer(0.5).timeout
+	var quiet_at := Time.get_ticks_msec() + 500
+	while Time.get_ticks_msec() < quiet_at:  # a timer would count the last frame too, and that one can be longer than this
+		await get_tree().process_frame
 	get_tree().quit(0 if failed == 0 else 1)
 
 

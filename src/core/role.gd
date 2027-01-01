@@ -5,6 +5,9 @@ extends RefCounted
 
 enum { STRIKER, WARDEN }
 
+## In the place of a role, for a press of a button that both roles use. The Judge works out which one was meant.
+const EITHER := 2
+
 
 static func other(role: int) -> int:
 	return 1 - role

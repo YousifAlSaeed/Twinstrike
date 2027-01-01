@@ -53,6 +53,50 @@ func test_wrong_stance_is_pointed_out() -> void:
 	check_equal(warned, [0] as Array[int], "later the game points at the right ones")
 
 
+## With the same buttons for both roles, the note decides which one was meant. Player 1 has a Strike just before the
+## swap and a Block after it, both in lane 2.
+func test_shared_buttons_around_a_swap() -> void:
+	for step: Array in [
+		[3.75, 0.12, Role.STRIKER, "late for the last note before the swap, after the line"],
+		[3.75, -0.12, Role.STRIKER, "early for it"],
+		[5.0, -0.12, Role.WARDEN, "early for the first note after the swap"],
+		[5.0, 0.12, Role.WARDEN, "late for it"],
+	]:
+		var sim := make_sim([[1, "2s . . . . . . . . . . . . . . 2s", ". . . ."], [2, ". . . .", ". 2b . ."]], [{ "bar": 2, "beat": 1, "kind": "scheduled", "warn": 3 }])
+		var hit: Array[ChartNote] = []
+		sim.judge.note_hit.connect(func(note: ChartNote) -> void: hit.append(note))
+		press_at(sim, 0, Role.EITHER, 2, step[0], step[1])
+		check_equal(hit.map(func(note: ChartNote) -> Array: return [note.role, note.beat]), [[step[2], step[0]]], step[3])
+		sim.free()
+
+
+func test_shared_buttons_are_never_the_wrong_ones() -> void:
+	var sim := make_sim([[1, "2s . . .", ". . . ."], [3, "2s . . .", "2b . . ."]], [{ "bar": 2, "beat": 1, "kind": "scheduled", "warn": 4 }])
+	var wrong := [0]
+	var empty: Array[int] = []
+	sim.judge.wrong_stance.connect(func(_p: int) -> void: wrong[0] += 1)
+	sim.judge.pressed_nothing.connect(func(_p: int, role: int, _l: int) -> void: empty.append(role))
+	for beat: float in [2.0, 3.9, 4.1, 6.5]:
+		press_at(sim, 0, Role.EITHER, 1, beat)
+	check_equal([wrong[0], empty], [0, [Role.STRIKER, Role.STRIKER, Role.WARDEN, Role.WARDEN] as Array[int]], "nothing there, but nothing wrong either")
+	press_at(sim, 0, Role.EITHER, 2, 8.0)
+	press_at(sim, 1, Role.EITHER, 2, 8.0)
+	check_equal([sim.score.players[0].counts[0], sim.score.players[1].counts[0]], [1, 1], "each player hits the note of their own role")
+
+
+func test_a_shared_button_holds() -> void:
+	for early: bool in [false, true]:
+		var sim := make_sim([[2, "2d:2 . . .", ". . . ."]])
+		var ended := []
+		sim.judge.hold_finished.connect(func(_n: ChartNote) -> void: ended.append("finished"))
+		sim.judge.hold_dropped.connect(func(_n: ChartNote) -> void: ended.append("dropped"))
+		press_at(sim, 0, Role.EITHER, 2, 4.0)
+		release_at(sim, 0, Role.EITHER, 2, 4.75 if early else 6.0)
+		run_to(sim, 7.0)
+		check_equal(ended, ["dropped" if early else "finished"], "letting go counts for the note it holds")
+		sim.free()
+
+
 func test_fast_notes_in_one_lane_are_taken_in_order() -> void:
 	var sim := make_sim([[2, "2s 2s . . . . . .", ". . . ."]])
 	press_at(sim, 0, Role.STRIKER, 2, 4.0, 0.1)

@@ -2,6 +2,8 @@ class_name UiArt
 extends RefCounted
 ## Small pieces shared by the title and results screens.
 
+const LEAN := 0.2   ## how far leaning letters and boxes tip over, compared to their height
+
 
 static func panel(canvas: CanvasItem, area: Rect2, color: Color) -> void:
 	canvas.draw_rect(area, Color(Palette.INK, 0.88))
@@ -12,6 +14,19 @@ static func panel(canvas: CanvasItem, area: Rect2, color: Color) -> void:
 static func meter(canvas: CanvasItem, area: Rect2, value: float, color: Color) -> void:
 	canvas.draw_rect(area, Color(Palette.STEEL, 0.8))
 	canvas.draw_rect(Rect2(area.position, Vector2(area.size.x * clampf(value, 0.0, 1.0), area.size.y)), Palette.hot(color, 1.15))
+
+
+## The corners of a box that leans to the right. `area` is as wide as the box from its lowest to its highest corner.
+static func leaning(area: Rect2, lean: float = LEAN) -> PackedVector2Array:
+	var over := Vector2(area.size.y * lean, 0)
+	return PackedVector2Array([area.position + over, Vector2(area.end.x, area.position.y), area.end - over, Vector2(area.position.x, area.end.y)])
+
+
+## Letters that lean to the right.
+static func slanted(canvas: CanvasItem, text: String, at: Vector2, size: float, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, weight: float = 0.15) -> void:
+	canvas.draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(-LEAN, 1), at))
+	VectorFont.draw(canvas, text, Vector2.ZERO, size, color, align, weight)
+	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## A label on the left and a value on the right of the same line.

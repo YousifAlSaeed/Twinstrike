@@ -2,6 +2,7 @@ extends Node
 ## Plays the level with two bots, as fast as it can, and saves a picture at every beat you ask for:
 ##   godot --path . --position 4000,0 res://tests/snapshots.tscn -- out=<folder> beats=8,16.5,80 jitter=0.012 miss=0
 ## Beats count from 0, so beat 80 is the start of bar 21. Other options:
+##   alone=1                       player 1 has the whole keyboard and player 2 is the CPU
 ##   labels=keys                   show keyboard labels instead of blank bot buttons (labels=pads: gamepad labels)
 ##   preset=classic                which buttons everybody has: modern, classic or custom (which is a changed MODERN)
 ##   pad=ps5                       what the gamepads are called, for the names of their buttons: xbox, ps5, switch
@@ -11,6 +12,8 @@ extends Node
 ##   screens=title,lobby,solo,guide,options,display,audio,controls,calibration (the tabs of the options),warning,calibrate,hear,see,measured,results,pause,severed,
 ##           online,join,calling,hosting,hostlobby,guestlobby,stopped (with a made-up partner and address)
 ##   level=1                       which level, counted from 0
+##   board=shared                  one board for both players, as in the options
+##   real=1                        draw at 60 frames per second, so that big words are gone as soon as in the real game
 ##   part=2                        start at this part of the song, as in practice, counted from 0
 
 const WARM_UP := 6.0   ## beats drawn before each picture, so every animation is in its real state
@@ -35,6 +38,7 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
 	Session.is_pinned = true
 	Records.path = "user://snapshot_records.cfg"
+	var is_alone := false
 	var seats := ""
 	var holds := false
 	for argument in OS.get_cmdline_user_args():
@@ -52,6 +56,9 @@ func _ready() -> void:
 			"hold": holds = parts[1] == "1"
 			"calm": Settings.reduced_flashing = parts[1] == "1"
 			"level": Session.song_path = Session.SONGS[parts[1].to_int()]
+			"board": Settings.one_board = parts[1] == "shared"
+			"alone": is_alone = parts[1] == "1"
+			"real": Engine.max_fps = 60 if parts[1] == "1" else 0
 			"part": Session.start_phase = parts[1].to_int()
 	DirAccess.make_dir_recursive_absolute(_out)
 	Session.schemes = [ControlScheme.create(ControlScheme.Type.CPU), ControlScheme.create(ControlScheme.Type.CPU)]
@@ -59,6 +66,8 @@ func _ready() -> void:
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.GAMEPAD, 0), ControlScheme.create(ControlScheme.Type.GAMEPAD, 1)]
 	elif not seats.is_empty():
 		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_LEFT), ControlScheme.create(ControlScheme.Type.KEYBOARD_RIGHT)]
+	if is_alone:
+		Session.schemes = [ControlScheme.create(ControlScheme.Type.KEYBOARD_BOTH), ControlScheme.create(ControlScheme.Type.CPU)]
 	if holds:
 		_hold_buttons()
 	for screen in _screens:

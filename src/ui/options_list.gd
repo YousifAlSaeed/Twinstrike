@@ -9,6 +9,7 @@ const HELP := {
 	&"no_fail": "YOU CAN'T LOSE. GOOD FOR LEARNING THE SONG",
 	&"note_speed": "FASTER NOTES ARE FURTHER APART AND EASIER TO TELL APART",
 	&"hints": "SHORT TIPS UNDER YOUR LANES WHILE YOU PLAY",
+	&"one_board": "SHARED PUTS THE NOTES OF BOTH PLAYERS ON ONE BOARD. HIT ONLY YOUR OWN COLOUR",
 	&"display_mode": "F11 SWITCHES BETWEEN THE WINDOW AND THE REST",
 	&"resolution": "HOW BIG THE WINDOW IS. WITHOUT A WINDOW IT IS ALWAYS AS SHARP AS YOUR SCREEN",
 	&"vsync": "OFF CAN BE A LITTLE FASTER, BUT THE PICTURE MAY TEAR. CALIBRATE AGAIN AFTER A CHANGE",
@@ -41,6 +42,7 @@ static func rows(tab: Tab) -> Array:
 				[&"no_fail", "NO-FAIL", func() -> String: return on_off(Settings.no_fail)],
 				[&"note_speed", "NOTE SPEED", func() -> String: return "%d" % Settings.note_speed],
 				[&"hints", "HINTS", func() -> String: return on_off(Settings.show_hints)],
+				[&"one_board", "BOARD", func() -> String: return "SHARED" if Settings.one_board else "ONE EACH"],
 			]
 		Tab.DISPLAY:
 			return [
@@ -74,6 +76,7 @@ static func adjust(id: StringName, direction: int, pad: int = -1) -> void:
 		&"no_fail": Settings.no_fail = not Settings.no_fail
 		&"note_speed": Settings.nudge("note_speed", 5.0 * direction)
 		&"hints": Settings.show_hints = not Settings.show_hints
+		&"one_board": Settings.one_board = not Settings.one_board
 		&"display_mode":
 			var mode := posmod(display_mode() + direction, 3)
 			Settings.fullscreen = mode > 0
